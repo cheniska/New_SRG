@@ -250,3 +250,7 @@ GTA используется исключительно как ориентир 
 - [Учение Узора](https://github.com/cheniska/New_SRG/blob/main/GameDoc/reference_uchenie_uzora.md)
 - [Архитектурная серия](https://github.com/cheniska/New_SRG/blob/main/GameDoc/editorial/architecture_series.md)
 - [Текущая разработка языка ндзераков](https://github.com/cheniska/New_SRG/blob/main/tools/linguistics/reboot/SYNAPT_LANGUAGE_MASTER.md)
+
+
+### Параллельная ветка — ксеноподы
+Начата расширенная проработка Сциллы вместо ндзераков, язык которых разрабатывается отдельно. Этап 1: [рабочая география](scylla_geography_stage1.md), [атлас v0.1](../../wiki/scylla-globe.html). Географическая концепция согласована в целом; численная и историческая модели не завершены.
