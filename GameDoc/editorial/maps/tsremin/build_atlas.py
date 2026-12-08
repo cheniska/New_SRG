@@ -1,0 +1,119 @@
+"""Build the standalone atlas from Tsremin's physical model."""
+
+import base64
+import contextlib
+import gzip
+import io
+import json
+from pathlib import Path
+import runpy
+
+import numpy as np
+
+from regional_model import REGIONS, regional_layers
+
+
+directory = Path(__file__).resolve().parent
+with contextlib.redirect_stdout(io.StringIO()):
+    model = runpy.run_path(str(directory / 'physical_model.py'))
+
+land = model['land']
+width, height = model['width'], model['height']
+elevation, depth = model['elevation'], model['depth']
+surface = np.rint(np.where(land, elevation, -depth)).astype('<i2')
+basins = model['basin_num'].astype('u1')
+rain = np.rint(100 * model['precipitation']).astype('u1')
+low_flow = np.rint(model['dry_high_percent']).astype('u1').reshape(land.shape)
+lakes = model['lake_classes'].astype('u1')
+assert (width, height) == (400, 200)
+assert np.all(surface[land] > 0) and np.all(surface[~land] < 0)
+
+
+def pack(grid):
+    return base64.b64encode(grid.tobytes()).decode('ascii')
+
+
+def cell_xy(index):
+    row, col = divmod(int(index), width)
+    return [(col + .5) / 4, (row + .5) / 4]
+
+
+parents, annual_flow = model['parent'], model['annual_flow']
+streams = [
+    [*cell_xy(idx), *cell_xy(parents[idx]), int(round(model['dry_high_percent'][idx])),
+     int(annual_flow[idx] >= 90)]
+    for idx in np.flatnonzero((annual_flow >= 33) & (parents >= 0))
+]
+fields = [
+    {'name': name, 'x': p[0], 'y': p[1],
+     'height': round(elevation[model['raster_cell'](p)])}
+    for name, (_, p) in model['fields'].items()
+]
+mouths = []
+for name, point in model['estuaries'].items():
+    row, col = model['raster_cell'](point)
+    idx = row * width + col
+    flow = annual_flow[idx]
+    mouths.append({
+        'name': name, 'x': point[0], 'y': point[1], 'index': round(flow),
+        'weak': round(100 * model['dry_low_flow'][idx] / flow),
+        'buffered': round(100 * model['dry_high_flow'][idx] / flow),
+    })
+outlets = [cell_xy(i) for i in model['large_outlets']]
+passages = [
+    {'name': name, 'path': [[(int(col) + .5) / 4, (int(row) + .5) / 4] for row, col in cells],
+     'x': (x + .5) / 4, 'y': (y + .5) / 4, 'depth': round(level / 10) * 10}
+    for name, (cells, (y, x), level) in model['passages'].items()
+]
+def population_budgets():
+    proposal = json.loads((directory / 'population_budget_3290.json').read_text(encoding='utf-8'))
+    classes = proposal['classes']
+    entries = proposal['regions']
+    assert proposal['year'] == 3290 and proposal['status'] == 'working_proposal'
+    assert set(entries) == {values[0] for values in REGIONS.values()}
+    assert len({category['id'] for category in classes}) == len(classes)
+    budgets = {}
+    for code, entry in entries.items():
+        people, units = entry['population'], entry['units']
+        assert len(people) == len(units) == len(classes)
+        for count, population, category in zip(units, people, classes):
+            assert isinstance(count, int) and count >= 0
+            assert isinstance(population, int) and population >= 0
+            if count:
+                assert count*category['min'] <= population < count*category['max']
+            else:
+                assert population == 0
+        budgets[code] = {'people': sum(people), 'units': sum(units)}
+    assert sum(entry['people'] for entry in budgets.values()) == proposal['population'] == 1_500_000_000
+    return budgets
+
+
+budgets = population_budgets()
+region_grid, suitability, counts = regional_layers(model)
+diagnostics = {
+    'year': 3290, 'grid': [width, height], 'scoreThreshold': 65,
+    'regions': {REGIONS[code][0]: {**entry, **budgets[REGIONS[code][0]]} for code, entry in counts.items()},
+}
+(directory / 'regional_suitability_diagnostics.json').write_text(
+    json.dumps(diagnostics, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+payload = {
+    'width': width, 'height': height, 'surface': pack(surface), 'basins': pack(basins),
+    'regions': pack(region_grid),
+    'regionNames': {code: list(region) for code, region in REGIONS.items()},
+    'populationBudgets': budgets,
+    'suitability': {key: pack(grid) for key, grid in suitability.items()},
+    'rain': pack(rain), 'lowFlow': pack(low_flow), 'lakeClasses': pack(lakes),
+    'coasts': [p.tolist() for p in model['lands'] + model['islands']],
+    'continents': model['labels'], 'ridges': model['ridges'],
+    'structures': list(model['field_structures'].values()), 'fields': fields,
+    'streams': streams, 'outlets': outlets, 'mouths': mouths, 'passages': passages,
+    'lakes': [{'name': name, 'x': x, 'y': y, 'kind': kind}
+              for name, x, y, kind in model['lake_tags']],
+}
+serialized = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+embedded = base64.b64encode(gzip.compress(serialized, mtime=0)).decode('ascii')
+template = (directory.parents[3] / 'wiki-site/tsremin-atlas.template.html').read_text(encoding='utf-8')
+assert template.count('__ATLAS_PAYLOAD__') == 1
+output = directory / 'tsremin-atlas.html'
+output.write_text(template.replace('__ATLAS_PAYLOAD__', embedded), encoding='utf-8')
+print(f'{output.name}: {output.stat().st_size:,} bytes')

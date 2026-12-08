@@ -33,6 +33,11 @@ if(isTop&&groupOpen){body+='</div></details>';groupOpen=false;}
 let md=part.replace(/^<a id="[^"]+"><\/a>\s*/,'').replace(/<!-- section-status: [^>]*-->/g,'').replace(/^#{2,4} .+$/m,'').trim();
 const tech=isTop&&((d.race&&['biology','architecture','homeworld','technology'].includes(id))||['reference_gipersfera.md','reference_spravochnik_sistem.md'].includes(d.file));
 if(d.file==='race_grondary.md'&&id==='homeworld'){body+=boreaAtlas;toc+='<a href="#borea-atlas">Атлас Бореи</a>';}
+if(d.file==='race_sinapty.md'&&id==='homeworld'){
+  body+='<section id="tsremin-atlas" class="article-section"><h2>Атлас Црэмина</h2><p>Рабочий срез 3290 года. Физические карты, макрорегионы и пригодность территорий.</p><p><a href="tsremin-atlas.html">Открыть атлас</a> · <a href="tsremin-atlas.html?view=regions">Макрорегионы и демографические бюджеты</a></p></section>';
+  toc+='<a href="#tsremin-atlas">Атлас Црэмина</a>';
+}
+
 if(isTop){toc+='<a href="#'+id+'">'+esc(label)+'</a>';}
 if(tech){body+='<details class="technical" id="'+id+'"><summary><span class="detail-kicker">СПРАВОЧНЫЙ РАЗДЕЛ</span><span>'+esc(label)+'</span><i>+</i></summary><div class="detail-body">';groupOpen=true;body+=render(md);}
 else if(id==='overview.card'){body+='<details class="technical compact" id="'+id+'"><summary><span>Численные параметры и карточка расы</span><i>+</i></summary><div class="detail-body">'+render(md)+'</div></details>';}
@@ -66,6 +71,7 @@ const boreaData={
   politics:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'regions_3290.json'),'utf8'))
 };
 for(const n of [...atlasPages,'borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
+fs.copyFileSync(path.join(input,'editorial','maps','tsremin','tsremin-atlas.html'),path.join(out,'tsremin-atlas.html'));
 fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.stringify(boreaData)+';\n');
 writeBorea3290(boreaMapDir, out, boreaData);
 console.log('Built '+docs.length+' articles and index.');

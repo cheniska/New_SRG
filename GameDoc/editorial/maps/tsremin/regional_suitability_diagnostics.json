@@ -1,0 +1,65 @@
+{
+  "year": 3290,
+  "grid": [
+    400,
+    200
+  ],
+  "scoreThreshold": 65,
+  "regions": {
+    "A-В": {
+      "landCells": 5421,
+      "landSharePercent": 15.07,
+      "scoreAtLeast65": {
+        "inland": 2239,
+        "coastal": 227,
+        "thermal": 54
+      },
+      "people": 420000000,
+      "units": 20696
+    },
+    "A-П": {
+      "landCells": 7555,
+      "landSharePercent": 21.0,
+      "scoreAtLeast65": {
+        "inland": 1649,
+        "coastal": 225,
+        "thermal": 33
+      },
+      "people": 260000000,
+      "units": 19159
+    },
+    "B-З": {
+      "landCells": 7322,
+      "landSharePercent": 20.35,
+      "scoreAtLeast65": {
+        "inland": 1848,
+        "coastal": 308,
+        "thermal": 21
+      },
+      "people": 345000000,
+      "units": 18762
+    },
+    "B-У": {
+      "landCells": 5005,
+      "landSharePercent": 13.91,
+      "scoreAtLeast65": {
+        "inland": 500,
+        "coastal": 227,
+        "thermal": 0
+      },
+      "people": 125000000,
+      "units": 9905
+    },
+    "C-С": {
+      "landCells": 10679,
+      "landSharePercent": 29.68,
+      "scoreAtLeast65": {
+        "inland": 2218,
+        "coastal": 479,
+        "thermal": 35
+      },
+      "people": 350000000,
+      "units": 23666
+    }
+  }
+}
