@@ -1,10 +1,9 @@
 """G32.4 naming and morphology tools. Candidate generation, not canon."""
 import argparse
-import csv
 import json
-import random
 import re
 from pathlib import Path
+from naming_core_g32 import distance_one, generate_with_profile
 from phonotactics import Syllable, check_word, render, V1_COMMON_CHITTER, V1_RARE_CHITTER, V1_SIMPLE
 
 DIR = Path(__file__).resolve().parent
@@ -62,42 +61,14 @@ def catalog(directory=DIR):
             rows.append({"category":group,"form":word,"source":file,"source_fields":p[3:-1] if p[1].isdigit() else p[2:-1],"status":"catalog_entry_review_source"})
     return rows
 
-def distance_one(a,b):
-    a,b=a.lower(),b.lower()
-    if abs(len(a)-len(b))>1: return False
-    if len(a)==len(b): return sum(x!=y for x,y in zip(a,b))<=1
-    if len(a)>len(b): a,b=b,a
-    return any(b[:i]+b[i+1:]==a for i in range(len(b)))
-
 def generate(profile,count,seed=42,blocked=(),near=True):
-    if profile not in PROFILES or not 1<=count<=10000: raise ValueError("invalid profile/count")
-    rng=random.Random(seed)
-    lengths,ends=PROFILES[profile]
-    used=set(x.lower() for x in blocked)
-    buckets={}
-    for x in used: buckets.setdefault(len(x),set()).add(x)
-    out=[]
-    for _ in range(count*1000):
-        n=rng.choices([1,2,3],lengths)[0]
-        syllables=[]
-        for i in range(n):
-            u=rng.random()
-            strong=(0.68 if i==0 else 0.30)
-            onset=rng.choice(V1_COMMON_CHITTER if u<strong else V1_RARE_CHITTER if u<strong+0.04 else V1_SIMPLE)
-            vowel=rng.choices(list(VOWELS),[5,5,3,3,2,1])[0]
-            tail=rng.choice(ends) if i==n-1 else rng.choice([""]*8+["н","р","в","к"])
-            coda=tuple(tail)
-            syllables.append(Syllable(onset,vowel,coda))
-        if check_word(syllables): continue
-        w=render(syllables)
-        if len(w)<3 or w in used: continue
-        if near and any(distance_one(w,x) for k in range(len(w)-1,len(w)+2) for x in buckets.get(k,())): continue
-        used.add(w); buckets.setdefault(len(w),set()).add(w)
-        out.append({"form":w.capitalize(),"category":profile,"status":"candidate"})
-        if len(out)==count: return out
-    raise RuntimeError(f"Only {len(out)} forms; reduce count or relax near-match filter")
+    return generate_with_profile(profile,count,seed,blocked,near,
+        profiles=PROFILES,vowels=VOWELS,vowel_weights=[5,5,3,3,2,1],
+        onset_groups=(V1_COMMON_CHITTER,V1_RARE_CHITTER,V1_SIMPLE),
+        syllable_factory=Syllable,check=check_word,render_word=render)
 
 def plural(form, *, explicit_count=False, countable=None):
+    if not form or registry().get(form.lower(),{}).get('pos') not in {'N','N+ADV'}: raise ValueError('registered noun required')
     if countable is None: countable=form.lower() in COUNTABLE
     if not countable: raise ValueError("countability must be established")
     return form if explicit_count else form+("зв" if form[-1].lower() in VOWELS else "эзв")
