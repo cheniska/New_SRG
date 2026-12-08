@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const $=x=>document.getElementById(x), R=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), wrap=x=>((x+180)%360+360)%360-180, mix=(a,b,t)=>a+(b-a)*t;
-const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Плотность населения (сценарий)',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневная поверхность',night:'Ночная поверхность',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции'};
+const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Плотность населения (сценарий)',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневная поверхность',night:'Ночная поверхность',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции',kinematics:'Кинематика плит',seismic:'Сейсмический потенциал',crust:'Типы коры',hydrothermal:'Гидротермальный потенциал'};
 for(const [k,v] of Object.entries(modes))$('layer').add(new Option(v,k));
 const centers=[[-112,36,43,29,0],[-45,40,22,14,0],[53,37,40,24,1],[110,22,29,15,1],[147,42,20,15,1],[-100,-12,27,12,2],[-53,-17,22,10,2],[3,-6,18,9,2],[40,-54,22,9,3],[88,-62,20,8,3],[130,-49,17,9,3],[-155,-34,12,8,4],[165,-20,14,9,4],[-16,62,16,9,4]];
 const rad=(lo,la,c)=>Math.hypot(wrap(lo-c[0])*Math.cos(c[1]*R)/c[2],(la-c[1])/c[3]);
@@ -18,7 +18,7 @@ function plate(lo,la){let a=Infinity,b=Infinity,id=0;for(let p of plates){let d=
 function heat(lo,la){let v=0;for(const c of centers.slice(8,11)){let d=rad(lo,la,c);v=Math.max(v,Math.exp(-d*d*3))}return v}
 function climate(lo,la,z,n){let ab=Math.abs(la),t=27-18*Math.pow(ab/90,1.25);return t-Math.max(0,z)*.0055+2.2*n+1.3*Math.sin(lo*R*2)*Math.sin(la*R*2)}
 const bands=[[-200,0,.35],[-1000,-200,.025],[-2000,-1000,.025],[-4000,-2000,.05],[-6000,-4000,.15],[-7000,-6000,.35],[-8000,-7000,.05]];
-let W,H,Z,F,A,NF,PF,EF,HF,TF,UF,DF,RF,POP,capital,HY,REG,regionalTotals,SITES,tex=document.createElement('canvas'),tc=tex.getContext('2d',{willReadFrequently:true}),pixels,thresholds,area,mean,counts,cities=[],routes=[];
+let W,H,Z,F,A,NF,PF,EF,HF,TF,UF,DF,RF,POP,capital,HY,REG,regionalTotals,SITES,TECT,tex=document.createElement('canvas'),tc=tex.getContext('2d',{willReadFrequently:true}),pixels,thresholds,area,mean,counts,cities=[],routes=[];
 function make(){W=+$('res').value;H=W/2;tex.width=W;tex.height=H;let N=W*H;Z=new Float32Array(N);F=new Float32Array(N);A=new Uint8Array(N);NF=new Float32Array(N);PF=new Uint8Array(N);EF=new Float32Array(N);HF=new Float32Array(N);TF=new Float32Array(N);UF=new Float32Array(N);DF=new Uint8Array(N);RF=new Uint8Array(N);POP=new Float32Array(N);let hist=new Float64Array(16000),total=0;
 for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,lo=-180+(i+.5)*360/W,[f,a,n]=field(lo,la),[id,edge]=plate(lo,la);F[k]=f;A[k]=a;NF[k]=n;PF[k]=id;EF[k]=edge;HF[k]=heat(lo,la);hist[clamp(Math.floor((f+5)*1500),0,15999)]+=w;total+=w}}
 let cuts=[.12,.12+.88*.35,.12+.88*.375,.12+.88*.40,.12+.88*.45,.12+.88*.60,.12+.88*.95,1],sum=0,b=15999;thresholds=cuts.map(q=>{while(b>0&&sum<total*q){sum+=hist[b];b--}return (b+1)/1500-5});
@@ -45,7 +45,7 @@ for(let k of groups[2])if(RF[k]===3)continue;else if(DF[k]>2)UF[k]*=.08;
 for(let g=0;g<4;g++)for(const k of groups[g]){if(RF[k]!==g)continue;let w=Math.cos((90-(Math.floor(k/W)+.5)*180/H)*R);let q=Math.pow(UF[k],2.4);if(g===2&&DF[k]!==1)q*=.035;pweights[g]+=q*w;POP[k]=q}
 let cellArea=4*Math.PI*5606*5606/(W*H*2/Math.PI);
 for(let g=0;g<4;g++)for(const k of groups[g])if(RF[k]===g)POP[k]=pweights[g]>0?POP[k]*target[g]/pweights[g]/cellArea:0;
-HY=hydrology();regionalize();settlementNetwork();paint()}
+HY=hydrology();regionalize();settlementNetwork();TECT=tectonicModel();paint()}
 
 // Hydrology on a bounded common grid, independent of display resolution.
 // Priority flood: every drained land cell connects to a marine outlet.
@@ -145,6 +145,48 @@ function settlementNetwork(){
 }
 function nearbySite(lo,la){let best=null,d=Infinity;for(let p of SITES){let q=distance(lo,la,p.lo,p.la);if(q<d){best=p;d=q}}return d<2?best:null}
 
+
+/* Existing plate centres and terrain are immutable inputs to this scenario.
+   Angular velocities use a common arbitrary reference frame, mm/yr at surface.
+   They are not independent per-boundary arrows. */
+const plateMotion=[
+ [0,0.8,-0.5], [1,-0.3,0.9], [2,0.6,0.3], [3,-0.5,-0.6],
+ [4,-0.2,0.5], [5,0.2,1.1], [6,0.1,-1.7], [7,0.7,0.7], [8,-0.4,0.2]
+];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const norm=a=>Math.hypot(...a);
+const unit=a=>a.map(v=>v/Math.max(1e-12,norm(a)));
+const diff=(a,b)=>a.map((v,i)=>v-b[i]);
+const plateOmega=plates.map((p,i)=>{
+ let lo=p[0]*R,la=p[1]*R,r=sphere(p[0],p[1]),east=[-Math.sin(lo),Math.cos(lo),0],north=[-Math.sin(la)*Math.cos(lo),-Math.sin(la)*Math.sin(lo),Math.cos(la)],m=plateMotion[i],v=east.map((e,j)=>e*m[1]+north[j]*m[2]);
+ return cross(r,v);
+});
+function tectonicModel(){
+ const N=W*H,boundary=new Uint8Array(N),seis=new Float32Array(N),crust=new Uint8Array(N),hydro=new Float32Array(N),edges=[],pairs={};
+ const centers3=plates.map(p=>sphere(p[0],p[1]));
+ function classify(a,b,lo,la){let r=sphere(lo,la),axis=diff(centers3[b],centers3[a]),n=unit(diff(axis,r.map(v=>v*dot(axis,r)))),t=cross(r,n),dv=cross(diff(plateOmega[b],plateOmega[a]),r),normal=dot(dv,n),shear=dot(dv,t),speed=norm(dv);
+ let type=speed<.25?4:Math.abs(normal)<Math.abs(shear)*.65?3:normal>0?1:2;
+ return {type,normal,shear,speed};
+ }
+ const areaByType=[0,0,0,0,0];let maxSpeed=0;
+ for(let j=0;j<H;j++){let la=90-(j+.5)*180/H;
+ for(let i=0;i<W;i++){let k=j*W+i,z=Z[k],lo=-180+(i+.5)*360/W,a=PF[k],b=-1,best=Infinity;
+ // The second-nearest plate at this location defines the existing Voronoi boundary.
+ let r=sphere(lo,la);for(let p=0;p<9;p++)if(p!==a){let d=1-dot(r,centers3[p]);if(d<best){best=d;b=p}}
+ let q=classify(a,b,lo,la),near=Math.exp(-Math.pow(EF[k]/2.5,2));
+ if(EF[k]<1.4)boundary[k]=q.type;
+ // Sedimented continental platforms are inferred from the existing geography, not generated anew.
+ crust[k]=z>=0?0:z>=-200?1:2;
+ if(z<0&&q.type===1&&near>.65&&z<-200)crust[k]=3;
+ seis[k]=clamp(near*q.speed/3*(q.type===2?1:q.type===3?.9:.65)+HF[k]*.18,0,1);
+ // Retain original geothermal centres; add plausible spreading-related potential.
+ hydro[k]=z<0?clamp(HF[k]*.72+(q.type===1?near*.28*q.speed/2:0),0,1):HF[k]*.6;
+ for(let [ni,nj] of [[(i+1)%W,j],[i,j+1]]){if(nj>=H)continue;let kk=nj*W+ni,bb=PF[kk];if(bb===a)continue;let blo=wrap(lo+(ni!==i?180/W:0)),bla=la-(nj!==j?90/H:0),e=classify(a,bb,blo,bla),key=[a,bb].sort((x,y)=>x-y).join('-');edges.push({k,kk,type:e.type});let p=pairs[key]??={a:Math.min(a,bb),b:Math.max(a,bb),counts:[0,0,0,0,0],n:0,normal:0,speed:0};p.counts[e.type]++;p.n++;p.normal+=e.normal;p.speed+=e.speed;areaByType[e.type]++;maxSpeed=Math.max(maxSpeed,e.speed);}
+ }}
+ return {boundary,seis,crust,hydro,edges,pairs,areaByType,maxSpeed};
+}
+
 function at(lo,la){return Z[index(lo,la)]}function index(lo,la){return clamp(Math.floor((90-la)*H/180),0,H-1)*W+clamp(Math.floor((wrap(lo)+180)*W/360),0,W-1)}
 function distance(a,b,c,d){return Math.acos(clamp(Math.sin(b*R)*Math.sin(d*R)+Math.cos(b*R)*Math.cos(d*R)*Math.cos((a-c)*R),-1,1))/R}
 const pal={land:[142,153,100],shelf:[76,167,183],deep:[20,44,80],reef:[105,202,174],heat:[245,111,54],tass:[235,176,91],shel:[135,205,118],nir:[182,134,224]};
@@ -160,6 +202,7 @@ Object.assign(notes,{development:'Сценарное распределение 
 Object.assign(notes,{hydrology:'Рельеф, водосборы и русла; депрессии — кандидаты озёр.',basins:'Маршрутизация стока методом заполнения депрессий на сетке 0,5°. Потенциальные озёра, не утверждённые водоёмы.',salinity:'Сценарная солёность с разбавлением у устьев; океан около 30 г/кг. Изолированные гиперсолёные лагуны ещё не моделируются.',waterSupply:'Потенциал морского и пресного снабжения после очистки. Не карта действующих водозаборов.',freshwater:'Относительная доступность пресноводного стока и осадков, не объём запасов.',aquaculture:'Согласованная категория освоения шельфа, не плотность ферм.'});
 Object.assign(keys,{regions:regionNames.map((n,i)=>'#'+regionColors[i].map(v=>v.toString(16).padStart(2,'0')).join('')+' R0'+(i+1)+' '+n),species:['#568fb6 Тассариты','#5da884 Шелахи','#b38a64 Нирхи'],tassarites:['#1a3245 0%','#568fb6 100%'],shelahs:['#1a3245 0%','#5da884 100%'],nirhs:['#1a3245 0%','#b38a64 100%']});Object.assign(notes,{regions:'Функционально-географические типы, не административные или клановые границы. R06 — выделенные транспортные узлы.',species:'Смешение цветов по утверждённым региональным долям; локальный видовой состав внутри региона пока не моделируется.',tassarites:'Доля тассаритов в населённом регионе.',shelahs:'Доля шелахов в населённом регионе.',nirhs:'Доля нирхов в населённом регионе.',population:'Нормировано на 3 млрд жителей по матрице восьми регионов и четырёх сред. Локальная плотность сценарная.'});
 Object.assign(keys,{settlements:['capital','metro','regional','inland','under','offshore'].map(k=>siteTypes[k][1]+' '+siteTypes[k][0]),rural:['farm','aqua','industry','offshore'].map(k=>siteTypes[k][1]+' '+siteTypes[k][0]),residences:[siteTypes.residence[1]+' '+siteTypes.residence[0]]});Object.assign(notes,{settlements:'Представительные узлы, не полный перечень городов. Размер знака обозначает класс, не численность.',rural:'Кандидаты хозяйственных поселений на основании рельефа, стока и освоения шельфа.',residences:'По одному кандидату резиденции семи правящих кланов. Не границы владений и не полный перечень.'});
+Object.assign(keys,{kinematics:['#eb9861 Расхождение','#d66a70 Схождение','#d3c47c Сдвиг','#b0bdc4 Слабая граница'],seismic:['#304b66 Низкий','#e59959 Повышенный относительный потенциал'],crust:['#baa77f Древняя суша','#83b4ad Затопленные платформы','#426483 Океаническая кора','#ca8a69 Кандидаты молодой коры'],hydrothermal:['#263e53 Фон','#f0a366 Повышенный потенциал']});Object.assign(notes,{tectonics:'Исходные девять плит сохранены; границы классифицированы по пробному полю движения. Рельеф и геотермальные ядра не изменены.',kinematics:'Векторы в центрах плит; относительная кинематика сценарная, не реконструкция геологического прошлого.',seismic:'Относительный индекс по скорости, типу и близости границы. Не карта вероятностей землетрясений.',crust:'Рабочая интерпретация по существующим высотам и глубинам; возраст коры не измерен.',hydrothermal:'Сохранённые южные ядра плюс потенциал у расходящихся границ. Не подтверждённые месторождения.'});
 function paint(){let m=$('layer').value,im=tc.createImageData(W,H),p=im.data,phase=+$('phase').value*R;for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,ab=Math.abs(la);for(let i=0;i<W;i++){let k=j*W+i,z=Z[k],lo=-180+(i+.5)*360/W,a=A[k],c=color(z),temp=TF[k],n=NF[k]*.24;
 if(m==='development')c=z>=0?blend(color(z),[123,145,108],.5):z<-200?[18,36,58]:[[18,36,58],[198,200,202],[191,148,101],[76,174,147],[120,169,173],[34,72,103]][DF[k]];
 if(m==='residence')c=POP[k]>.001?blend([28,48,65],[[165,197,125],[200,170,114],[77,159,202],[226,188,123]][RF[k]],clamp(Math.log10(1+POP[k])/2,.2,1)):blend(color(z),[35,50,62],.7);
@@ -168,6 +211,10 @@ if(['basins','salinity','waterSupply','freshwater','aquaculture','hydrology'].in
 if(m==='regions')c=z< -200&&POP[k]===0?[25,49,72]:blend(color(z),regionColors[REG[k]],.84);
 if(['species','tassarites','shelahs','nirhs'].includes(m)){let v=speciesShares[REG[k]],pals=[[86,143,182],[93,168,132],[179,138,100]],q=['tassarites','shelahs','nirhs'].indexOf(m);c=POP[k]<=0?blend(color(z),[25,49,69],.75):q<0?[0,1,2].map(t=>v.reduce((sum,p,i)=>sum+p*pals[i][t]/100,0)):blend([26,50,69],pals[q],v[q]/100)}
 if(['settlements','rural','residences'].includes(m))c=blend(color(z),[40,66,79],.48);
+if(m==='kinematics')c=blend(color(z),regionColors[PF[k]%8],.55);
+if(m==='seismic')c=blend([48,75,102],[229,153,89],TECT.seis[k]);
+if(m==='crust')c=[[186,167,127],[131,180,173],[66,100,131],[202,138,105]][TECT.crust[k]];
+if(m==='hydrothermal')c=blend([38,62,83],[240,163,102],TECT.hydro[k]);
 if(m==='geography')c=z>=0?pal.land:z>=-200?pal.shelf:pal.deep;
 if(m==='climate')c=blend([66,92,170],[223,128,80],(temp-8)/20);
 if(m==='tectonics'){const pc=[[132,155,130],[155,139,104],[105,152,161],[162,130,149],[122,135,170],[159,161,111],[122,161,144],[165,141,111],[139,137,164]];c=blend(color(z),pc[PF[k]],.72);if(EF[k]<1.15)c=[242,205,130];if(HF[k]>.68)c=blend(c,pal.heat,.85)}
@@ -190,6 +237,7 @@ function xy(lo,la){return [(wrap(lo)+180)*W/360,(90-la)*H/180]}
 if(['hydrology','basins','freshwater'].includes(m)){tc.lineCap='round';for(let k=0;k<HY.z.length;k++){let j=HY.parent[k];if(HY.z[k]<0||j<0||HY.flow[k]<14)continue;let a=xy(...HY.coord(k)),b=xy(...HY.coord(j));if(Math.abs(a[0]-b[0])>W/2)continue;tc.strokeStyle='#45b9e8';tc.lineWidth=Math.min(3.2,.65+Math.log1p(HY.flow[k]/14)*.45)*W/1536;tc.beginPath();tc.moveTo(...a);tc.lineTo(...b);tc.stroke()}}
 if(m==='cities'||m==='transport'||m==='day'||m==='night'){tc.strokeStyle='#edc785';tc.lineWidth=W/1000;if(m==='transport')for(const [a,b] of routes){let q=xy(...a),r=xy(...b);if(Math.abs(q[0]-r[0])<W/2){tc.beginPath();tc.moveTo(...q);tc.lineTo(...r);tc.stroke()}}for(const p of cities){if(m==='day'||m==='night')continue;tc.fillStyle=p===capital?'#ffdb68':p[3]==='under'?'#76d1ef':'#ffe0a1';tc.beginPath();tc.arc(...xy(...p),W/(p===capital?160:470),0,7);tc.fill()}}
 if(['settlements','rural','residences'].includes(m)){for(let p of SITES){let visible=m==='residences'?p.type==='residence':m==='rural'?['farm','aqua','industry','offshore'].includes(p.type):['capital','metro','regional','inland','under','offshore'].includes(p.type);if(!visible)continue;let [x,y]=xy(p.lo,p.la),t=siteTypes[p.type];tc.fillStyle=t[1];tc.strokeStyle='#142a39';tc.lineWidth=W/1536;tc.beginPath();tc.arc(x,y,t[2]*W/1536,0,Math.PI*2);tc.fill();tc.stroke();}}
+if(m==='tectonics'||m==='kinematics'){const bc=['','#eb9861','#d66a70','#d3c47c','#b0bdc4'];for(let e of TECT.edges){let i=e.k%W,j=Math.floor(e.k/W),ii=e.kk%W,jj=Math.floor(e.kk/W);tc.strokeStyle=bc[e.type];tc.lineWidth=Math.max(1,W/1000);tc.beginPath();if(j===jj){let x=i+1;tc.moveTo(x,j);tc.lineTo(x,j+1)}else{tc.moveTo(i,j+1);tc.lineTo(i+1,j+1)}tc.stroke()}if(m==='kinematics')for(let p of plates){let [x,y]=xy(p[0],p[1]),v=plateMotion[p[2]],dx=v[1]*W/60,dy=-v[2]*W/60,a=Math.atan2(dy,dx);tc.strokeStyle='#f8f2d9';tc.lineWidth=Math.max(1,W/600);tc.beginPath();tc.moveTo(x,y);tc.lineTo(x+dx,y+dy);tc.lineTo(x+dx-Math.cos(a-.5)*W/130,y+dy-Math.sin(a-.5)*W/130);tc.moveTo(x+dx,y+dy);tc.lineTo(x+dx-Math.cos(a+.5)*W/130,y+dy-Math.sin(a+.5)*W/130);tc.stroke()}}
 if(m==='currents'){for(let la of [-55,-25,25,55])for(let lo=-160;lo<180;lo+=40){let [x,y]=xy(lo,la),d=Math.abs(la)>40?1:-1;if(at(lo,la)>=0||at(lo+d*15,la)>=0)continue;tc.strokeStyle=Math.abs(la)>40?'#68b8e8':'#edaa67';tc.lineWidth=W/750;tc.beginPath();tc.moveTo(x,y);tc.lineTo(x+d*W/28,y);tc.lineTo(x+d*W/35,y-W/180);tc.moveTo(x+d*W/28,y);tc.lineTo(x+d*W/35,y+W/180);tc.stroke()}}
 pixels=tc.getImageData(0,0,W,H).data;$('legend').replaceChildren(...(keys[m]||['#8e9964 Суша','#4ca7b7 Мелководье','#142c50 Океан']).map(s=>{let e=document.createElement('span');e.className='key';let sw=document.createElement('i');sw.className='swatch';sw.style.background=s.slice(0,7);e.append(sw,s.slice(8));return e}));$('stats').textContent='Суша '+(100*area).toFixed(2)+'% · шельф '+(100*counts).toFixed(2)+'% океана · средняя глубина '+(mean/1000).toFixed(2)+' км';$('note').textContent=notes[m]||'Единая процедурная сетка; рабочая география.';draw()}
 let lon=-75,lat=22,zoom=1,canvas=$('globe'),ctx=canvas.getContext('2d'),geom,drag=null;
