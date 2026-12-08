@@ -4,7 +4,7 @@ from ndzerak_g32 import *
 class TestG32(unittest.TestCase):
     def test_counts(self):
         self.assertEqual(len(registry()),141)
-        self.assertEqual(len(catalog()),420)
+        self.assertEqual(len(catalog()),433)
     def test_plural(self):
         self.assertEqual(plural("Цвэк"),"Цвэкэзв")
         self.assertEqual(plural("Лавэ",countable=True),"Лавэзв")

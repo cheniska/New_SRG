@@ -44,6 +44,7 @@
 - [Эпоха контактов и становления Содружества, 2500–2800](reference_period_2500_2800.md)
 - [История Содружества: от основания к новым эпохам](reference_history_commonwealth.md) — продолжение: становление 2800–2996, война с Роем и восстановление 2996–3100.
 - [reference_igrovye_uslovnosti.md](reference_igrovye_uslovnosti.md)
+- [Ндзераки — игровой справочник имён и названий](reference_ndzerak_gameplay_names.md) — 100 личных имён, 100 планет, 50 звёзд, 20 созвездий и обозначения 16 корабельных типов/ролей.
 - [Рой: геймплей и масштаб кампании](reference_swarm_gameplay.md) — флот, корабли-поселения, оккупация, производство, трофеи и развязки.
 - [reference_instituty_sodruzhestva.md](reference_instituty_sodruzhestva.md)
 - [reference_spravochnik_sistem.md](reference_spravochnik_sistem.md)
