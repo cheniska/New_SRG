@@ -1,0 +1,232 @@
+{
+  "resolution": [
+    1536,
+    768
+  ],
+  "status": "model_test_not_browser",
+  "stats": {
+    "serviceCentres": 5604,
+    "capitalComponent": 185,
+    "transferCandidates": 2979,
+    "transferEdges": 983,
+    "localSegments": 71240,
+    "localLengthKm": 1453898.3290774396,
+    "uniqueCombinedSegments": 85648,
+    "uniqueCombinedKm": 1760358.6492982623,
+    "maxLocalKm": 1771.549560546875,
+    "total": {
+      "count": 150724,
+      "population": 1500000000
+    },
+    "within": {
+      "count": 139557,
+      "population": 1472078115
+    },
+    "long": {
+      "count": 5260,
+      "population": 15419584
+    },
+    "unreachable": {
+      "count": 1,
+      "population": 2301
+    },
+    "remote": {
+      "count": 5906,
+      "population": 12500000
+    },
+    "byEnvironment": [
+      {
+        "count": 58439,
+        "population": 675000000,
+        "within": 54820,
+        "withinPopulation": 664816215,
+        "long": 3618,
+        "longPopulation": 10181484,
+        "unreachable": 1,
+        "unreachablePopulation": 2301,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 35326,
+        "population": 225000000,
+        "within": 33845,
+        "withinPopulation": 220441559,
+        "long": 1481,
+        "longPopulation": 4558441,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 35304,
+        "population": 525000000,
+        "within": 31604,
+        "withinPopulation": 516829148,
+        "long": 156,
+        "longPopulation": 670852,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 3544,
+        "remotePopulation": 7500000
+      },
+      {
+        "count": 21655,
+        "population": 75000000,
+        "within": 19288,
+        "withinPopulation": 69991193,
+        "long": 5,
+        "longPopulation": 8807,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 2362,
+        "remotePopulation": 5000000
+      }
+    ],
+    "byRegion": [
+      {
+        "count": 34615,
+        "population": 410000000,
+        "within": 32767,
+        "withinPopulation": 404682084,
+        "long": 1848,
+        "longPopulation": 5317916,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 30900,
+        "population": 345000000,
+        "within": 29464,
+        "withinPopulation": 340791342,
+        "long": 1436,
+        "longPopulation": 4208658,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 26687,
+        "population": 170000000,
+        "within": 26613,
+        "withinPopulation": 169773500,
+        "long": 74,
+        "longPopulation": 226500,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 26301,
+        "population": 287500000,
+        "within": 25238,
+        "withinPopulation": 284282195,
+        "long": 1062,
+        "longPopulation": 3215504,
+        "unreachable": 1,
+        "unreachablePopulation": 2301,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 7128,
+        "population": 85000000,
+        "within": 6535,
+        "withinPopulation": 83317731,
+        "long": 593,
+        "longPopulation": 1682269,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 12508,
+        "population": 127500000,
+        "within": 12502,
+        "withinPopulation": 127465150,
+        "long": 6,
+        "longPopulation": 34850,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 6679,
+        "population": 62500000,
+        "within": 6438,
+        "withinPopulation": 61766113,
+        "long": 241,
+        "longPopulation": 733887,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 5906,
+        "population": 12500000,
+        "within": 0,
+        "withinPopulation": 0,
+        "long": 0,
+        "longPopulation": 0,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 5906,
+        "remotePopulation": 12500000
+      }
+    ],
+    "invalidEdges": 0,
+    "segments": 25095,
+    "lengthKm": 527784.0950517274,
+    "maxKm": 3421.6788940429688
+  },
+  "census": {
+    "count": 150724,
+    "population": 1500000000,
+    "invalid": 0,
+    "discrepancies": 0,
+    "anchors": 136,
+    "majorOverlap": 0,
+    "checksum": "4dbae755"
+  },
+  "sites": 185,
+  "meta": {
+    "code": "localAccess",
+    "name": "Местная транспортная доступность",
+    "group": "transport",
+    "time": "3290",
+    "unit": "км; категории доступа",
+    "status": "Рабочие коридоры и терминалы",
+    "resolution": "1536×768; морской индекс 1°",
+    "source": "scylla_local_access_v019.md",
+    "main": "transport",
+    "variantName": "Доступ всех поселений",
+    "legend": [
+      "#6abf91 В пределах рабочего радиуса",
+      "#e4b45c Дальний доступ",
+      "#d66a70 Нет маршрута на сетке",
+      "#91a3dd Океаническая периферия · автономность",
+      "#82b8c5 Морские подходы",
+      "#d9c4a0 Наземные подходы"
+    ],
+    "description": "Два уровня: местный центр C1–C4 из реестра и опорная сеть столицы. Порог местного пути 150/150/250/350 км. Береговые переходы — кандидаты терминалов, подводный подход — судно и пересадка. Дальние и недоступные связи отмечены; мощности и фактические терминалы не подтверждены.",
+    "projection": "Долготно-широтная развёртка / ортографический глобус",
+    "symbols": [
+      "area",
+      "area",
+      "area",
+      "area",
+      "area",
+      "area"
+    ]
+  },
+  "readout": "139 557 в радиусе · 5 260 далеко · 5 906 океанических · 1 без пути · 5 604 обслуживающих центров",
+  "ms": 144412
+}
