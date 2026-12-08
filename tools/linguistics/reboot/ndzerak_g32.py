@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 from naming_core_g32 import distance_one, generate_with_profile
-from phonotactics import Syllable, check_word, render, V1_COMMON_CHITTER, V1_RARE_CHITTER, V1_SIMPLE
+from phonotactics import Syllable, check_word, render, V1_COMMON_CHITTER, V1_RARE_CHITTER, V1_SIMPLE, ONSETS, CODAS
 
 DIR = Path(__file__).resolve().parent
 VOWELS = "аэиоуе"
@@ -65,7 +65,38 @@ def generate(profile,count,seed=42,blocked=(),near=True):
     return generate_with_profile(profile,count,seed,blocked,near,
         profiles=PROFILES,vowels=VOWELS,vowel_weights=[5,5,3,3,2,1],
         onset_groups=(V1_COMMON_CHITTER,V1_RARE_CHITTER,V1_SIMPLE),
-        syllable_factory=Syllable,check=check_word,render_word=render)
+        syllable_factory=Syllable,check=check_word,render_word=render,
+        medial_codas=[""]*8+["н","р","в","к"])
+
+def validate_name(form, category=None):
+    """Graphical/structural check, not an acoustic or semantic verdict."""
+    w=form.strip().lower()
+    if not re.fullmatch("[а-яё]+",w):
+        return {"form":form,"status":"invalid_spelling","ordinary_structure":False}
+    reg=registry()
+    known=w in reg or any(row["form"].lower()==w for row in catalog())
+    onsets=tuple(dict.fromkeys(o for group in ONSETS.values() for o in group))
+    def search(rest,syllables):
+        if not rest: return syllables if not check_word(syllables) else None
+        if len(syllables)==3: return None
+        for onset in onsets:
+            prefix="".join(onset)
+            if not rest.startswith(prefix): continue
+            k=len(prefix)
+            if k>=len(rest) or rest[k] not in VOWELS: continue
+            for coda in CODAS:
+                part=prefix+rest[k]+"".join(coda)
+                if rest.startswith(part):
+                    seq=syllables+[Syllable(onset,rest[k],coda)]
+                    if not check_word(seq):
+                        result=search(rest[len(part):],seq)
+                        if result is not None: return result
+        return None
+    parsed=search(w,[])
+    status=("registered_exception" if w in EXCEPTIONS else "existing_form" if known else
+            "candidate" if parsed else "review_required")
+    return {"form":form,"status":status,"ordinary_structure":parsed is not None,
+            "category":category,"syllables":len(parsed) if parsed else None}
 
 def plural(form, *, explicit_count=False, countable=None):
     if not form or registry().get(form.lower(),{}).get('pos') not in {'N','N+ADV'}: raise ValueError('registered noun required')
@@ -100,11 +131,14 @@ def main():
     sub=p.add_subparsers(dest="cmd",required=True)
     g=sub.add_parser("generate");g.add_argument("profile",choices=PROFILES);g.add_argument("--count",type=int,default=20);g.add_argument("--seed",type=int,default=42);g.add_argument("--allow-near",action="store_true")
     e=sub.add_parser("export");e.add_argument("output",type=Path)
+    v=sub.add_parser("validate");v.add_argument("form")
     a=p.parse_args()
     rows=catalog()
     if a.cmd=="generate":
         blocked=list(registry())+[x["form"] for x in rows]
         print(json.dumps(generate(a.profile,a.count,a.seed,blocked,not a.allow_near),ensure_ascii=False,indent=2))
+    elif a.cmd=="validate":
+        print(json.dumps(validate_name(a.form),ensure_ascii=False,indent=2))
     else:
         a.output.write_text(json.dumps({"catalog":rows,"registry":registry()},ensure_ascii=False,indent=2),encoding="utf-8")
 
