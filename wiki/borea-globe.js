@@ -32,8 +32,9 @@ const texture=surface(),tc=texture.getContext('2d',{willReadFrequently:true});
 const C={land:'#d8d0b1',sea:'#365d74',north:'#b4d5df',mild:'#a7b17a',cold:'#d2bf94',tundra:'#b9c5cd',polar:'#e8e4e0',ice:'#9fc5d6',seasonal:'#d3e7ec',open:'#30647e',stable:'#8eb18e',low:'#e8e2a0',mount:'#957256',converge:'#f07150',rift:'#38ccea',riftLand:'#159cbf',transform:'#c99ce8',geo:'#ffbd50',snow:'#d7e0e4',rock:'#8d6668',water:'#254969',floe:'#a5c5d1',cloud:'#f2f5f7',deep:'#163963',slope:'#458eb0',shelf:'#addce1',plain:'#7ab47d',hill:'#d5cc84',upland:'#d4a05c',peak:'#a65c35',veryHigh:'#60311f',arc:'#dc7359',oasis:'#66c77a',majorCity:'#b43745',regionalCity:'#d88935',smallCity:'#7c619d',pop0:'#e8ebe8',pop1:'#cfdfda',pop2:'#a4c4be',pop3:'#eede8b',pop4:'#f4a752',pop5:'#d04f46',pop6:'#ad4158',pop7:'#8b2b5f',pop8:'#421853',plate:'#e9d8a8',glacier:'#8ebede',landSnow:'#e9efed',dryLand:'#b7ad91',seaPerennial:'#b1d3e0',seaSeason:'#dbebed',waterOpen:'#24597e',riverOpen:'#12659d',riverFrozen:'#4d7791',lakeIce:'#cbe5ef',oasisNatural:'#577e59',urban:'#777c82',road:'#53514f',light:'#ffe1a3',nightDark:'#172334',trunk:'#2e586c',regRoute:'#b0784c'};
 const history=data.history??{}, historyFeatures=history.features??[], histModes=['ancestry','refugia','historyRegions','modernHeritage'];
 const isHistorical=m=>histModes.includes(m)&&historyFeatures.length>0;
-const regional={...(data.regional?.layers??{}),...(history.layers??{})}, regionalSummary=data.regional?.summary??{}, regionalDecoded={};
-const historyGrid=m=>m==='ancestry'?history.grid:data.regional.grid;
+const politics=data.politics, isPolitical=mode=>Object.hasOwn(politics.layers,mode);
+const regional={...(data.regional?.layers??{}),...(history.layers??{}),...politics.layers}, regionalSummary=data.regional?.summary??{}, regionalDecoded={};
+const historyGrid=m=>m==='ancestry'?history.grid:isPolitical(m)?politics.grid:data.regional.grid;
 const historyMarkers=m=>historyFeatures.filter(f=>f.geometry.type==='Point'&&f.properties.views?.includes(m));
 const historyColors={bunker:'#8c429a',surface:'#d1803e',region:'#547e84',deradan:'#b83b4d',heritage_valley:'#c48a4b',heritage_plain:'#94af66',heritage_upland:'#729fca'};
 Object.assign(C,BoreaSettlement.colors,historyColors,{deradanArea:'#af6270',heritageMixed:'#405368'});
@@ -83,7 +84,7 @@ function regionalPixels(mode,buf){
   for(let x=0;x<W;x++){const k=y*W+x,q=k*4,code=arr[sy+Math.min(w-1,Math.floor((x+.5)*w/W))];
    // Use the authoritative coastline. Tiny islands below the regional grid are not classified.
    const c=isLand[k]?(code&&!(mode==='mineralResources'&&code>=6)?palette[code]:[183,180,172]):
-       mode==='mineralResources'&&code>=6?palette[code]:palette[0];
+       mode==='mineralResources'&&code>=6?palette[code]:isPolitical(mode)&&isNorth[k]?rgba.north:palette[0];
    buf[q]=c[0];buf[q+1]=c[1];buf[q+2]=c[2];buf[q+3]=255
   }
  }
@@ -132,12 +133,16 @@ const historyNotes={
  modernHeritage:'Все узлы смешанные. Цветное кольцо обозначает вероятное историческое наследие окружающей местности, а не принадлежность населения к линии, её долю или большинство. B01 — место происхождения, не распределение потомков.'
 };
 const regionalStats={
+ states2100:'Около 2100 года · семь государств после войны 2050 года',
+ regions3290:'3290 год · семь регионов метрополии · 1 млрд жителей',
  precipitation:'Годовой потенциал осадков · логарифмический индекс 0–100',
  waterResources:'Поверхностный сток и доступность · не расход в м³/с',
  mineralResources:'Геологические обстановки · не подтверждённые месторождения',
  agriculture:'Доля суши в лучшем классе: '+(regionalSummary.agriculture_pct_by_class?.[0]??0).toLocaleString('ru-RU')+'% · условно пригодна: '+(regionalSummary.agriculture_pct_by_class?.[1]??0).toLocaleString('ru-RU')+'%'
 };
 const regionalNotes={
+ states2100:'Рабочие границы после восстановления. Нажмите на территорию, чтобы узнать её историческую роль.',
+ regions3290:'Рабочая схема полномочий, унаследованных после 2320 года. Нажмите на регион, чтобы узнать его статус и население.',
  precipitation:'Модель учитывает сезонно открытые моря, низкую влагоёмкость холодного воздуха, условный перенос с учётом ретроградного вращения, подъём воздуха и дождевую тень. На большей части суши осадки — снег. Это не миллиметры.',
  waterResources:'Модель учитывает осадки, снеготаяние, ледниковое накопление и сток по рельефу. Нажмите на тепловое поле: покажется ориентир потенциальной подпитки, а не доказанный дебит. Грунтовые воды, очистка и перекачка отдельно.',
  mineralResources:'Перспективные типы пород и тектонические обстановки, а не запас или качество руды. Метановые гидраты — лишь холодные осадочные области; подводный рифт — отдельная гипотеза. Границы условны.',
@@ -174,7 +179,10 @@ function textureFor(){
   if(!settlementLoad){
    settlementLoad=BoreaSettlement.load('borea-3290.json.gz').then(model=>{
     settlement=BoreaSettlement.create(model,{W,H,xy,isLand,isNorth});
-    if(isSettlementMode(layer.value))textureFor();
+    if(isSettlementMode(layer.value)){
+     const id=options?.get('settlement')?.trim().toUpperCase();
+     if(!id||!canSelectSettlement(layer.value)||!focusSettlement(id))textureFor();
+    }
    }).catch(error=>{
     console.error(error);
     settlementLoad=null;
@@ -344,23 +352,46 @@ function pickSettlement(x,y,w,h){
  selectedSettlement=nearest;
  textureFor();
 }
-$('settlementSearch').addEventListener('submit',event=>{
- event.preventDefault();
- if(!settlement)return;
- const id=$('settlementId').value.trim().toUpperCase();
+function focusSettlement(id){
  const point=settlement.byId.get(id);
- if(!point){
-  $('selection').textContent='Поселение с кодом '+id+' не найдено.';
-  $('selection').hidden=false;
-  return;
- }
+ if(!point)return false;
  selectedSettlement=point;
+ $('settlementId').value=id;
  yaw=point.lon;
  pitch=point.lat;
  setZoom(8);
  textureFor();
+ return true;
+}
+$('settlementSearch').addEventListener('submit',event=>{
+ event.preventDefault();
+ if(!settlement)return;
+ const id=$('settlementId').value.trim().toUpperCase();
+ if(focusSettlement(id))return;
+ $('selection').textContent='Поселение с кодом '+id+' не найдено.';
+ $('selection').hidden=false;
 });
-function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;if(canSelectSettlement(layer.value)&&settlement){pickSettlement(x,y,b.width,b.height);return}const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
+function selectRegion(mode,x,y,w,h){
+ const r=radius(w,h), px=(x-w/2)/r, py=(h/2-y)/r, depth=1-px*px-py*py;
+ const selection=$('selection');
+ selection.hidden=true;
+ if(depth<0)return;
+ const z=Math.sqrt(depth), tilt=pitch*RAD;
+ const lat=Math.asin(clamp(py*Math.cos(tilt)+z*Math.sin(tilt),-1,1))/RAD;
+ const lon=wrap(yaw+Math.atan2(px,z*Math.cos(tilt)-py*Math.sin(tilt))/RAD);
+ const [tw,th]=historyGrid(mode);
+ const i=Math.floor((lon+180)*tw/360), j=Math.min(th-1,Math.floor((90-lat)*th/180));
+ const [tx,ty]=xy(lon,lat);
+ if(!isLand[Math.min(H-1,Math.floor(ty))*W+Math.floor(tx)])return;
+ const region=regionalGrid(mode)[j*tw+i];
+ if(!region)return;
+ const name=politics.layers[mode].labels[region];
+ const note=politics.summaries[mode][region-1];
+ const population=mode==='regions3290'?' '+fmt(politics.supply_scenario.regions[region-1].residents)+' жителей по модели.':'';
+ selection.textContent=name+'. '+note+population;
+ selection.hidden=false;
+}
+function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;if(isPolitical(layer.value)){selectRegion(layer.value,x,y,b.width,b.height);return}if(canSelectSettlement(layer.value)&&settlement){pickSettlement(x,y,b.width,b.height);return}const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
 const pointers=new Map();function gap(){const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 overlay.addEventListener('pointerdown',e=>{e.preventDefault();overlay.focus({preventScroll:true});overlay.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});});
 overlay.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId),before=pointers.size===2?gap():0;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:old.sx,sy:old.sy});if(pointers.size===2&&before>0){setZoom(zoom*gap()/before);return}if(pointers.size!==1)return;const b=size(),r=radius(b.width,b.height);yaw=wrap(yaw-(e.clientX-old.x)*55/r);pitch=clamp(pitch+(e.clientY-old.y)*55/r,-89,89);requestDraw()});
