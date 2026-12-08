@@ -1,0 +1,139 @@
+{
+  "status": "coarse_screened_draft",
+  "count": 1000,
+  "population": 250000000,
+  "cumulative_count": 1187,
+  "cumulative_population": 625000000,
+  "remaining_population": 375000000,
+  "summary": [
+    {
+      "continent": 1,
+      "count": 70,
+      "role_counts": {
+        "regional": 17,
+        "agrarian": 3,
+        "industrial": 28,
+        "transport": 22
+      },
+      "population": 17500000,
+      "major_population": 15777386,
+      "remaining_population": 36722614,
+      "max_distance_to_major_km": 399,
+      "mean_score": 46.6
+    },
+    {
+      "continent": 2,
+      "count": 6,
+      "role_counts": {
+        "regional": 1,
+        "agrarian": 0,
+        "industrial": 3,
+        "transport": 2
+      },
+      "population": 1500000,
+      "major_population": 941368,
+      "remaining_population": 3558632,
+      "max_distance_to_major_km": 216,
+      "mean_score": 33
+    },
+    {
+      "continent": 3,
+      "count": 8,
+      "role_counts": {
+        "regional": 2,
+        "agrarian": 0,
+        "industrial": 3,
+        "transport": 3
+      },
+      "population": 2000000,
+      "major_population": 736125,
+      "remaining_population": 5263875,
+      "max_distance_to_major_km": 374,
+      "mean_score": 30.8
+    },
+    {
+      "continent": 4,
+      "count": 10,
+      "role_counts": {
+        "regional": 2,
+        "agrarian": 0,
+        "industrial": 4,
+        "transport": 4
+      },
+      "population": 2500000,
+      "major_population": 808132,
+      "remaining_population": 6691868,
+      "max_distance_to_major_km": 497,
+      "mean_score": 30.2
+    },
+    {
+      "continent": 5,
+      "count": 6,
+      "role_counts": {
+        "regional": 1,
+        "agrarian": 0,
+        "industrial": 3,
+        "transport": 2
+      },
+      "population": 1500000,
+      "major_population": 836555,
+      "remaining_population": 3663445,
+      "max_distance_to_major_km": 493,
+      "mean_score": 28.5
+    },
+    {
+      "continent": 6,
+      "count": 390,
+      "role_counts": {
+        "regional": 140,
+        "agrarian": 125,
+        "industrial": 78,
+        "transport": 47
+      },
+      "population": 97500000,
+      "major_population": 151642087,
+      "remaining_population": 140857913,
+      "max_distance_to_major_km": 542,
+      "mean_score": 61.3
+    },
+    {
+      "continent": 7,
+      "count": 450,
+      "role_counts": {
+        "regional": 162,
+        "agrarian": 144,
+        "industrial": 90,
+        "transport": 54
+      },
+      "population": 112500000,
+      "major_population": 187083672,
+      "remaining_population": 150416328,
+      "max_distance_to_major_km": 411,
+      "mean_score": 65.3
+    },
+    {
+      "continent": 8,
+      "count": 60,
+      "role_counts": {
+        "regional": 19,
+        "agrarian": 10,
+        "industrial": 19,
+        "transport": 12
+      },
+      "population": 15000000,
+      "major_population": 17174675,
+      "remaining_population": 27825325,
+      "max_distance_to_major_km": 411,
+      "mean_score": 57
+    }
+  ],
+  "minimum_medium_spacing_km": 59.6,
+  "minimum_major_spacing_km": 55.4,
+  "excluded_ice_cells": 0,
+  "limitations": [
+    "Existing categorical masks only; no independent DEM/slope verification.",
+    "Role shares, 55 km spacing and 650 km accessibility decay are provisional parameters.",
+    "Nearest major link is not a validated transport corridor. Macroregional budgets not spatially enforced.",
+    "No local heat/water capacities or agglomeration boundaries established."
+  ]
+}
