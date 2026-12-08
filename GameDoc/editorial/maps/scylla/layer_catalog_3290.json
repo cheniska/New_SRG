@@ -8,6 +8,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "geography",
+    "variantName": "География",
     "legend": [
       "#c0c99b Суша",
       "#70bec3 Шельф 0–200 м",
@@ -15,17 +17,6 @@
     ],
     "description": "Рабочая география.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area",
@@ -41,6 +32,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "relief",
+    "variantName": "Высоты и глубины",
     "legend": [
       "#28486f −8000…−4000 м",
       "#4080a9 −4000…−200 м",
@@ -51,17 +44,6 @@
     ],
     "description": "Рабочая география.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area",
@@ -80,6 +62,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "tectonics",
+    "variantName": "Границы плит",
     "legend": [
       "#eb9861 Расхождение",
       "#d66a70 Схождение",
@@ -89,17 +73,6 @@
     ],
     "description": "Исходные девять плит сохранены; границы классифицированы по пробному полю движения. Рельеф и геотермальные ядра не изменены.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "line",
       "line",
@@ -117,31 +90,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "climate",
+    "variantName": "Температура поверхности",
     "legend": [
       "#425caa 8 °C и ниже",
       "#df8050 28 °C и выше"
     ],
     "description": "Широтная аппроксимация 8–28 °C; не климатическая симуляция.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area"
@@ -156,31 +112,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "currents",
+    "variantName": "Океанические течения (схема)",
     "legend": [
       "#e9b476 Основные направления тёплых широт",
       "#78bce2 Основные направления холодных широт"
     ],
     "description": "Условные ветровые направления с ограничением берегами. Не замкнутая гидродинамическая модель.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "line",
       "line"
@@ -195,6 +134,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "tides",
+    "variantName": "Приливная зона (индекс)",
     "legend": [
       "#eec86b Условно осушено",
       "#43aabc Условно затоплено",
@@ -202,25 +143,6 @@
     ],
     "description": "Условная визуализация приливной фазы, не физический прогноз; региональная инженерная нагрузка показана отдельно.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -236,6 +158,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "biomes",
+    "variantName": "Биомы",
     "legend": [
       "#789963 Наземная растительность",
       "#69caad Рифы",
@@ -245,25 +169,6 @@
     ],
     "description": "Рабочая география.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -281,6 +186,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_ruling_clans_3290.md",
+    "main": "origins",
+    "variantName": "Исторические ареалы видов",
     "legend": [
       "#ebb05b Тассариты",
       "#87cd76 Шелахи",
@@ -289,11 +196,6 @@
     ],
     "description": "Рабочая реконструкция природных очагов происхождения, не карта современных видов. Периферия отдельно; границы условные.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "origins",
-      "historyRegions",
-      "clanRoots"
-    ],
     "symbols": [
       "area",
       "area",
@@ -310,31 +212,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "population",
+    "variantName": "Пригодность для расселения",
     "legend": [
       "#193141 0 · низкая пригодность",
       "#f9c76e 1 · высокая пригодность"
     ],
     "description": "Условный индекс UF (0–1), не численность и не плотность.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area"
@@ -349,6 +234,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_transport_v012.md",
+    "main": "transport",
+    "variantName": "Все магистральные кандидаты",
     "legend": [
       "#e3c18a Наземные",
       "#57c9d6 Морские",
@@ -357,14 +244,6 @@
     ],
     "description": "Кандидаты межрегиональных коридоров; сетка 1°, не инженерные трассы. Все линии — кандидаты; штриховая линия обозначает воздушную ось, не проверенную трассу.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "transport",
-      "landTransport",
-      "seaTransport",
-      "underTransport",
-      "airTransport",
-      "siteAudit"
-    ],
     "symbols": [
       "line",
       "line",
@@ -381,18 +260,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "surface",
+    "variantName": "Поверхность без атмосферы",
     "legend": [
       "#789963 Природная суша",
       "#307f99 Океан"
     ],
     "description": "Рабочая география.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "surface",
-      "space",
-      "day",
-      "night"
-    ],
     "symbols": [
       "area",
       "area"
@@ -407,6 +282,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "space",
+    "variantName": "Вид с атмосферой",
     "legend": [
       "#789963 Суша",
       "#307f99 Океан",
@@ -414,12 +291,6 @@
     ],
     "description": "Рабочая география.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "surface",
-      "space",
-      "day",
-      "night"
-    ],
     "symbols": [
       "area",
       "area",
@@ -435,6 +306,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "day",
+    "variantName": "Дневная поверхность",
     "legend": [
       "#789963 Природная суша",
       "#7c8284 Следы застройки (модель)",
@@ -442,12 +315,6 @@
     ],
     "description": "Рабочая география.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "surface",
-      "space",
-      "day",
-      "night"
-    ],
     "symbols": [
       "area",
       "area",
@@ -463,18 +330,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "night",
+    "variantName": "Ночная поверхность",
     "legend": [
       "#ffe0a1 Условные огни",
       "#d6a86a Наземные коридоры"
     ],
     "description": "Подводный свет затухает экспоненциально; яркость и размеры условны.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "surface",
-      "space",
-      "day",
-      "night"
-    ],
     "symbols": [
       "area",
       "area"
@@ -489,6 +352,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "0,5°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "hydrology",
+    "variantName": "Реки и прибрежные зоны",
     "legend": [
       "#9d9e74 Суша",
       "#77d4ce Мелководье",
@@ -499,25 +364,6 @@
     ],
     "description": "Рельеф, водосборы и русла; депрессии — кандидаты озёр.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -536,31 +382,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "precipitation",
+    "variantName": "Осадки (потенциал)",
     "legend": [
       "#bfa66c 0 · суше",
       "#447d9e 1 · влажнее"
     ],
     "description": "Индекс влажности по широте и рельефу, не мм осадков.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area"
@@ -575,6 +404,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "agriculture",
+    "variantName": "Аграрная пригодность",
     "legend": [
       "#253b50 0 · низкий потенциал",
       "#709e63 1 · суша",
@@ -582,13 +413,6 @@
     ],
     "description": "Пригодность мелководий и суши; не реальные хозяйства.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "resources",
-      "orePotential",
-      "agriculture",
-      "aquaculture",
-      "development"
-    ],
     "symbols": [
       "area",
       "area",
@@ -604,31 +428,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "heat",
+    "variantName": "Геотермальные ядра",
     "legend": [
       "#343b48 0 · фон",
       "#f56f36 1 · высокий потенциал"
     ],
     "description": "Кандидаты локальной активности в нирхском поясе.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area"
@@ -643,31 +450,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "storms",
+    "variantName": "Штормовые пояса",
     "legend": [
       "#365a77 0 · низкий",
       "#e48a46 1 · высокий"
     ],
     "description": "Широтный индекс с защитой мелководий, без метеосимуляции.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area"
@@ -682,6 +472,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "development",
+    "variantName": "Хозяйственное освоение шельфа",
     "legend": [
       "#c6c8ca Городские зоны 5%",
       "#bf9465 Промышленность 10%",
@@ -691,13 +483,6 @@
     ],
     "description": "Сценарное распределение площади шельфа по согласованным долям; не сплошная застройка.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "resources",
-      "orePotential",
-      "agriculture",
-      "aquaculture",
-      "development"
-    ],
     "symbols": [
       "area",
       "area",
@@ -715,6 +500,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "residence",
+    "variantName": "Среда постоянного проживания",
     "legend": [
       "#a5c57d Прибрежная суша",
       "#c8aa72 Внутренняя суша",
@@ -724,25 +511,6 @@
     ],
     "description": "Среда проживания: 45% прибрежная суша, 15% внутренняя суша, 35% под водой, 5% над водой.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -760,6 +528,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "0,5°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "hydrology",
+    "variantName": "Водосборы",
     "legend": [
       "#96b08c Водосборы (разные оттенки)",
       "#254d93 Кандидат озера",
@@ -768,25 +538,6 @@
     ],
     "description": "Маршрутизация стока методом заполнения депрессий на сетке 0,5°. Потенциальные озёра, не утверждённые водоёмы.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -803,6 +554,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "0,5°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "salinity",
+    "variantName": "Солёность океана",
     "legend": [
       "#b8e4ce 0,5 г/кг",
       "#4db6c0 25 г/кг (снизу)",
@@ -812,25 +565,6 @@
     ],
     "description": "Сценарная солёность с разбавлением у устьев; океан около 30 г/кг. Изолированные гиперсолёные лагуны ещё не моделируются.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -848,6 +582,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "0,5°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "waterSupply",
+    "variantName": "Питьевое водоснабжение",
     "legend": [
       "#273c50 0 · низкий потенциал",
       "#8bc69b 1 · пресная вода",
@@ -855,25 +591,6 @@
     ],
     "description": "Потенциал морского и пресного снабжения после очистки. Не карта действующих водозаборов.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -889,6 +606,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "0,5°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "waterSupply",
+    "variantName": "Пресноводные ресурсы",
     "legend": [
       "#3175a1 0 · низкий индекс",
       "#9ee4c4 1 · высокий индекс",
@@ -897,25 +616,6 @@
     ],
     "description": "Относительная доступность пресноводного стока и осадков, не объём запасов.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -932,6 +632,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "agriculture",
+    "variantName": "Зоны аквакультуры",
     "legend": [
       "#4cae93 Выделенная зона аквакультуры",
       "#224867 Прочие воды",
@@ -939,13 +641,6 @@
     ],
     "description": "Согласованная категория освоения шельфа, не плотность ферм.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "resources",
-      "orePotential",
-      "agriculture",
-      "aquaculture",
-      "development"
-    ],
     "symbols": [
       "area",
       "area",
@@ -961,6 +656,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "regions",
+    "variantName": "Макрорегионы 3290",
     "legend": [
       "#629dbf R01 Северные шельфовые архипелаги",
       "#b89e68 R02 Побережья полуконтинента",
@@ -974,25 +671,6 @@
     ],
     "description": "Функционально-географические типы, не административные или клановые границы. R06 — выделенные транспортные узлы.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1014,6 +692,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "species",
+    "variantName": "Смешанный состав",
     "legend": [
       "#568fb6 Тассариты",
       "#5da884 Шелахи",
@@ -1022,25 +702,6 @@
     ],
     "description": "Смешение цветов по утверждённым региональным долям; локальный видовой состав внутри региона пока не моделируется.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1057,6 +718,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "species",
+    "variantName": "Тассариты",
     "legend": [
       "#1a3245 0%",
       "#568fb6 100%",
@@ -1064,25 +727,6 @@
     ],
     "description": "Доля тассаритов в населённом регионе.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1098,6 +742,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "species",
+    "variantName": "Шелахи",
     "legend": [
       "#1a3245 0%",
       "#5da884 100%",
@@ -1105,25 +751,6 @@
     ],
     "description": "Доля шелахов в населённом регионе.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1139,6 +766,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "species",
+    "variantName": "Нирхи",
     "legend": [
       "#1a3245 0%",
       "#b38a64 100%",
@@ -1146,25 +775,6 @@
     ],
     "description": "Доля нирхов в населённом регионе.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1180,6 +790,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusHierarchy",
+    "variantName": "Опорные городские центры",
     "legend": [
       "#ffe176 Столица (кандидат)",
       "#f1b665 Крупная агломерация",
@@ -1190,25 +802,6 @@
     ],
     "description": "Представительные узлы, не полный перечень городов. Размер знака обозначает класс, не численность.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "dot",
       "dot",
@@ -1227,6 +820,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusHierarchy",
+    "variantName": "Опорные хозяйственные центры",
     "legend": [
       "#8fc26b Наземное хозяйство",
       "#4fd6bb Морское хозяйство",
@@ -1235,25 +830,6 @@
     ],
     "description": "Кандидаты хозяйственных поселений на основании рельефа, стока и освоения шельфа.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "dot",
       "dot",
@@ -1270,30 +846,13 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "residences",
+    "variantName": "Закрытые клановые резиденции",
     "legend": [
       "#d7a2eb Закрытая резиденция"
     ],
     "description": "По одному кандидату резиденции семи правящих кланов. Не границы владений и не полный перечень.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "dot"
     ]
@@ -1307,6 +866,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "tectonics",
+    "variantName": "Векторы движения",
     "legend": [
       "#eb9861 Расхождение",
       "#d66a70 Схождение",
@@ -1316,17 +877,6 @@
     ],
     "description": "Векторы в центрах плит; относительная кинематика сценарная, не реконструкция геологического прошлого.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "line",
       "line",
@@ -1344,23 +894,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "tectonics",
+    "variantName": "Сейсмический потенциал",
     "legend": [
       "#304b66 0 · низкий",
       "#e59959 1 · высокий"
     ],
     "description": "Относительный индекс по скорости, типу и близости границы. Не карта вероятностей землетрясений.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area"
@@ -1375,6 +916,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "crust",
+    "variantName": "Типы коры",
     "legend": [
       "#baa77f Древняя суша",
       "#83b4ad Затопленные платформы",
@@ -1383,17 +926,6 @@
     ],
     "description": "Рабочая интерпретация по существующим высотам и глубинам; возраст коры не измерен.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1410,31 +942,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "heat",
+    "variantName": "Гидротермальный потенциал",
     "legend": [
       "#263e53 0 · фон",
       "#f0a366 1 · высокий"
     ],
     "description": "Сохранённые южные ядра плюс потенциал у расходящихся границ. Не подтверждённые месторождения.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area"
@@ -1449,6 +964,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_seafloor_v09.md",
+    "main": "crust",
+    "variantName": "Геологическое наследие",
     "legend": [
       "#b8a47a Древняя суша",
       "#83b4ad Затопленные платформы",
@@ -1458,17 +975,6 @@
     ],
     "description": "Гипотеза наследованной южной зоны разломов, не реконструкция древних плит. Берега и батиметрия неизменны.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1486,6 +992,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_geography_stage1.md",
+    "main": "orePotential",
+    "variantName": "Рудный потенциал",
     "legend": [
       "#293e53 0 · низкий потенциал",
       "#e99a61 1 · сульфиды",
@@ -1493,13 +1001,6 @@
     ],
     "description": "Отдельные относительные индексы сульфидов и конкреций. Не подтверждённые залежи или оценка запасов.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "resources",
-      "orePotential",
-      "agriculture",
-      "aquaculture",
-      "development"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1515,6 +1016,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_seafloor_v09.md",
+    "main": "seafloor",
+    "variantName": "Морфология",
     "legend": [
       "#93996f Суша",
       "#7bc6bc Шельф",
@@ -1527,17 +1030,6 @@
     ],
     "description": "Морфология по глубине и относительному рельефу на масштабах 200–500 км. Узкие желоба и небольшие горы не разрешаются; категории предварительные.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1558,6 +1050,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_seafloor_v09.md",
+    "main": "seafloor",
+    "variantName": "Предполагаемый генезис",
     "legend": [
       "#93996f Суша",
       "#7bc6bc Платформа / мелководье",
@@ -1570,17 +1064,6 @@
     ],
     "description": "Гипотезы по совместному положению морфологических структур, границ плит и южного пояса. Возраст коры и механизм образования не доказаны.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "geography",
-      "relief",
-      "tectonics",
-      "kinematics",
-      "seismic",
-      "crust",
-      "seafloor",
-      "seafloorGenesis",
-      "geologicalHeritage"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1601,6 +1084,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "marineCoasts",
+    "variantName": "Океанические бассейны",
     "legend": [
       "#4285ad O01 · глубинное ядро",
       "#a58965 O02 · глубинное ядро",
@@ -1610,25 +1095,6 @@
     ],
     "description": "Связанные глубинные ядра и разделение по путям в воде с учётом глубины. Границы условные, не водоразделы и не барьеры циркуляции.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1646,6 +1112,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "marineCoasts",
+    "variantName": "Моря, заливы и проливы",
     "legend": [
       "#274d75 Открытые воды",
       "#4b9ab1 Шельфовые моря (зоны)",
@@ -1656,25 +1124,6 @@
     ],
     "description": "Геометрические кандидаты проливов и защищённых мелководий на сетке 1°. Узкие проходы и точные заливы требуют локальной проверки.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1693,6 +1142,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "coastalExposure",
+    "variantName": "Открытость и защищённость",
     "legend": [
       "#31566f 0 · защищено",
       "#d1ac76 1 · открыто",
@@ -1700,25 +1151,6 @@
     ],
     "description": "Индекс открытости по восьми направлениям. Не расчёт волн; используется для выбора портов и аквакультуры.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1734,6 +1166,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_hydrography_completion_v011.md",
+    "main": "coastalExposure",
+    "variantName": "Приливная нагрузка",
     "legend": [
       "#31566f 0 · низкая",
       "#e5b05c 1 · высокая",
@@ -1741,25 +1175,6 @@
     ],
     "description": "Относительная инженерная нагрузка на шельфах и в проливах; не амплитуда и не скорость прилива.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "climate",
-      "currents",
-      "tides",
-      "hydrology",
-      "basins",
-      "salinity",
-      "precipitation",
-      "heat",
-      "hydrothermal",
-      "marineBasins",
-      "marineCoasts",
-      "coastalExposure",
-      "tidalLoad",
-      "storms",
-      "freshwater",
-      "waterSupply",
-      "biomes"
-    ],
     "symbols": [
       "area",
       "area",
@@ -1775,19 +1190,13 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_transport_v012.md",
+    "main": "transport",
+    "variantName": "Наземные",
     "legend": [
       "#e3c18a Наземные коридоры"
     ],
     "description": "Наземные коридоры не пересекают водные ячейки; выбор дороги или железной дороги не установлен. Все линии — кандидаты; штриховая линия обозначает воздушную ось, не проверенную трассу.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "transport",
-      "landTransport",
-      "seaTransport",
-      "underTransport",
-      "airTransport",
-      "siteAudit"
-    ],
     "symbols": [
       "line"
     ]
@@ -1801,19 +1210,13 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_transport_v012.md",
+    "main": "transport",
+    "variantName": "Морские",
     "legend": [
       "#57c9d6 Морские коридоры"
     ],
     "description": "Маршрутизация по связной воде с учётом защищённости и приливной нагрузки; не навигационные карты. Все линии — кандидаты; штриховая линия обозначает воздушную ось, не проверенную трассу.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "transport",
-      "landTransport",
-      "seaTransport",
-      "underTransport",
-      "airTransport",
-      "siteAudit"
-    ],
     "symbols": [
       "line"
     ]
@@ -1827,19 +1230,13 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_transport_v012.md",
+    "main": "transport",
+    "variantName": "Подводные",
     "legend": [
       "#a9a0f4 Кандидаты коротких шельфовых связей"
     ],
     "description": "Короткие связи между подводными центрами на шельфе; тип сооружения требует локального проекта. Все линии — кандидаты; штриховая линия обозначает воздушную ось, не проверенную трассу.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "transport",
-      "landTransport",
-      "seaTransport",
-      "underTransport",
-      "airTransport",
-      "siteAudit"
-    ],
     "symbols": [
       "line"
     ]
@@ -1853,20 +1250,14 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1°",
     "source": "scylla_transport_v012.md",
+    "main": "transport",
+    "variantName": "Воздушные и космопорты",
     "legend": [
       "#e8a7a4 Авиационные связи",
       "#ffe176 Кандидаты космопортов"
     ],
     "description": "Схематические связи крупных агломераций и местные авиационные линии между изолированными группами; космопорты — кандидаты. Все линии — кандидаты; штриховая линия обозначает воздушную ось, не проверенную трассу.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "transport",
-      "landTransport",
-      "seaTransport",
-      "underTransport",
-      "airTransport",
-      "siteAudit"
-    ],
     "symbols": [
       "dash",
       "dot"
@@ -1881,19 +1272,13 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_transport_v012.md",
+    "main": "transport",
+    "variantName": "Диагностика опорных узлов",
     "legend": [
       "#eea267 Узлы, требующие локальной проверки"
     ],
     "description": "Флаги предварительной проверки не означают непригодность; поселения не перемещены.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "transport",
-      "landTransport",
-      "seaTransport",
-      "underTransport",
-      "airTransport",
-      "siteAudit"
-    ],
     "symbols": [
       "dot"
     ]
@@ -1907,6 +1292,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusHierarchy",
+    "variantName": "Полный реестр · классы",
     "legend": [
       "#ffb868 Крупнейшие городские ядра · 5 000 000–20 000 000",
       "#f2d794 Крупные города · 1 000 000–4 999 999",
@@ -1919,25 +1306,6 @@
     ],
     "description": "Семь размерных классов; цвет — старший класс в ячейке. Мелкие поселения агрегированы. Числа являются рабочей гипотезой. Верхние два класса дополнительно обозначены кругами разного размера.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "dot",
       "dot",
@@ -1958,6 +1326,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusDensity",
+    "variantName": "Всё население",
     "legend": [
       "#c1cdba Ноль · суша",
       "#2d4d69 Ноль · вода",
@@ -1970,25 +1340,6 @@
     ],
     "description": "3290 · жители / км² полной сферической ячейки. Среды взаимоисключающие; сумма четырёх срезов равна общему населению. Подводная плотность — проекция на поверхность, не объём.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -2009,6 +1360,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusDensity",
+    "variantName": "Прибрежная суша",
     "legend": [
       "#c1cdba Ноль · суша",
       "#2d4d69 Ноль · вода",
@@ -2021,25 +1374,6 @@
     ],
     "description": "3290 · жители / км² полной сферической ячейки. Среды взаимоисключающие; сумма четырёх срезов равна общему населению. Подводная плотность — проекция на поверхность, не объём.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -2060,6 +1394,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusDensity",
+    "variantName": "Внутренняя суша",
     "legend": [
       "#c1cdba Ноль · суша",
       "#2d4d69 Ноль · вода",
@@ -2072,25 +1408,6 @@
     ],
     "description": "3290 · жители / км² полной сферической ячейки. Среды взаимоисключающие; сумма четырёх срезов равна общему населению. Подводная плотность — проекция на поверхность, не объём.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -2111,6 +1428,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusDensity",
+    "variantName": "Подводное",
     "legend": [
       "#c1cdba Ноль · суша",
       "#2d4d69 Ноль · вода",
@@ -2123,25 +1442,6 @@
     ],
     "description": "3290 · жители / км² полной сферической ячейки. Среды взаимоисключающие; сумма четырёх срезов равна общему населению. Подводная плотность — проекция на поверхность, не объём.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -2162,6 +1462,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_population_census_3290.md",
+    "main": "censusDensity",
+    "variantName": "Надводное",
     "legend": [
       "#c1cdba Ноль · суша",
       "#2d4d69 Ноль · вода",
@@ -2174,25 +1476,6 @@
     ],
     "description": "3290 · жители / км² полной сферической ячейки. Среды взаимоисключающие; сумма четырёх срезов равна общему населению. Подводная плотность — проекция на поверхность, не объём.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "population",
-      "cities",
-      "settlements",
-      "rural",
-      "residences",
-      "regions",
-      "species",
-      "tassarites",
-      "shelahs",
-      "nirhs",
-      "residence",
-      "censusHierarchy",
-      "censusDensity",
-      "censusLand",
-      "censusInland",
-      "censusUnder",
-      "censusSurface"
-    ],
     "symbols": [
       "area",
       "area",
@@ -2213,6 +1496,8 @@
     "status": "Рабочая модель / кандидаты",
     "resolution": "1536×768",
     "source": "scylla_ruling_clans_3290.md",
+    "main": "clanRoots",
+    "variantName": "Исторические ядра кланов",
     "legend": [
       "#edb75d K01 · ориентир",
       "#bdcc85 K02 · ориентир",
@@ -2224,11 +1509,6 @@
     ],
     "description": "Исторические ориентиры K01–K07, не владения. Даты и историческая геометрия не установлены; карта не является реконструкцией одной эпохи.",
     "projection": "Долготно-широтная развёртка / ортографический глобус",
-    "dependencies": [
-      "origins",
-      "historyRegions",
-      "clanRoots"
-    ],
     "symbols": [
       "dot",
       "dot",
