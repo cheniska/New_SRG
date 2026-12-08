@@ -6,13 +6,14 @@ fs.mkdirSync(out,{recursive:true});
 const names=fs.readdirSync(input).filter(n=>/^(race_|reference_).*\.md$/.test(n));
 const docs=names.map(file=>{let md=fs.readFileSync(path.join(input,file),'utf8');const title=md.match(/^title: "(.*)"$/m)?.[1]||file;md=md.replace(/^---\n[\s\S]*?\n---\n/,'');return {file,title,md,slug:file.replace(/\.md$/,'.html'),race:file.startsWith('race_')};});
 const map=new Map(docs.map(d=>[d.file,d]));
+const atlasPages = ['borea-globe.html', 'scylla-globe.html'];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const source=n=>'https://github.com/cheniska/New_SRG/blob/main/GameDoc/'+n;
 const plain=s=>s.replace(/<[^>]+>/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[#*_>`]/g,'').replace(/\s+/g,' ').trim();
-const url=u=>{if(u.startsWith('#')||/^(https?:|mailto:)/.test(u))return u;let [f,a]=u.split('#');if(map.has(f))return map.get(f).slug+(a?'#'+a:'');return source(f)+(a?'#'+a:'');};
+const url=u=>{if(u.startsWith('#')||/^(https?:|mailto:)/.test(u))return u;let [f,a]=u.split('#');if(map.has(f))return map.get(f).slug+(a?'#'+a:'');if(f.startsWith('../wiki/')&&atlasPages.includes(f.slice(8)))return f.slice(8)+(a?'#'+a:'');return source(f)+(a?'#'+a:'');};
 function render(md){return marked.parse(md.replace(/<!-- section-status: [^>]*-->/g,'').replace(/\[([^\]\n]+)\]\(([^)\n]+)\)/g,(_,l,u)=>'['+l+']('+url(u)+')'));}
 const high=/([\s\S]*?)(?=<a id=")/;
-const terms=[[/\bNEVERMATCH\b/g,''],[/синапт(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_sinapty.md'],[/ксенопод(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_ksenopody.md'],[/грондар(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_grondary.md'],[/этериан(?:е|ов|ам|ами|ах)(?![а-я])/gi,'race_etheriane.md'],[/тарна(?:и|ев|ям|ями|ях)(?![а-я])/gi,'race_propovedniki.md'],[/хамари/gi,'race_hamari.md'],[/заргаш(?:и|ей|ам|ами|ах)(?![а-я])/gi,'race_zargashi.md'],[/аэлит(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_aelity.md'],[/дейми/gi,'race_deymi.md'],[/вравши/gi,'race_vravshi.md']];
+const terms=[[/\bNEVERMATCH\b/g,''],[/ндзерак(?:и|ов|ам|ами|ах|а|у|ом|е)?(?![а-яё])/gi,'race_sinapty.md'],[/ксенопод(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_ksenopody.md'],[/грондар(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_grondary.md'],[/этериан(?:е|ов|ам|ами|ах)(?![а-я])/gi,'race_etheriane.md'],[/тарна(?:и|ев|ям|ями|ях)(?![а-я])/gi,'race_propovedniki.md'],[/хамари/gi,'race_hamari.md'],[/заргаш(?:и|ей|ам|ами|ах)(?![а-я])/gi,'race_zargashi.md'],[/аэлит(?:ы|ов|ам|ами|ах)(?![а-я])/gi,'race_aelity.md'],[/дейми/gi,'race_deymi.md'],[/вравши/gi,'race_vravshi.md']];
 function autoLinks(html,own){let inside=0;const used=new Set();return html.split(/(<[^>]+>)/g).map(t=>{if(t.startsWith('<')){if(/^<a\b/i.test(t))inside++;if(/^<\/a/i.test(t))inside--;return t;}if(inside)return t;for(const [rx,file] of terms){if(file===own||used.has(file)||!map.has(file))continue;rx.lastIndex=0;if(rx.test(t)){rx.lastIndex=0;let done=false;t=t.replace(rx,m=>{if(done)return m;done=true;return '<a class="entity-link" href="'+map.get(file).slug+'">'+m+'</a>';});used.add(file);}}return t;}).join('');}
 const pretty=h=>h.replace(/^[IVX]+(?:[.А-Яа-я\d–-]+)?\.\s*/,'').replace(/^[А-ЯЁ\s/–:()\d.,-]+$/,x=>x[0]+x.slice(1).toLowerCase());
 const group=d=>d.race?'Цивилизации':'Справочники';
@@ -62,6 +63,6 @@ const boreaData={
   regional:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'regional_draft.json'),'utf8')),
   history:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'history_draft.json'),'utf8'))
 };
-for(const n of ['borea-globe.html','borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js'])fs.copyFileSync(n,path.join(out,n));
+for(const n of [...atlasPages,'borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
 fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.stringify(boreaData)+';\n');
 console.log('Built '+docs.length+' articles and index.');

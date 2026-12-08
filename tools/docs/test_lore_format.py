@@ -103,7 +103,13 @@ class LoreFormatTests(unittest.TestCase):
 
     def test_all_current_references_use_their_own_schema(self):
         references = [d for d in lore.build_catalog()['documents'] if d['type'] == 'reference']
-        self.assertEqual(len(references), len(list((lore.ROOT / "GameDoc").glob("reference_*.md"))))
+        # The source hierarchy is an editorial policy page using the legacy format.
+        expected = {
+            path.relative_to(lore.ROOT).as_posix()
+            for path in lore.DOCS.glob('reference_*.md')
+            if path.name != 'reference_source_canon_hierarchy.md'
+        }
+        self.assertEqual({doc['path'] for doc in references}, expected)
         for doc in references:
             self.assertEqual(doc['schema'], 'reference-1')
             self.assertEqual(lore.validate_article(lore.ROOT / doc['path']), [], doc['id'])
