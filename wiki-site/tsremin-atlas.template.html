@@ -61,6 +61,7 @@ const layers = {
   lakes: ['Озёрные котловины', 'Цветная область — предел затопления до перелива. Реальное зеркало может быть меньше.', [['#ab5538','Недобор до перелива'],['#82619b','Зависит от питания'],['#277c89','Перелив во всех сценариях']]],
   marine: ['Моря и устья', 'Глубины рассчитаны на планетарной сетке. Ромбы отмечают ограничивающие участки двух проходов. Кружки — четыре исследованных устья.', [['#8cc3c2','Шельф'],['#254865','Глубокая вода'],['#f5ca74','Морская связь','dash'],['#f5ca74','Порог','diamond'],['#247787','Устье','dot']]],
   regions: ['Макрорегионы', 'Рабочие природно-хозяйственные области. Деление опирается на приёмные водосборы и исторические узлы. Границы приблизительные.', []],
+  agglomerations: ['Крупнейшие агломерации', 'Рабочие центры жилых ареалов. Нажмите на метку, чтобы увидеть население, роль города и ограничения площадки.', [['#813d29','Агломерация-кандидат','dot'],['#e7dfc9','Суша'],['#223c4a','Море']]],
   inland: ['Речные и внутренние площадки', 'Индекс учитывает доступ к водотокам в сухой период, расчленённость рельефа и высоту. Сравнение на планетарной сетке.', []],
   coastal: ['Прибрежные площадки', 'Индекс учитывает близость берега, воду и рельеф. Глубина у причала и защищённость гавани проверяются отдельно.', []],
   thermal: ['Геотермальные площадки', 'Индекс учитывает расстояние до предполагаемых выходов, доступ к воде и рельеф. Запасы и мощность источника остаются открытыми.', []]
@@ -95,7 +96,7 @@ let model, data, frame, drag;
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Физическая география': ['relief', 'tectonic', 'drainage', 'rain', 'dry', 'lakes', 'marine'],
-  'Регионы и расселение': ['regions', 'inland', 'coastal', 'thermal']
+  'Регионы и расселение': ['regions', 'agglomerations', 'inland', 'coastal', 'thermal']
 };
 
 function decodeBytes(encoded) {
@@ -293,7 +294,14 @@ function draw() {
     });
     model.mouths.forEach(p=>{mark(p.x,p.y,'#247787');tag(p.name,p.x,p.y);});
   }
-  model.continents.forEach(([name,[x,y]])=>tag(name,x,y));
+  if (view.layer==='agglomerations') {
+    model.agglomerations.forEach(site=>{
+      mark(site.x,site.y,'#813d29','circle',5);
+      tag(site.id,site.x,site.y);
+    });
+  } else {
+    model.continents.forEach(([name,[x,y]])=>tag(name,x,y));
+  }
   if (view.selection) {
     const [x,y]=view.selection;
     const [px,py,visible]=projected(x,y);
@@ -313,15 +321,26 @@ function setPoint(x,y) {
   const row=Math.floor(y*model.height/50),col=Math.floor(x*model.width/100),i=row*model.width+col;
   const altitude=data.surface.getInt16(i*2,true);
   const features=view.layer==='tectonic'?model.fields:view.layer==='lakes'?model.lakes:
-    view.layer==='marine'?[...model.passages,...model.mouths]:[];
+    view.layer==='marine'?[...model.passages,...model.mouths]:
+    view.layer==='agglomerations'?model.agglomerations:[];
   const [px,py]=projected(x,y);
-  const p=features.find(item=>{
+  let nearestDistance=10, p;
+  for (const item of features) {
     const [fx,fy,visible]=projected(item.x,item.y);
-    return visible&&Math.hypot(fx-px,fy-py)<=10;
-  });
+    const distance=Math.hypot(fx-px,fy-py);
+    if (visible && distance<nearestDistance) {
+      nearestDistance=distance;
+      p=item;
+    }
+  }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note='Координаты схемы: '+x.toFixed(1)+' / '+y.toFixed(1)+'.';
-  if (p) {
+  if (p && view.layer==='agglomerations') {
+    view.selection=[p.x,p.y];
+    title=p.id+' · '+p.name;
+    note=format.format(p.population)+' жителей · '+p.region+' · высота модели '+p.height+
+      ' м · пригодность '+p.score+'/100. '+p.role+' '+p.condition;
+  } else if (p) {
     title=p.name+(p.height!==undefined?' · ~'+format.format(p.height)+' м':'');
     if (p.depth!==undefined) note='Ограничивающая глубина в модели ≈ '+p.depth+' м.';
     if (p.index!==undefined) note='Индекс типового притока '+p.index+'. Межень: '+p.weak+'% или '+p.buffered+'%.';
@@ -353,7 +372,10 @@ function changeLayer(key) {
   const legend=key==='regions'
     ? Object.values(model.regionNames).map(([code,label,color])=>[color,code+' · '+label])
     : key in data.suitability?suitabilityLegend:defaultLegend;
-  byId('stats').textContent=name;
+  const sites=model.agglomerations;
+  byId('stats').textContent=key==='agglomerations'
+    ? sites.length+' агломераций · '+format.format(sites.reduce((sum,site)=>sum+site.population,0))+' жителей'
+    : name;
   byId('description').textContent=description;
   byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{
     const item=document.createElement('span'),chip=document.createElement('i');

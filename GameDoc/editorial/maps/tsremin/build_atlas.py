@@ -65,8 +65,7 @@ passages = [
      'x': (x + .5) / 4, 'y': (y + .5) / 4, 'depth': round(level / 10) * 10}
     for name, (cells, (y, x), level) in model['passages'].items()
 ]
-def population_budgets():
-    proposal = json.loads((directory / 'population_budget_3290.json').read_text(encoding='utf-8'))
+def population_budgets(proposal):
     classes = proposal['classes']
     entries = proposal['regions']
     assert proposal['year'] == 3290 and proposal['status'] == 'working_proposal'
@@ -88,7 +87,35 @@ def population_budgets():
     return budgets
 
 
-budgets = population_budgets()
+def agglomerations(proposal, region_grid, suitability):
+    class_index, category = next(
+        (index, item) for index, item in enumerate(proposal['classes'])
+        if item['id'] == 'agglomeration'
+    )
+    sites = json.loads((directory / 'agglomerations_3290.json').read_text(encoding='utf-8'))
+    assert len({site['id'] for site in sites}) == len(sites)
+    cells = set()
+    for site in sites:
+        point = site['x'], site['y']
+        assert 0 <= point[0] < 100 and 0 <= point[1] < 50
+        cell = model['raster_cell'](point)
+        assert cell not in cells and land[cell], site['id']
+        cells.add(cell)
+        assert REGIONS[region_grid[cell]][0] == site['region'], site['id']
+        assert category['min'] <= site['population'] < category['max'], site['id']
+        site['height'] = int(surface[cell])
+        site['score'] = int(suitability[site['profile']][cell])
+        assert site['score'] >= 65, site['id']
+
+    for code, budget in proposal['regions'].items():
+        regional_sites = [site for site in sites if site['region'] == code]
+        assert len(regional_sites) == budget['units'][class_index], code
+        assert sum(site['population'] for site in regional_sites) == budget['population'][class_index], code
+    return sites
+
+
+proposal = json.loads((directory / 'population_budget_3290.json').read_text(encoding='utf-8'))
+budgets = population_budgets(proposal)
 region_grid, suitability, counts = regional_layers(model)
 diagnostics = {
     'year': 3290, 'grid': [width, height], 'scoreThreshold': 65,
@@ -101,6 +128,7 @@ payload = {
     'regions': pack(region_grid),
     'regionNames': {code: list(region) for code, region in REGIONS.items()},
     'populationBudgets': budgets,
+    'agglomerations': agglomerations(proposal, region_grid, suitability),
     'suitability': {key: pack(grid) for key, grid in suitability.items()},
     'rain': pack(rain), 'lowFlow': pack(low_flow), 'lakeClasses': pack(lakes),
     'coasts': [p.tolist() for p in model['lands'] + model['islands']],
