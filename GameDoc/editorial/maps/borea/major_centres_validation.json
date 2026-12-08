@@ -1,0 +1,186 @@
+{
+  "status": "coarse_screened_draft",
+  "counts": [
+    7,
+    30,
+    150
+  ],
+  "population_by_tier": [
+    105000000,
+    120000000,
+    150000000
+  ],
+  "summary": [
+    {
+      "continent": 1,
+      "counts": [
+        0,
+        2,
+        10
+      ],
+      "population": 15777386,
+      "remaining_population": 54222614
+    },
+    {
+      "continent": 2,
+      "counts": [
+        0,
+        0,
+        1
+      ],
+      "population": 941368,
+      "remaining_population": 5058632
+    },
+    {
+      "continent": 3,
+      "counts": [
+        0,
+        0,
+        1
+      ],
+      "population": 736125,
+      "remaining_population": 7263875
+    },
+    {
+      "continent": 4,
+      "counts": [
+        0,
+        0,
+        1
+      ],
+      "population": 808132,
+      "remaining_population": 9191868
+    },
+    {
+      "continent": 5,
+      "counts": [
+        0,
+        0,
+        1
+      ],
+      "population": 836555,
+      "remaining_population": 5163445
+    },
+    {
+      "continent": 6,
+      "counts": [
+        3,
+        12,
+        58
+      ],
+      "population": 151642087,
+      "remaining_population": 238357913
+    },
+    {
+      "continent": 7,
+      "counts": [
+        4,
+        14,
+        68
+      ],
+      "population": 187083672,
+      "remaining_population": 262916328
+    },
+    {
+      "continent": 8,
+      "counts": [
+        0,
+        2,
+        10
+      ],
+      "population": 17174675,
+      "remaining_population": 42825325
+    }
+  ],
+  "relocations": [
+    {
+      "id": "U16",
+      "original": [
+        -84.4,
+        47
+      ],
+      "residential_candidate": [
+        -85.546875,
+        47.578125
+      ],
+      "distance_km": 140,
+      "original_water_class": 6,
+      "original_agriculture_class": 5,
+      "original_altitude_m": 1936,
+      "original_hazard_index": 0.05
+    },
+    {
+      "id": "U19",
+      "original": [
+        -31,
+        58
+      ],
+      "residential_candidate": [
+        -30.703125,
+        57.890625
+      ],
+      "distance_km": 28,
+      "original_water_class": 6,
+      "original_agriculture_class": 5,
+      "original_altitude_m": 1095,
+      "original_hazard_index": 0
+    },
+    {
+      "id": "U20",
+      "original": [
+        28,
+        58
+      ],
+      "residential_candidate": [
+        27.890625,
+        56.484375
+      ],
+      "distance_km": 219,
+      "original_water_class": 6,
+      "original_agriculture_class": 5,
+      "original_altitude_m": 1573,
+      "original_hazard_index": 0
+    },
+    {
+      "id": "U21",
+      "original": [
+        93,
+        59
+      ],
+      "residential_candidate": [
+        89.765625,
+        58.359375
+      ],
+      "distance_km": 260,
+      "original_water_class": 6,
+      "original_agriculture_class": 5,
+      "original_altitude_m": 1426,
+      "original_hazard_index": 0
+    },
+    {
+      "id": "U22",
+      "original": [
+        154,
+        60
+      ],
+      "residential_candidate": [
+        150.234375,
+        56.953125
+      ],
+      "distance_km": 524,
+      "original_water_class": 6,
+      "original_agriculture_class": 5,
+      "original_altitude_m": 1491,
+      "original_hazard_index": 0
+    }
+  ],
+  "minimum_pair_distance_km": 86,
+  "excluded_ice_cells": 0,
+  "unallocated_population": 625000000,
+  "limitations": [
+    "No independently regenerated elevation/slope grid; coarse glacier and suitability masks only.",
+    "No validated local water or energy capacities; northern settlements depend on engineered supply.",
+    "Regional S01–S07 budgets and detailed urban footprints not spatially enforced; no legal boundaries.",
+    "Existing anchor coordinates remain unchanged in source atlas."
+  ]
+}
