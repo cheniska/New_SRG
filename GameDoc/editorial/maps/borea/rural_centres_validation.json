@@ -1,0 +1,163 @@
+{
+  "status": "coarse_screened_draft",
+  "town_count": 15000,
+  "village_count": 55000,
+  "town_population": 120000000,
+  "village_population": 55000000,
+  "total_settlements": 75187,
+  "total_population": 1000000000,
+  "summary": [
+    {
+      "continent": 1,
+      "town_count": 1468,
+      "village_count": 5381,
+      "town_population": 11741221,
+      "village_population": 5381393,
+      "total_population": 70000000,
+      "role_counts": {
+        "town_service": 470,
+        "town_agrarian": 59,
+        "town_industrial": 572,
+        "town_transport": 367,
+        "village_service": 1884,
+        "village_agrarian": 215,
+        "village_industrial": 1883,
+        "village_transport": 1399
+      },
+      "max_distance_to_linked_city_km": 311
+    },
+    {
+      "continent": 2,
+      "town_count": 142,
+      "village_count": 521,
+      "town_population": 1137348,
+      "village_population": 521284,
+      "total_population": 6000000,
+      "role_counts": {
+        "town_service": 43,
+        "town_industrial": 57,
+        "town_transport": 42,
+        "village_service": 167,
+        "village_industrial": 198,
+        "village_transport": 156
+      },
+      "max_distance_to_linked_city_km": 331
+    },
+    {
+      "continent": 3,
+      "town_count": 211,
+      "village_count": 774,
+      "town_population": 1689514,
+      "village_population": 774361,
+      "total_population": 8000000,
+      "role_counts": {
+        "town_service": 63,
+        "town_industrial": 85,
+        "town_transport": 63,
+        "village_service": 248,
+        "village_industrial": 294,
+        "village_transport": 232
+      },
+      "max_distance_to_linked_city_km": 309
+    },
+    {
+      "continent": 4,
+      "town_count": 269,
+      "village_count": 988,
+      "town_population": 2154424,
+      "village_population": 987444,
+      "total_population": 10000000,
+      "role_counts": {
+        "town_service": 81,
+        "town_industrial": 107,
+        "town_transport": 81,
+        "village_service": 316,
+        "village_industrial": 376,
+        "village_transport": 296
+      },
+      "max_distance_to_linked_city_km": 331
+    },
+    {
+      "continent": 5,
+      "town_count": 147,
+      "village_count": 539,
+      "town_population": 1174934,
+      "village_population": 538511,
+      "total_population": 6000000,
+      "role_counts": {
+        "town_service": 44,
+        "town_industrial": 59,
+        "town_transport": 44,
+        "village_service": 172,
+        "village_industrial": 205,
+        "village_transport": 162
+      },
+      "max_distance_to_linked_city_km": 309
+    },
+    {
+      "continent": 6,
+      "town_count": 5632,
+      "village_count": 20651,
+      "town_population": 45056854,
+      "village_population": 20651059,
+      "total_population": 390000000,
+      "role_counts": {
+        "town_service": 1915,
+        "town_agrarian": 2028,
+        "town_industrial": 1070,
+        "town_transport": 619,
+        "village_service": 4543,
+        "village_agrarian": 12391,
+        "village_industrial": 2272,
+        "village_transport": 1445
+      },
+      "max_distance_to_linked_city_km": 312
+    },
+    {
+      "continent": 7,
+      "town_count": 6019,
+      "village_count": 22068,
+      "town_population": 48148339,
+      "village_population": 22067989,
+      "total_population": 450000000,
+      "role_counts": {
+        "town_service": 2046,
+        "town_agrarian": 2167,
+        "town_industrial": 1144,
+        "town_transport": 662,
+        "village_service": 4855,
+        "village_agrarian": 13241,
+        "village_industrial": 2427,
+        "village_transport": 1545
+      },
+      "max_distance_to_linked_city_km": 306
+    },
+    {
+      "continent": 8,
+      "town_count": 1112,
+      "village_count": 4078,
+      "town_population": 8897366,
+      "village_population": 4077959,
+      "total_population": 60000000,
+      "role_counts": {
+        "town_service": 356,
+        "town_agrarian": 222,
+        "town_industrial": 334,
+        "town_transport": 200,
+        "village_service": 1183,
+        "village_agrarian": 1427,
+        "village_industrial": 897,
+        "village_transport": 571
+      },
+      "max_distance_to_linked_city_km": 333
+    }
+  ],
+  "populated_cells": 8860,
+  "peak_cell_density_per_km2": 3714.55,
+  "excluded_ice_cells": 0,
+  "limitations": [
+    "Coarse masks and deterministic subcell samples, no local DEM or minimum inter-village separation.",
+    "Distance to linked city is spherical straight-line, not route length. Role quotas are editorial parameters.",
+    "No verified water/energy capacity, island allocation or macroregional boundaries."
+  ]
+}
