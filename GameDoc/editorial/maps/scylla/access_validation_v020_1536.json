@@ -1,0 +1,363 @@
+{
+  "resolution": [
+    1536,
+    768
+  ],
+  "status": "model_test_not_browser",
+  "stats": {
+    "extraTerminals": 1,
+    "serviceCentres": 17740,
+    "capitalComponent": 185,
+    "transferCandidates": 2980,
+    "transferEdges": 908,
+    "localSegments": 45772,
+    "localLengthKm": 926435.0489520853,
+    "uniqueCombinedSegments": 85083,
+    "uniqueCombinedKm": 1752180.4859176115,
+    "maxLocalKm": 907.4179077148438,
+    "total": {
+      "count": 150724,
+      "population": 1500000000
+    },
+    "within": {
+      "count": 143776,
+      "population": 1485964499
+    },
+    "long": {
+      "count": 1042,
+      "population": 1535501
+    },
+    "unreachable": {
+      "count": 0,
+      "population": 0
+    },
+    "remote": {
+      "count": 5906,
+      "population": 12500000
+    },
+    "byEnvironment": [
+      {
+        "count": 58439,
+        "population": 675000000,
+        "within": 57631,
+        "withinPopulation": 673850726,
+        "long": 808,
+        "longPopulation": 1149274,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 35326,
+        "population": 225000000,
+        "within": 35104,
+        "withinPopulation": 224633330,
+        "long": 222,
+        "longPopulation": 366670,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 35304,
+        "population": 525000000,
+        "within": 31748,
+        "withinPopulation": 517480443,
+        "long": 12,
+        "longPopulation": 19557,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 3544,
+        "remotePopulation": 7500000
+      },
+      {
+        "count": 21655,
+        "population": 75000000,
+        "within": 19293,
+        "withinPopulation": 70000000,
+        "long": 0,
+        "longPopulation": 0,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 2362,
+        "remotePopulation": 5000000
+      }
+    ],
+    "byRegion": [
+      {
+        "count": 34615,
+        "population": 410000000,
+        "within": 34128,
+        "withinPopulation": 409284111,
+        "long": 487,
+        "longPopulation": 715889,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 30900,
+        "population": 345000000,
+        "within": 30697,
+        "withinPopulation": 344698529,
+        "long": 203,
+        "longPopulation": 301471,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 26687,
+        "population": 170000000,
+        "within": 26687,
+        "withinPopulation": 170000000,
+        "long": 0,
+        "longPopulation": 0,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 26301,
+        "population": 287500000,
+        "within": 26122,
+        "withinPopulation": 287237142,
+        "long": 179,
+        "longPopulation": 262858,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 7128,
+        "population": 85000000,
+        "within": 7004,
+        "withinPopulation": 84818307,
+        "long": 124,
+        "longPopulation": 181693,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 12508,
+        "population": 127500000,
+        "within": 12508,
+        "withinPopulation": 127500000,
+        "long": 0,
+        "longPopulation": 0,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 6679,
+        "population": 62500000,
+        "within": 6630,
+        "withinPopulation": 62426410,
+        "long": 49,
+        "longPopulation": 73590,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 5906,
+        "population": 12500000,
+        "within": 0,
+        "withinPopulation": 0,
+        "long": 0,
+        "longPopulation": 0,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 5906,
+        "remotePopulation": 12500000
+      }
+    ],
+    "invalidEdges": 0,
+    "segments": 51147,
+    "lengthKm": 1065632.8983970846,
+    "maxKm": 3117.8816833496094
+  },
+  "census": {
+    "count": 150724,
+    "population": 1500000000,
+    "invalid": 0,
+    "discrepancies": 0,
+    "anchors": 136,
+    "majorOverlap": 0,
+    "checksum": "4dbae755"
+  },
+  "isolatedFormer": {
+    "id": "SC098446",
+    "lo": -81.9140625,
+    "la": -20.9765625,
+    "z": 49.34697723388672,
+    "reg": 3,
+    "env": 0,
+    "class": 5,
+    "people": 2301,
+    "local": 907.4179077148438,
+    "trunk": 383.26544189453125,
+    "status": 2
+  },
+  "remainingMissing": [],
+  "longByClass": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    450,
+    592
+  ],
+  "longest": [
+    {
+      "id": "SC098446",
+      "lo": -81.9140625,
+      "la": -20.9765625,
+      "z": 49.34697723388672,
+      "reg": 3,
+      "env": 0,
+      "class": 5,
+      "people": 2301,
+      "local": 907.4179077148438,
+      "trunk": 383.26544189453125,
+      "status": 2
+    },
+    {
+      "id": "SC121670",
+      "lo": 133.9453125,
+      "la": -60.8203125,
+      "z": 89.80262756347656,
+      "reg": 4,
+      "env": 0,
+      "class": 6,
+      "people": 734,
+      "local": 895.9398803710938,
+      "trunk": 522.509033203125,
+      "status": 2
+    },
+    {
+      "id": "SC120070",
+      "lo": 133.4765625,
+      "la": -60.8203125,
+      "z": 21.06989288330078,
+      "reg": 4,
+      "env": 0,
+      "class": 5,
+      "people": 1984,
+      "local": 873.5789184570312,
+      "trunk": 522.509033203125,
+      "status": 2
+    },
+    {
+      "id": "SC120460",
+      "lo": 124.5703125,
+      "la": -64.3359375,
+      "z": 11.48022174835205,
+      "reg": 4,
+      "env": 0,
+      "class": 5,
+      "people": 2051,
+      "local": 840.4577026367188,
+      "trunk": 1281.833984375,
+      "status": 2
+    },
+    {
+      "id": "SC122201",
+      "lo": 122.9296875,
+      "la": -64.5703125,
+      "z": 95.01618957519531,
+      "reg": 4,
+      "env": 0,
+      "class": 6,
+      "people": 528,
+      "local": 793.8677978515625,
+      "trunk": 1281.833984375,
+      "status": 2
+    },
+    {
+      "id": "SC121215",
+      "lo": 124.8046875,
+      "la": -63.6328125,
+      "z": 25.27947998046875,
+      "reg": 4,
+      "env": 0,
+      "class": 6,
+      "people": 893,
+      "local": 788.669921875,
+      "trunk": 1281.833984375,
+      "status": 2
+    },
+    {
+      "id": "SC121615",
+      "lo": 123.1640625,
+      "la": -64.3359375,
+      "z": 132.1219940185547,
+      "reg": 4,
+      "env": 0,
+      "class": 6,
+      "people": 602,
+      "local": 780.8674926757812,
+      "trunk": 1281.833984375,
+      "status": 2
+    },
+    {
+      "id": "SC140187",
+      "lo": 14.6484375,
+      "la": 66.9140625,
+      "z": 251.3860626220703,
+      "reg": 6,
+      "env": 0,
+      "class": 6,
+      "people": 518,
+      "local": 694.7865600585938,
+      "trunk": 120.8301773071289,
+      "status": 2
+    },
+    {
+      "id": "SC122137",
+      "lo": 124.8046875,
+      "la": -61.9921875,
+      "z": 56.56167984008789,
+      "reg": 4,
+      "env": 0,
+      "class": 6,
+      "people": 673,
+      "local": 646.6896362304688,
+      "trunk": 1281.833984375,
+      "status": 2
+    },
+    {
+      "id": "SC121810",
+      "lo": 121.7578125,
+      "la": -62.6953125,
+      "z": 644.5239868164062,
+      "reg": 4,
+      "env": 0,
+      "class": 6,
+      "people": 769,
+      "local": 570.2068481445312,
+      "trunk": 1281.833984375,
+      "status": 2
+    }
+  ],
+  "coarseIsolated": 1021,
+  "terminalCandidates": [
+    {
+      "lon": -82.1484375,
+      "lat": -21.9140625
+    }
+  ],
+  "ms": 159659
+}
