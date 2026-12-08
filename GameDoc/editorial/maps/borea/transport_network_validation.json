@@ -1,0 +1,86 @@
+{
+  "city_count": 5187,
+  "link_count": 5243,
+  "unique_grid_corridor_km": 449685,
+  "unique_km_by_highest_class": {
+    "trunk": 94762,
+    "regional": 86427,
+    "local": 268496
+  },
+  "logical_link_km": 660306,
+  "stats": [
+    {
+      "continent": 1,
+      "cities": 474,
+      "links": 476,
+      "components": 1,
+      "largest_component": 474,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 2,
+      "cities": 45,
+      "links": 44,
+      "components": 1,
+      "largest_component": 45,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 3,
+      "cities": 65,
+      "links": 64,
+      "components": 1,
+      "largest_component": 65,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 4,
+      "cities": 82,
+      "links": 81,
+      "components": 1,
+      "largest_component": 82,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 5,
+      "cities": 46,
+      "links": 45,
+      "components": 1,
+      "largest_component": 46,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 6,
+      "cities": 1966,
+      "links": 1992,
+      "components": 1,
+      "largest_component": 1966,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 7,
+      "cities": 2140,
+      "links": 2168,
+      "components": 1,
+      "largest_component": 2140,
+      "unconnected_singletons": 0
+    },
+    {
+      "continent": 8,
+      "cities": 369,
+      "links": 373,
+      "components": 1,
+      "largest_component": 369,
+      "unconnected_singletons": 0
+    }
+  ],
+  "unresolved": [],
+  "existing_corridors": 25,
+  "invalid_path_checks": 0,
+  "limitations": [
+    "Paths follow screened land cells, with diagonal corner cutting disallowed. No independent elevation or grade calculation.",
+    "Existing 25 corridors retained in source layer; not counted or guaranteed integrated in new graph.",
+    "No maritime, air or ice routes; separate components require later multimodal connections.",
+    "Lengths are model corridor centreline estimates, not actual road mileage; shared segments counted once in unique grid length."
+  ]
+}
