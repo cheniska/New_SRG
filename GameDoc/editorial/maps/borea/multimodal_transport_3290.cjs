@@ -42,13 +42,17 @@ function generate(reg,suit,base,major,medium,small,climate,rural){
  if(assign.length+unresolved.length!==70000||stats.reduce((s,x)=>s+x.population,0)!==175e6)throw Error("rural totals");
  return {ruralResult,assign,intercontinental:{status:"candidate_multimodal_network",year:3290,grid:[W,H],air,sea:seaCandidates,ice,notes:"Air connections link all eight continents as demand candidates; sea routes follow modeled seasonal open water, not navigational surveys. Ice axes are not validated routes."},diagnostics:{rural_count:rural.length,connected:assign.length,unresolved_count:unresolved.length,unresolved_population:stats.reduce((s,x)=>s+x.unresolved_population,0),rural_cells:ruralCells.size,unique_rural_grid_km:Math.round(uniqueKm),stats,unresolved:unresolved.slice(0,100),air_links:air.length,air_backbone_links:air.filter(x=>x.kind==="backbone").length,seasonal_sea_links:seaCandidates.length,sea_pairs:[...new Set(seaCandidates.map(x=>x.continents.join("-")))],ice_demand_axes:ice.length,limitations:["No independently calculated grades, actual road capacity or rural subcell geometry.","Rural unique segment length not deduplicated against urban network; not actual road mileage.","Seasonal sea masks are preliminary, no bathymetric navigation clearance or port capacity.","Air links and ice axes are demand candidates, not built infrastructure."]}};
 }
-const fs=require('fs'),path=require('path');
-const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","climate_draft.json"];
-const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
-const rows=[];for(let n=1;n<=8;n++){const lines=fs.readFileSync(path.join(__dirname,`rural_centres_${n}_3290.csv`),'utf8').trim().split('\n').slice(1);for(const line of lines){let r=line.split(',');for(const j of [1,4,5,6,8])r[j]=Number(r[j]);rows.push(r)}}
-const out=generate(...data,rows);
-fs.writeFileSync(path.join(__dirname,'rural_access_3290.json'),JSON.stringify(out.ruralResult)+'\n');
-fs.writeFileSync(path.join(__dirname,'rural_access_assignments.csv'),'id,city,length_km\n'+out.assign.map(r=>r.join(',')).join('\n')+'\n');
-fs.writeFileSync(path.join(__dirname,'intercontinental_transport_3290.json'),JSON.stringify(out.intercontinental)+'\n');
-fs.writeFileSync(path.join(__dirname,'multimodal_transport_validation.json'),JSON.stringify(out.diagnostics,null,2)+'\n');
-console.log(JSON.stringify(out.diagnostics,null,2));
+module.exports = generate;
+
+if (require.main === module) {
+  const fs=require('fs'),path=require('path');
+  const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","climate_draft.json"];
+  const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
+  const rows=[];for(let n=1;n<=8;n++){const lines=fs.readFileSync(path.join(__dirname,`rural_centres_${n}_3290.csv`),'utf8').trim().split('\n').slice(1);for(const line of lines){let r=line.split(',');for(const j of [1,4,5,6,8])r[j]=Number(r[j]);rows.push(r)}}
+  const out=generate(...data,rows);
+  fs.writeFileSync(path.join(__dirname,'rural_access_3290.json'),JSON.stringify(out.ruralResult)+'\n');
+  fs.writeFileSync(path.join(__dirname,'rural_access_assignments.csv'),'id,city,length_km\n'+out.assign.map(r=>r.join(',')).join('\n')+'\n');
+  fs.writeFileSync(path.join(__dirname,'intercontinental_transport_3290.json'),JSON.stringify(out.intercontinental)+'\n');
+  fs.writeFileSync(path.join(__dirname,'multimodal_transport_validation.json'),JSON.stringify(out.diagnostics,null,2)+'\n');
+  console.log(JSON.stringify(out.diagnostics,null,2));
+}

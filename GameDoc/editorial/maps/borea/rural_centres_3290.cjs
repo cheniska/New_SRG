@@ -23,12 +23,16 @@ if(rows.length!==70000||rows.reduce((s,r)=>s+r[6],0)!==175e6||popGrid.reduce((s,
 const surface=base.properties.surface_area_million_km2*1e6,areas=Array.from({length:H},(_,y)=>surface*(Math.sin((90-y*180/H)*rad)-Math.sin((90-(y+1)*180/H)*rad))/(2*W));let peak=0,populated=0,runs=[],last=popGrid[0],count=0;for(let k=0;k<N;k++){let x=popGrid[k];if(x){populated++;peak=Math.max(peak,x/areas[Math.floor(k/W)])}if(x===last)count++;else{runs.push([last,count]);last=x;count=1}}runs.push([last,count]);
 return {rows,grid:{year:3290,grid:[W,H],units:"residents_per_cell",runs,area_km2_by_latitude_row:areas,notes:"Density divides by full spherical cell area, including coastal water; not built-up density."},diagnostics:{status:"coarse_screened_draft",town_count:15000,village_count:55000,town_population:120e6,village_population:55e6,total_settlements:75187,total_population:1e9,summary,populated_cells:populated,peak_cell_density_per_km2:+peak.toFixed(2),excluded_ice_cells:0,limitations:["Coarse masks and deterministic subcell samples, no local DEM or minimum inter-village separation.","Distance to linked city is spherical straight-line, not route length. Role quotas are editorial parameters.","No verified water/energy capacity, island allocation or macroregional boundaries."]}}
 }
-const fs=require('fs'),path=require('path');
-const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson"];
-const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
-const out=generate(...data);
-const header='id,continent,kind,role,longitude,latitude,population,linked_city,distance_to_city_km';
-for(let n=1;n<=8;n++)fs.writeFileSync(path.join(__dirname,`rural_centres_${n}_3290.csv`),header+'\n'+out.rows.filter(r=>r[1]===n).map(r=>r.join(',')).join('\n')+'\n');
-fs.writeFileSync(path.join(__dirname,'population_grid_3290.json'),JSON.stringify(out.grid)+'\n');
-fs.writeFileSync(path.join(__dirname,'rural_centres_validation.json'),JSON.stringify(out.diagnostics,null,2)+'\n');
-console.log(JSON.stringify(out.diagnostics,null,2));
+module.exports = generate;
+
+if (require.main === module) {
+  const fs=require('fs'),path=require('path');
+  const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson"];
+  const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
+  const out=generate(...data);
+  const header='id,continent,kind,role,longitude,latitude,population,linked_city,distance_to_city_km';
+  for(let n=1;n<=8;n++)fs.writeFileSync(path.join(__dirname,`rural_centres_${n}_3290.csv`),header+'\n'+out.rows.filter(r=>r[1]===n).map(r=>r.join(',')).join('\n')+'\n');
+  fs.writeFileSync(path.join(__dirname,'population_grid_3290.json'),JSON.stringify(out.grid)+'\n');
+  fs.writeFileSync(path.join(__dirname,'rural_centres_validation.json'),JSON.stringify(out.diagnostics,null,2)+'\n');
+  console.log(JSON.stringify(out.diagnostics,null,2));
+}

@@ -14,11 +14,24 @@
 <body>
 <main class="atlas">
 <header class="heading"><div><span class="eyebrow">NEW SRG / ПЛАНЕТОЛОГИЯ / 3290</span><h1>Борея</h1></div><span class="badge">Рабочий атлас</span></header>
-<p class="intro">Вращайте планету и исследуйте природные, хозяйственные и исторические слои. Очертания материков согласованы; тектоника, региональные ресурсы, климат и размещение современных узлов — рабочие модели.</p>
+<p class="intro">Вращайте планету и исследуйте природные, хозяйственные и исторические слои. Очертания материков согласованы; тектоника, региональные ресурсы, климат и расселение и транспорт — рабочие модели.</p>
 <div class="controls">
-<label>Карта<select id="layer"><option value="geography">География</option><option value="tectonics">Тектоника и рельеф</option><option value="climate">Климат</option><option value="ice">Морской лёд</option><option value="hydrology">Гидрография · моря, лёд, воды</option><option value="precipitation">Осадки · годовой потенциал</option><option value="waterResources">Поверхностная водообеспеченность</option><option value="mineralResources">Геологические и минеральные ресурсы</option><option value="agriculture">Сельское хозяйство · пригодность</option><option value="relief">Физическая карта высот и глубин</option><option value="heat">Геотермальные поля и оазисы</option><option value="cities">Узлы городов и расселения</option><option value="transport">Наземные магистрали</option><option value="population">Плотность населения (относительная)</option><option value="ancestry">История · ареалы формирования рас</option><option value="refugia">История · очаги выживания</option><option value="historyRegions">История · региональные ядра и Дерадан</option><option value="modernHeritage">3290 · историческое наследие и смешение</option><option value="space">Вид из космоса · с атмосферой</option><option value="surface">Природная поверхность · без атмосферы</option><option value="day">Дневная поверхность · города и дороги</option><option value="night">Ночная поверхность · города и дороги</option></select></label>
+<label>Карта<select id="layer"><option value="geography">География</option><option value="tectonics">Тектоника и рельеф</option><option value="climate">Климат</option><option value="ice">Морской лёд</option><option value="hydrology">Гидрография · моря, лёд, воды</option><option value="precipitation">Осадки · годовой потенциал</option><option value="waterResources">Поверхностная водообеспеченность</option><option value="mineralResources">Геологические и минеральные ресурсы</option><option value="agriculture">Сельское хозяйство · пригодность</option><option value="relief">Физическая карта высот и глубин</option><option value="heat">Геотермальные поля и оазисы</option><option value="cities">Расселение</option><option value="transport">Транспортная сеть</option><option value="population">Плотность населения · жителей на км²</option><option value="ancestry">История · ареалы формирования рас</option><option value="refugia">История · очаги выживания</option><option value="historyRegions">История · региональные ядра и Дерадан</option><option value="modernHeritage">3290 · историческое наследие и смешение</option><option value="space">Вид из космоса · с атмосферой</option><option value="surface">Природная поверхность · без атмосферы</option><option value="day">Дневная поверхность · города и дороги</option><option value="night">Ночная поверхность · города и дороги</option></select></label>
 <label>Сезон<select id="season"><option value="overview">Годовой обзор</option><option value="spring">Весна на севере</option><option value="summer">Лето на севере</option><option value="autumn">Осень на севере</option><option value="winter">Зима на севере</option></select></label>
 <label>Разрешение<select id="resolution"><option value="standard">1536×768 · быстро</option><option value="high">3072×1536 · HD (тяжелее)</option></select></label><label class="grid-toggle"><input id="grid" type="checkbox" checked> Координатная сетка</label><label class="grid-toggle"><input id="oasisMarks" type="checkbox"> Метки оазисов</label>
+</div>
+<div class="map-filters">
+<div class="controls" id="transportOptions" hidden>
+<label>Связи<select id="transportMode"><option value="all">Все связи</option><option value="land">Наземные дороги и подъезды</option><option value="air">Воздушные кандидаты</option><option value="sea">Сезонные морские кандидаты</option><option value="ice">Ледовые оси потребности</option></select></label>
+</div>
+<div class="controls" id="densityOptions" hidden>
+<label>Население<select id="densityMode"><option value="total">Всё население</option><option value="urban">Городское</option><option value="rural">Посёлки и деревни</option></select></label>
+</div>
+<form class="settlement-search" id="settlementSearch" hidden>
+<label for="settlementId">Код поселения</label>
+<input id="settlementId" type="search" placeholder="Например, V001469" required>
+<button type="submit">Найти на карте</button>
+</form>
 </div>
 <div class="texture-action"><button id="downloadTexture" hidden>Скачать плоскую текстуру (PNG, 2:1)</button></div>
 <div class="stage" id="stage">
@@ -28,7 +41,7 @@
 <span class="coord" id="coords">Центр: 0°, 0°</span><span class="hint">Перетащите для вращения · щипок / колёсико для масштаба</span>
 <div id="error" role="alert" hidden>Не удалось загрузить данные атласа. Обновите страницу.</div>
 </div>
-<div class="readout"><div id="legend" aria-label="Условные обозначения"></div><div class="map-note"><p id="stats"></p><p id="note"></p><p id="selection" hidden></p></div></div>
+<div class="readout"><div id="legend" aria-label="Условные обозначения"></div><div class="map-note"><p id="stats" role="status"></p><p id="note"></p><p id="selection" role="status" hidden></p></div></div>
 <div class="foot"><a id="articleLink" href="race_grondary.html#borea-atlas" target="_top">← Статья о грондарах</a><span>География • климат не является результатом физического моделирования</span></div>
 <noscript><p>Для вращения глобуса требуется JavaScript.</p></noscript>
 </main>

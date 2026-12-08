@@ -4,6 +4,10 @@ const $=id=>document.getElementById(id), data=globalThis.BOREA_DATA;
 if(!data){$('error').hidden=false;return}
 const stage=$('stage'), canvas=$('globe'), overlay=$('overlay'), ctxO=overlay.getContext('2d');
 const layer=$('layer'), season=$('season'), grid=$('grid');
+const transportMode=$('transportMode'), densityMode=$('densityMode');
+const isSettlementMode=mode=>['transport','cities','population','day','night'].includes(mode);
+const canSelectSettlement=mode=>mode==='transport'||mode==='cities';
+const fmt=value=>BoreaSettlement.format.format(value);
 const PI=Math.PI, RAD=PI/180, TAU=2*PI, W=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('resolution')==='high')?3072:1536,H=W/2;
 const wrap=x=>((x+180)%360+360)%360-180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const land=data.continents.features.filter(f=>['continent','island'].includes(f.properties.category));
@@ -32,7 +36,7 @@ const regional={...(data.regional?.layers??{}),...(history.layers??{})}, regiona
 const historyGrid=m=>m==='ancestry'?history.grid:data.regional.grid;
 const historyMarkers=m=>historyFeatures.filter(f=>f.geometry.type==='Point'&&f.properties.views?.includes(m));
 const historyColors={bunker:'#8c429a',surface:'#d1803e',region:'#547e84',deradan:'#b83b4d',heritage_valley:'#c48a4b',heritage_plain:'#94af66',heritage_upland:'#729fca'};
-Object.assign(C,historyColors,{deradanArea:'#af6270',heritageMixed:'#405368'});
+Object.assign(C,BoreaSettlement.colors,historyColors,{deradanArea:'#af6270',heritageMixed:'#405368'});
 const isRegional=m=>Object.hasOwn(regional,m);
 C.regionalUnknown='#b7b4ac';
 for(const [mode,layer] of Object.entries(regional))for(let i=0;i<layer.colors.length;i++)C[mode+i]=layer.colors[i];
@@ -44,13 +48,13 @@ const legends={
  ice:[['land','Суша'],['ice','Многолетний лёд'],['seasonal','Сезонный лёд'],['open','Открытие моря'],['north','Северный ледовый регион']],
  relief:[['deep','−8,5…−6 км'],['slope','−6…−1,2 км'],['shelf','−1,2…0 км'],['plain','0…250 м'],['hill','250…750 м'],['upland','0,75…2,5 км'],['peak','2,5…5,5 км'],['veryHigh','5,5…10 км']],
  heat:[['oasis','Естественный оазис (кандидат)'],['geo','Промышленное тепловое поле'],['arc','Вулканическая дуга'],['converge','Конвергенция'],['riftLand','Рифт']],
- cities:[['majorCity','Крупнейший агломерационный узел'],['regionalCity','Региональный узел'],['smallCity','Специализированный узел'],['oasis','Тепловой оазис'],['geo','Промышленное поле']],
- population:[['pop0','0'],['pop1','0,01'],['pop2','0,1'],['pop3','0,5'],['pop4','2'],['pop5','8'],['pop6','25'],['pop7','60'],['pop8','100']],
+ cities:BoreaSettlement.legends.cities,
+ population:BoreaSettlement.legends.population,
  hydrology:[['dryLand','Суша без сплошного снега'],['landSnow','Сезонный снег'],['glacier','Многолетние наземные ледники'],['seaPerennial','Многолетний морской лёд'],['seaSeason','Сезонный морской лёд'],['waterOpen','Открытое море'],['riverOpen','Реки и открытые озёра'],['riverFrozen','Замерзающие водотоки'],['lakeIce','Лёд озёр'],['oasisNatural','Тепловые оазисы']],
- transport:[['trunk','Магистральный коридор'],['regRoute','Региональная связь'],['majorCity','Главный узел'],['regionalCity','Региональный узел'],['smallCity','Специализированный узел']],
+ transport:BoreaSettlement.legends.transport,
  surface:[['rock','Открытый грунт и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Незамерзающие природные оазисы']],
  space:[['rock','Открытый грунт и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Тепловые оазисы'],['cloud','Облачность']],
- day:[['rock','Грунт и тундра'],['snow','Снег / ледники'],['water','Открытая вода'],['oasisNatural','Естественные оазисы'],['urban','Промышленно-городская застройка'],['road','Наземные магистрали']],
+ day:[['rock','Грунт и тундра'],['snow','Снег / ледники'],['water','Открытая вода'],['oasisNatural','Естественные оазисы'],['urban','Промышленно-городская застройка'],['road','Наземные дороги и сельские подъезды']],
  night:[['nightDark','Тёмная поверхность'],['light','Огни застройки и обслуживаемых участков дорог']]
 };
 // Region classes are generated from the same common DEM, at their actual resolution.
@@ -144,16 +148,46 @@ const regionalNotes={
 // The phase and thermal lag are editorial choices, not inferred meteorology.
 const phases=cl.seasonal_preview_parameters;
 const isOptical=m=>['space','surface','day','night'].includes(m);
-let raw=null, renderTex=null, yaw=-112,pitch=10,zoom=1, pending=false,natural=null,settlement=null,world=null,visibleMarkers=[],prevMode=layer.value,mapGrid=grid.checked,options=null;
+let raw=null, renderTex=null, yaw=-112,pitch=10,zoom=1, pending=false,natural=null,settlement=null,world=null,settlementLoad=null,selectedSettlement=null,visibleMarkers=[],prevMode=layer.value,mapGrid=grid.checked,options=null;
 if(typeof location!=='undefined'){options=new URLSearchParams(location.search);const view=options.get('view'),p=options.get('season');if(view&&Object.hasOwn(legends,view)){layer.value=view;prevMode=view;if(isOptical(view))grid.checked=false;}if(p&&['overview',...Object.keys(phases)].includes(p))season.value=p;const focus=options.get('focus');if(focus==='deradan'){yaw=54;pitch=4}else if(focus==='bunker'){yaw=-104;pitch=-13}}
 function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights});return natural}
-function getSettlement(){if(!settlement)settlement=BoreaSettlement.create({W,H,isLand,isNorth,lats,weights,natural:getNatural(),tect,nodes});return settlement}
-function getWorld(){if(!world)world=BoreaWorld.create({W,H,isLand,lats,natural:getNatural(),nodes,waterFeatures,xy});return world}
+function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,xy});return world}
 function textureFor(){
- const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), seasonal=mode==='climate'||mode==='ice'||hydro||optical, overview=phase==='overview';
- season.disabled=!seasonal;if($('oasisMarks'))$('oasisMarks').disabled=!optical;
+ const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), overview=phase==='overview';
+ const transport=mode==='transport', detail=isSettlementMode(mode);
+ const seasonal=mode==='climate'||mode==='ice'||hydro||optical||transport&&['all','sea'].includes(transportMode.value);
+ season.disabled=!seasonal;
+ $('oasisMarks').disabled=!optical;
+ $('transportOptions').hidden=!transport;
+ $('densityOptions').hidden=!pop;
+ $('settlementSearch').hidden=!canSelectSettlement(mode);
+ $('downloadTexture').hidden=true;
+ $('error').hidden=true;
+ if(detail&&!settlement){
+  $('stats').textContent='Загружаются данные расселения и транспорта за 3290 год…';
+  $('note').textContent='';
+  $('legend').replaceChildren();
+  $('selection').hidden=true;
+  raw=null;
+  ctxO.clearRect(0,0,overlay.width,overlay.height);
+  if(gl)gl.clear(gl.COLOR_BUFFER_BIT);else ctxCPU.clearRect(0,0,cpuCanvas.width,cpuCanvas.height);
+  if(!settlementLoad){
+   settlementLoad=BoreaSettlement.load('borea-3290.json.gz').then(model=>{
+    settlement=BoreaSettlement.create(model,{W,H,xy,isLand,isNorth});
+    if(isSettlementMode(layer.value))textureFor();
+   }).catch(error=>{
+    console.error(error);
+    settlementLoad=null;
+    if(isSettlementMode(layer.value)){
+     $('error').hidden=false;
+     $('stats').textContent='Слой за 3290 год недоступен.';
+    }
+   });
+  }
+  return;
+ }
  const pixels=tc.createImageData(W,H), buf=pixels.data;let openWeight=0,opticalStatus=null,hydroStatus=null;
- if(optical){opticalStatus=getNatural().optical(buf,mode==='space'?'space':'surface',phase);openWeight=opticalStatus.visible;if(mode==='day'||mode==='night')getWorld().infrastructure(buf,mode==='night');}else if(hydro){hydroStatus=getNatural().cryosphere(buf,phase);openWeight=hydroStatus.open;}else if(relief)getNatural().relief(buf);else if(pop)getSettlement().draw(buf);else if(region)regionalPixels(mode,buf);else if(hist)historyBase(buf);else{
+ if(optical){opticalStatus=getNatural().optical(buf,mode==='space'?'space':'surface',phase);openWeight=opticalStatus.visible;if(mode==='night')getWorld().darken(buf);}else if(hydro){hydroStatus=getNatural().cryosphere(buf,phase);openWeight=hydroStatus.open;}else if(relief)getNatural().relief(buf);else if(pop)settlement.drawDensity(buf,densityMode.value);else if(region)regionalPixels(mode,buf);else if(hist)historyBase(buf);else{
  for(let j=0;j<H;j++){const lat=lats[j],a=Math.abs(lat),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
    const landColor=a<=t1?'mild':a<=t2?'cold':a<=t3?'tundra':'polar';
    const ph=phases[phase],limit=overview?1:clamp(ph.bias+ph.hem*clamp(lat/20,-1,1),.18,1);
@@ -170,11 +204,12 @@ function textureFor(){
  if(region)regionalOverlays(tc,mode);
  if(hist)historyOverlay(tc,mode);
  if(['hydrology','surface','day'].includes(mode))getWorld().water(tc,phase,mode);
- if(['day','night','transport'].includes(mode))getWorld().transport(tc,mode);
+ if(['day','night','transport'].includes(mode))settlement.drawRoads(tc,mode,phase,transportMode.value,selectedSettlement);
+ if(['day','night','cities','transport'].includes(mode))settlement.drawPoints(tc,mode);
  if(grid.checked){tc.lineWidth=.85;tc.strokeStyle='#58778765';for(let la=-60;la<=60;la+=30){path(tc,[[-180,la],[180,la]]);tc.stroke()}for(let lo=-150;lo<180;lo+=30){path(tc,[[lo,-90],[lo,90]]);tc.stroke()}}
  // Borders of all actual continents and islands. The texture adheres to geographic coordinates.
  if(!optical&&!relief&&!pop){tc.lineWidth=1.2;tc.strokeStyle='#405867';for(const f of land){path(tc,f.geometry.coordinates[0],true);tc.stroke()}}
- if(['tectonics','climate','heat','cities'].includes(mode)){
+ if(['tectonics','climate','heat'].includes(mode)){
   for(const f of tect){let p=f.properties,cat=p.category,coords=f.geometry.coordinates;
     if(['tectonics','heat','cities'].includes(mode)&&['stable_massif','lowland'].includes(cat)){tc.fillStyle=C[cat==='stable_massif'?'stable':'low'];tc.strokeStyle='#526f60';tc.lineWidth=.9;path(tc,coords[0],true);tc.fill();tc.stroke()}
   }
@@ -188,12 +223,29 @@ function textureFor(){
  }
  raw=tc.getImageData(0,0,W,H).data;
  if(renderTex)renderTex();
- const items=legends[mode].filter(([key])=>!(overview&&key==='seasonal'));
+ const routes={land:['trunkRoad','regionalRoad','localRoad','ruralRoad'],air:['airRoad'],sea:['seaRoad'],ice:['iceRoad']};
+ const items=legends[mode].filter(([key])=>!(overview&&key==='seasonal')&&
+  (!transport||transportMode.value==='all'||key==='small'||routes[transportMode.value].includes(key)));
  $('legend').replaceChildren(...items.map(([key,label])=>{const el=document.createElement('span');el.className='key';const sw=document.createElement('i');sw.className='swatch';sw.style.background=C[key];el.append(sw,document.createTextNode(label));if(overview&&(key==='open'||key==='waterOpen'))el.lastChild.textContent='Область возможного сезонного открытия';return el}));
  const rate=(100*(overview&&!optical?potentialWeight:openWeight)/oceanWeight);
- $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':mode==='transport'?getWorld().counts.roads+' наземных коридоров · рабочая схема':pop?'Относительная плотность населения · индекс 0–100':mode==='cities'?nodes.length+' опорных узлов расселения · черновая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':mode==='day'?'Дневная поверхность · города и дороги':mode==='night'?'Ночная поверхность · огни городов и дорог':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
- $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):mode==='transport'?'Рабочие связи между 28 узлами, привязанные к рельефу. Наземные коридоры не пересекают моря; мосты и ледовые маршруты отдельно не моделированы.':pop?'100 — наиболее плотная ячейка модели. Шкала нелинейная; это не число жителей и не процент населения.':mode==='cities'?'Узлы обозначают представительные агломерации и хозяйственные районы, не все города. Нажмите на маркер для описания.':mode==='heat'?'Зелёные точки — экваториальные кандидаты естественных оазисов; янтарные — тепловые ресурсы без гарантии тёплого микроклимата. Нажмите на маркер.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?(['day','night'].includes(mode)?'Рабочий рисунок застройки и узловых дорожных коридоров без атмосферы; ширины и огни для читаемости увеличены. Ночная карта — вся поверхность на условной ночной стороне, а не мгновенный снимок.':'Природный вид без городов; незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.'):seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?'Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
- if($('downloadTexture'))$('downloadTexture').hidden=!(optical||relief||pop||hydro||region||hist);if($('selection')){$('selection').hidden=true;$('selection').textContent=''}
+ const {cities=0,rural=0,roads=0,air=0,sea=0,ice=0}=settlement?.counts??{};
+ const modernStats={
+  cities:fmt(cities+rural)+' поселений · '+fmt(cities)+' городов · '+fmt(rural)+' посёлков и деревень',
+  transport:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
+  population:pop?fmt(settlement.populationTotals[densityMode.value])+' жителей · плотность в жителях на км²':'',
+  day:'Дневная поверхность · '+fmt(cities+rural)+' поселений и наземная сеть',
+  night:'Ночная поверхность · огни '+fmt(cities+rural)+' поселений'
+ };
+ const modernNotes={
+  cities:'Нажмите на точку или введите код поселения. Точки внутри одной ячейки могут сливаться при общем обзоре.',
+  transport:'Подъезды показаны по ячейкам модели. Нажмите на карту или введите код посёлка или деревни, чтобы выделить подъезд к городу. Межматериковые кандидаты: '+air+' воздушных, '+sea+' сезонных морских и '+ice+' ледовых осей потребности.',
+  population:'Плотность рассчитана по полной площади ячейки, включая воду в береговых ячейках.',
+  day:'Ширина дорог и размеры поселений увеличены для читаемости.',
+  night:'Условный ночной вид всей поверхности. Яркость и размеры огней подобраны для читаемости.'
+ };
+ $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
+ $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='heat'?'Зелёные точки — экваториальные кандидаты естественных оазисов; янтарные — тепловые ресурсы без гарантии тёплого микроклимата. Нажмите на маркер.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?'Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
+ if($('downloadTexture'))$('downloadTexture').hidden=!(optical||relief||detail||hydro||region||hist);if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
  requestDraw()
 }
 let gl=null;
@@ -235,7 +287,7 @@ function draw(){pending=false;if(!raw)return;const rect=size(),w=rect.width,h=re
  if(!isOptical(layer.value)||grid.checked)for(let n=0;n<landLabels.length;n++){const q=project(...landLabels[n],w,h);if(q.z<.23||q.x<10||q.y<10||q.x>w-10||q.y>h-10)continue;ctxO.beginPath();ctxO.arc(q.x,q.y,9.2,0,TAU);ctxO.fillStyle='#f0eddaed';ctxO.fill();ctxO.strokeStyle='#4c6979';ctxO.lineWidth=1;ctxO.stroke();ctxO.fillStyle='#233747';ctxO.font='bold 11px system-ui';ctxO.textAlign='center';ctxO.textBaseline='middle';ctxO.fillText(n+1,q.x,q.y+.3)}
  visibleMarkers=[];
  const mode=layer.value;
- const markerSet=isHistorical(mode)?historyMarkers(mode):mode==='relief'?summits:mode==='tectonics'?[...fields,...summits]:mode==='heat'?fields:mode==='cities'?[...fields,...nodes]:mode==='transport'?nodes:mode==='hydrology'?lakeNodes:mode==='waterResources'?fields:mode==='agriculture'?[...fields,...nodes]:isOptical(mode)&&$('oasisMarks')?.checked?fields.filter(f=>f.properties.kind==='oasis'):[];
+ const markerSet=isHistorical(mode)?historyMarkers(mode):mode==='relief'?summits:mode==='tectonics'?[...fields,...summits]:mode==='heat'?fields:mode==='hydrology'?lakeNodes:mode==='waterResources'?fields:mode==='agriculture'?[...fields,...nodes]:isOptical(mode)&&$('oasisMarks')?.checked?fields.filter(f=>f.properties.kind==='oasis'):[];
  for(const f of markerSet){const p=f.properties,q=project(...f.geometry.coordinates,w,h);if(q.z<.16||q.x<5||q.y<5||q.x>w-5||q.y>h-5)continue;
   if(isHistorical(mode)){
    const r=drawHistoryMarker(ctxO,q.x,q.y,p);
@@ -243,20 +295,72 @@ function draw(){pending=false;if(!raw)return;const rect=size(),w=rect.width,h=re
     ctxO.font='bold 10px system-ui';ctxO.textAlign='left';ctxO.textBaseline='middle';ctxO.strokeStyle='#162b3b';ctxO.lineWidth=3;
     const label=p.kind==='deradan'?'Дерадан':p.id;ctxO.strokeText(label,q.x+r+2,q.y);ctxO.fillStyle='#fff4de';ctxO.fillText(label,q.x+r+2,q.y);
    }visibleMarkers.push({f,x:q.x,y:q.y,r});continue;
-  }const node=p.category==='settlement_node',peak=p.category==='high_peak',lake=p.category==='lake_candidate',r=node?(p.kind==='major'?6.5:p.kind==='regional'?5:3.8):peak?5.8:mode==='cities'?2.7:5;
+  }const node=p.category==='settlement_node',peak=p.category==='high_peak',lake=p.category==='lake_candidate',r=node?(p.kind==='major'?6.5:p.kind==='regional'?5:3.8):peak?5.8:5;
   ctxO.beginPath();if(peak){ctxO.moveTo(q.x,q.y-r-2);ctxO.lineTo(q.x-r,q.y+r-1);ctxO.lineTo(q.x+r,q.y+r-1);ctxO.closePath()}else if(!node){ctxO.moveTo(q.x,q.y-r);ctxO.lineTo(q.x+r,q.y);ctxO.lineTo(q.x,q.y+r);ctxO.lineTo(q.x-r,q.y);ctxO.closePath()}else ctxO.arc(q.x,q.y,r,0,TAU);
   ctxO.fillStyle=lake?'#6cc4dd':peak?'#fff2d2':node?C[{major:'majorCity',regional:'regionalCity',specialized:'smallCity'}[p.kind]]:C[p.kind==='oasis'?'oasis':'geo'];ctxO.fill();ctxO.strokeStyle=node?'#fff6dc':'#263949';ctxO.lineWidth=node?1.65:1.15;ctxO.stroke();
   if(mode==='relief'&&q.z>.4&&zoom>1.23){ctxO.font='bold 10px system-ui';ctxO.textAlign='left';ctxO.textBaseline='middle';ctxO.strokeStyle='#27323a';ctxO.lineWidth=3;const label=(p.height_m/1000).toFixed(2).replace('.',',')+' км';ctxO.strokeText(label,q.x+r+2,q.y);ctxO.fillStyle='#fff4de';ctxO.fillText(label,q.x+r+2,q.y)}
   visibleMarkers.push({f,x:q.x,y:q.y,r});
+ }
+ if(mode==='transport'&&selectedSettlement?.city){
+  ctxO.beginPath();
+  let visible=false;
+  for(const [lon,lat] of settlement.accessRoute(selectedSettlement)){
+   const q=project(lon,lat,w,h);
+   if(q.z<=0){visible=false;continue}
+   if(visible)ctxO.lineTo(q.x,q.y);else ctxO.moveTo(q.x,q.y);
+   visible=true;
+  }
+  ctxO.lineJoin='round';ctxO.lineCap='round';
+  ctxO.lineWidth=5;ctxO.strokeStyle='#253646';ctxO.stroke();
+  ctxO.lineWidth=2.5;ctxO.strokeStyle='#fff3ac';ctxO.stroke();
+ }
+ if(selectedSettlement&&canSelectSettlement(mode)){
+  const q=project(selectedSettlement.lon,selectedSettlement.lat,w,h);
+  if(q.z>0){
+   ctxO.beginPath();ctxO.arc(q.x,q.y,7,0,TAU);
+   ctxO.lineWidth=3.5;ctxO.strokeStyle='#253646';ctxO.stroke();
+   ctxO.lineWidth=1.5;ctxO.strokeStyle='#fff3ac';ctxO.stroke();
+  }
  }
  if(mode==='tectonics'){for(const f of plateLabels){const q=project(...f.geometry.coordinates,w,h);if(q.z<.2||q.x<16||q.y<16||q.x>w-16||q.y>h-16)continue;ctxO.font='bold 12px system-ui';ctxO.textAlign='center';ctxO.textBaseline='middle';ctxO.strokeStyle='#213646';ctxO.lineWidth=3;ctxO.strokeText(f.properties.id,q.x,q.y);ctxO.fillStyle='#f8efbd';ctxO.fillText(f.properties.id,q.x,q.y)}}
  const formatted=(v,pos,neg)=>Math.abs(v).toFixed(0)+'° '+(v>=0?pos:neg);
  $('coords').textContent='Центр: '+formatted(pitch,'с.ш.','ю.ш.')+' · '+formatted(yaw,'в.д.','з.д.');
 }
 function requestDraw(){if(!pending){pending=true;requestAnimationFrame(draw)}}
-function setZoom(z){zoom=clamp(z,.65,W>1536?4.0:2.4);requestDraw()}
+function setZoom(z){zoom=clamp(z,.65,canSelectSettlement(layer.value)?12:W>1536?4.0:2.4);requestDraw()}
 function reset(){yaw=-112;pitch=10;zoom=1;requestDraw()}
-function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)-(m.f.properties.category==='settlement_node'&&layer.value==='cities'?4:0)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
+function showSettlement(point){
+ $('selection').textContent=settlement.describe(point);
+ $('selection').hidden=false;
+}
+function pickSettlement(x,y,w,h){
+ let nearest=null,distance=11;
+ for(const point of settlement.byId.values()){
+  const q=project(point.lon,point.lat,w,h);
+  if(q.z<.12)continue;
+  const d=Math.hypot(x-q.x,y-q.y);
+  if(d<distance){nearest=point;distance=d}
+ }
+ selectedSettlement=nearest;
+ textureFor();
+}
+$('settlementSearch').addEventListener('submit',event=>{
+ event.preventDefault();
+ if(!settlement)return;
+ const id=$('settlementId').value.trim().toUpperCase();
+ const point=settlement.byId.get(id);
+ if(!point){
+  $('selection').textContent='Поселение с кодом '+id+' не найдено.';
+  $('selection').hidden=false;
+  return;
+ }
+ selectedSettlement=point;
+ yaw=point.lon;
+ pitch=point.lat;
+ setZoom(8);
+ textureFor();
+});
+function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;if(canSelectSettlement(layer.value)&&settlement){pickSettlement(x,y,b.width,b.height);return}const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
 const pointers=new Map();function gap(){const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 overlay.addEventListener('pointerdown',e=>{e.preventDefault();overlay.focus({preventScroll:true});overlay.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});});
 overlay.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId),before=pointers.size===2?gap():0;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:old.sx,sy:old.sy});if(pointers.size===2&&before>0){setZoom(zoom*gap()/before);return}if(pointers.size!==1)return;const b=size(),r=radius(b.width,b.height);yaw=wrap(yaw-(e.clientX-old.x)*55/r);pitch=clamp(pitch+(e.clientY-old.y)*55/r,-89,89);requestDraw()});
@@ -265,10 +369,21 @@ overlay.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e
 overlay.addEventListener('keydown',e=>{let handled=true;switch(e.key){case 'ArrowLeft':yaw=wrap(yaw-10);break;case 'ArrowRight':yaw=wrap(yaw+10);break;case 'ArrowUp':pitch=clamp(pitch+10,-89,89);break;case 'ArrowDown':pitch=clamp(pitch-10,-89,89);break;case '+':case '=':setZoom(zoom*1.18);break;case '-':setZoom(zoom/1.18);break;case 'Home':reset();break;default:handled=false}if(handled){e.preventDefault();requestDraw()}});
 $('zoomIn').onclick=()=>setZoom(zoom*1.2);$('zoomOut').onclick=()=>setZoom(zoom/1.2);$('reset').onclick=reset;
 $('fullscreen').onclick=()=>{if(document.fullscreenElement){document.exitFullscreen();return}const a=document.querySelector('.atlas');if(a.requestFullscreen)a.requestFullscreen().catch(()=>{});else window.open(location.href,'_blank','noopener')};
-layer.addEventListener('change',()=>{const optical=isOptical(layer.value),was=isOptical(prevMode);if(optical&&!was){mapGrid=grid.checked;grid.checked=false;}else if(!optical&&was)grid.checked=mapGrid;prevMode=layer.value;textureFor()});
-for(const el of [season,grid])el.addEventListener('change',textureFor);if($('oasisMarks'))$('oasisMarks').addEventListener('change',requestDraw);
+layer.addEventListener('change',()=>{const optical=isOptical(layer.value),was=isOptical(prevMode);if(optical&&!was){mapGrid=grid.checked;grid.checked=false;}else if(!optical&&was)grid.checked=mapGrid;prevMode=layer.value;selectedSettlement=null;setZoom(zoom);textureFor()});
+for(const el of [season,grid,transportMode,densityMode])el.addEventListener('change',textureFor);if($('oasisMarks'))$('oasisMarks').addEventListener('change',requestDraw);
 if($('resolution')){ $('resolution').value=W>1536?'high':'standard';$('resolution').addEventListener('change',()=>{const u=new URL(location.href);u.searchParams.set('view',layer.value);u.searchParams.set('season',season.value);if($('resolution').value==='high')u.searchParams.set('resolution','high');else u.searchParams.delete('resolution');location.href=u.toString()});}
-if($('downloadTexture'))$('downloadTexture').onclick=()=>{const mode=layer.value;if(!isOptical(mode)&&mode!=='relief'&&mode!=='population'&&mode!=='hydrology'&&!isRegional(mode)&&!isHistorical(mode))return;const c=surface(),ctx=c.getContext('2d'),p=ctx.createImageData(W,H);if(mode==='relief')getNatural().relief(p.data);else if(mode==='population')getSettlement().draw(p.data);else if(mode==='hydrology')getNatural().cryosphere(p.data,season.value);else if(isRegional(mode))regionalPixels(mode,p.data);else if(isHistorical(mode))historyBase(p.data);else{getNatural().optical(p.data,mode==='space'?'space':'surface',season.value);if(mode==='day'||mode==='night')getWorld().infrastructure(p.data,mode==='night')}ctx.putImageData(p,0,0);if(isRegional(mode))regionalOverlays(ctx,mode);if(isHistorical(mode))historyOverlay(ctx,mode,true);if(['hydrology','surface','day'].includes(mode))getWorld().water(ctx,season.value,mode);if(['day','night'].includes(mode))getWorld().transport(ctx,mode);c.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='borea-'+mode+'-'+(isHistorical(mode)?'working':isRegional(mode)?'annual':season.value==='overview'&&isOptical(mode)?'summer':season.value)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)},'image/png')};
+$('downloadTexture').onclick=()=>{
+ const mode=layer.value;
+ const phase=season.value;
+ const variation=mode==='population'?densityMode.value:mode==='transport'?transportMode.value+'-'+phase:
+  isHistorical(mode)?'working':isRegional(mode)?'annual':phase==='overview'&&isOptical(mode)?'summer':phase;
+ texture.toBlob(blob=>{
+  if(!blob)return;
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download='borea-'+mode+'-'+variation+'.png';a.click();
+  setTimeout(()=>URL.revokeObjectURL(u),2000);
+ },'image/png');
+};
 if('ResizeObserver'in window)new ResizeObserver(requestDraw).observe(stage);else addEventListener('resize',requestDraw);
 textureFor();
 })();

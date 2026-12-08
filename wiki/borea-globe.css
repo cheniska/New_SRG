@@ -3,3 +3,9 @@
 .texture-action button{padding:7px 12px;margin:0 0 8px;font-size:12px}.texture-action button[hidden]{display:none}
 
 #selection{border-left:3px solid #e4bb70;padding:7px 9px;margin-top:8px;background:#1b3447;color:#e8e9da}
+
+.controls[hidden],.settlement-search[hidden]{display:none}
+.settlement-search{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;color:#b0c7d4;font-size:12px}
+.settlement-search input{font:inherit;color:#e9f1f5;background:#243747;border:1px solid #517287;border-radius:6px;min-height:36px;padding:7px 8px;max-width:100%}
+.settlement-search button{padding:7px 10px}
+.map-filters{display:flex;align-items:end;flex-wrap:wrap;column-gap:12px}.map-filters .controls{min-width:min(100%,260px);margin-bottom:8px}

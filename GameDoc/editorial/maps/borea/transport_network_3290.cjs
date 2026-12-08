@@ -39,10 +39,14 @@ const nodes=all.map(({q,k,...f})=>({...f,coordinates:q,cell:k,screened_component
 const notes=["Paths follow screened land cells, with diagonal corner cutting disallowed. No independent elevation or grade calculation.","Existing 25 corridors retained in source layer; not counted or guaranteed integrated in new graph.","No maritime, air or ice routes; separate components require later multimodal connections.","Lengths are model corridor centreline estimates, not actual road mileage; shared segments counted once in unique grid length."];
 return {result:{status:"screened_terrestrial_corridor_draft",year:3290,grid:[W,H],nodes,links,notes},diagnostics:{city_count:all.length,link_count:links.length,unique_grid_corridor_km:Math.round(uniqueKm),unique_km_by_highest_class:Object.fromEntries(Object.entries(byKind).map(([k,v])=>[k,Math.round(v)])),logical_link_km:Math.round(links.reduce((s,e)=>s+e.length_km,0)),stats,unresolved,existing_corridors:hydro.features.filter(f=>f.properties.category==="transport_corridor").length,invalid_path_checks:invalid,limitations:notes}};
 }
-const fs=require('fs'),path=require('path');
-const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","hydrology_transport_draft.geojson"];
-const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
-const out=generate(...data);
-fs.writeFileSync(path.join(__dirname,'transport_network_3290.json'),JSON.stringify(out.result)+'\n');
-fs.writeFileSync(path.join(__dirname,'transport_network_validation.json'),JSON.stringify(out.diagnostics,null,2)+'\n');
-console.log(JSON.stringify(out.diagnostics,null,2));
+module.exports = generate;
+
+if (require.main === module) {
+  const fs=require('fs'),path=require('path');
+  const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","hydrology_transport_draft.geojson"];
+  const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
+  const out=generate(...data);
+  fs.writeFileSync(path.join(__dirname,'transport_network_3290.json'),JSON.stringify(out.result)+'\n');
+  fs.writeFileSync(path.join(__dirname,'transport_network_validation.json'),JSON.stringify(out.diagnostics,null,2)+'\n');
+  console.log(JSON.stringify(out.diagnostics,null,2));
+}
