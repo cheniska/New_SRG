@@ -20,7 +20,8 @@ button{color:inherit;background:#142b34;border:1px solid #33515b;border-radius:6
 button:hover{background:#1c3c46} button:focus-visible,canvas:focus-visible,input:focus-visible{outline:2px solid #d6ffe8;outline-offset:3px}
 .layers button{text-align:left;font-size:13px}
 .layers button[aria-pressed=true]{color:#102a25;background:var(--accent);border-color:var(--accent);font-weight:700}
-.toolbar{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.projections{display:flex;gap:4px;margin-right:8px}.projections button[aria-pressed=true]{color:#102a25;background:var(--accent);border-color:var(--accent)}
 .toolbar button{padding:5px 10px;min-height:38px;min-width:40px}
 .toolbar output{font-size:13px;color:var(--muted);min-width:43px;text-align:center}
 .toolbar label{display:flex;align-items:center;gap:6px;margin-inline-start:auto;color:var(--muted);font-size:13px}
@@ -45,7 +46,11 @@ footer{color:var(--muted);font-size:12px;padding-top:13px}
 <div class="layout">
   <aside class="sidebar"><h2>Слои карты</h2><nav class="layers" aria-label="Слои карты" id="layers"></nav></aside>
   <section aria-label="Карта и данные">
-    <div class="toolbar" aria-label="Масштаб и подписи">
+    <div class="toolbar" aria-label="Вид, масштаб и подписи">
+      <div class="projections" role="group" aria-label="Представление планеты">
+        <button id="globe-view" type="button" aria-pressed="true">Глобус</button>
+        <button id="flat-view" type="button" aria-pressed="false">Карта</button>
+      </div>
       <button id="minus" type="button" aria-label="Уменьшить">−</button>
       <output id="zoom">100%</output>
       <button id="plus" type="button" aria-label="Увеличить">+</button>
@@ -53,7 +58,7 @@ footer{color:var(--muted);font-size:12px;padding-top:13px}
       <label><input id="labels" type="checkbox" checked> Подписи</label>
     </div>
     <div class="map" id="viewport">
-      <canvas id="map" tabindex="0" aria-label="Интерактивная физическая карта Црэмина. Стрелки перемещают карту, плюс и минус меняют масштаб."></canvas>
+      <canvas id="map" tabindex="0" aria-label="Интерактивная физическая карта Црэмина. Стрелки вращают глобус или перемещают карту. Плюс и минус меняют масштаб."></canvas>
       <p id="status" role="status">Загрузка карты…</p>
     </div>
     <div class="details">
@@ -96,8 +101,14 @@ const palettes = {
 const byId = id => document.getElementById(id);
 const canvas = byId('map');
 const ctx = canvas.getContext('2d');
-const view = {layer:'relief', zoom:1, x:0, y:0, selection:null};
+const initialRotation = {longitude:.12, latitude:.16};
+const view = {projection:'globe', ...initialRotation, layer:'relief', zoom:1, x:0, y:0, selection:null};
 const images = new Map();
+const textures = new Map();
+const sphere = document.createElement('canvas');
+const sphereContext = sphere.getContext('2d');
+const fullTurn = Math.PI*2;
+let scheduled = false;
 let model, data, frame, drag;
 const format = new Intl.NumberFormat('ru-RU');
 const layerButtons = new Map();
@@ -150,24 +161,88 @@ function background(key) {
     }
   }
   painter.putImageData(pixels,0,0);
-  images.set(key,raster);
+  images.set(key,raster);textures.set(key,pixels.data);
   return raster;
 }
 function projected(x,y) {
-  return [frame.left+x*frame.scale,frame.top+(50-y)*frame.scale];
+  if (view.projection==='flat') {
+    return [frame.left+x*frame.scale,frame.top+(50-y)*frame.scale,true];
+  }
+  const sinLatitude=y/25-1, cosLatitude=Math.sqrt(Math.max(0,1-sinLatitude*sinLatitude));
+  const longitude=(x/100-.5)*fullTurn-view.longitude;
+  const forward=cosLatitude*Math.cos(longitude);
+  const u=cosLatitude*Math.sin(longitude),v=frame.cos*sinLatitude-frame.sin*forward;
+  const visible=frame.cos*forward+frame.sin*sinLatitude>=0;
+  return [frame.cx+u*frame.radius,frame.cy-v*frame.radius,visible];
 }
 function world(px,py) {
-  return [(px-frame.left)/frame.scale,50-(py-frame.top)/frame.scale];
+  if (view.projection==='flat') {
+    return [(px-frame.left)/frame.scale,50-(py-frame.top)/frame.scale];
+  }
+  const u=(px-frame.cx)/frame.radius, v=(frame.cy-py)/frame.radius;
+  const front=1-u*u-v*v;
+  if (front<0) return null;
+  const w=Math.sqrt(front), sinLatitude=v*frame.cos+w*frame.sin;
+  const longitude=view.longitude+Math.atan2(u,w*frame.cos-v*frame.sin);
+  const fraction=longitude/fullTurn+.5;
+  return [(fraction-Math.floor(fraction))*100,Math.min(49.999999,Math.max(0,(sinLatitude+1)*25))];
+}
+function drawGlobe(w,h) {
+  const scale=Math.min(1,570/Math.max(w,h));
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+  if (sphere.width!==width||sphere.height!==height) {
+    sphere.width=width;sphere.height=height;
+  }
+  const image=sphereContext.createImageData(width,height);
+  const pixels=image.data, source=textures.get(view.layer);
+  const radius=frame.radius*scale,cx=frame.cx*scale,cy=frame.cy*scale;
+  const startX=Math.max(0,Math.floor(cx-radius)),endX=Math.min(width,Math.ceil(cx+radius));
+  const startY=Math.max(0,Math.floor(cy-radius)),endY=Math.min(height,Math.ceil(cy+radius));
+  const shade=view.layer==='relief';
+  for(let y=startY;y<endY;y++){
+    const v=(cy-y-.5)/radius;
+    for(let x=startX;x<endX;x++){
+      const u=(x+.5-cx)/radius,front=1-u*u-v*v;
+      if(front<=0) continue;
+      const z=Math.sqrt(front), sinLatitude=v*frame.cos+z*frame.sin;
+      const longitude=view.longitude+Math.atan2(u,z*frame.cos-v*frame.sin);
+      const fraction=longitude/fullTurn+.5;
+      const sourceX=Math.floor((fraction-Math.floor(fraction))*model.width);
+      const sourceY=Math.max(0,Math.min(model.height-1,Math.floor((1-sinLatitude)*model.height/2)));
+      const from=(sourceY*model.width+sourceX)*4,to=(y*width+x)*4;
+      const light=shade ? .76+.24*z : 1;
+      pixels[to]=source[from]*light;pixels[to+1]=source[from+1]*light;
+      pixels[to+2]=source[from+2]*light;pixels[to+3]=255;
+    }
+  }
+  sphereContext.putImageData(image,0,0);
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(sphere,0,0,w,h);
+  ctx.beginPath();ctx.arc(frame.cx,frame.cy,frame.radius,0,fullTurn);
+  ctx.strokeStyle='#7fa6b0';ctx.lineWidth=1.2;ctx.stroke();
 }
 function line(points,color,width=1,dash=[],closed=false) {
   if (!points.length) return;
   ctx.beginPath();
-  points.forEach(([x,y],i) => ctx[i?'lineTo':'moveTo'](...projected(x,y)));
-  if (closed) ctx.closePath();
-  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+  const globe=view.projection==='globe';
+  let drawing=false;
+  function segmentPoint(x,y) {
+    const [px,py,visible]=projected(x,y);
+    if(visible) ctx[drawing?'lineTo':'moveTo'](px,py);
+    drawing=visible;
+  }
+  segmentPoint(...points[0]);
+  const count=points.length+(closed?1:0);
+  for(let i=1;i<count;i++){
+    const [x,y]=points[i-1],[nextX,nextY]=points[i%points.length];
+    const steps=globe?Math.max(1,Math.ceil(Math.hypot(nextX-x,nextY-y)/.75)):1;
+    for(let j=1;j<=steps;j++) segmentPoint(x+(nextX-x)*j/steps,y+(nextY-y)*j/steps);
+  }
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
 }
 function mark(x,y,color,shape='circle',size=4) {
-  const [px,py]=projected(x,y);
+  const [px,py,visible]=projected(x,y);
+  if(!visible) return;
   ctx.beginPath();
   if (shape==='diamond') {
     ctx.moveTo(px,py-size);ctx.lineTo(px+size,py);ctx.lineTo(px,py+size);ctx.lineTo(px-size,py);ctx.closePath();
@@ -176,7 +251,8 @@ function mark(x,y,color,shape='circle',size=4) {
 }
 function tag(text,x,y) {
   if (!byId('labels').checked) return;
-  const [px,py]=projected(x,y);
+  const [px,py,visible]=projected(x,y);
+  if(!visible) return;
   ctx.font='600 11px system-ui, sans-serif';
   const width=ctx.measureText(text).width;
   ctx.fillStyle='#102630';ctx.fillRect(px+6,py-18,width+8,17);
@@ -189,13 +265,22 @@ function draw() {
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
   }
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#152e38';ctx.fillRect(0,0,w,h);
-  const scale=Math.min(w/100,h/50)*view.zoom;
-  const limitX=Math.max(0,(100*scale-w)/2),limitY=Math.max(0,(50*scale-h)/2);
-  view.x=Math.max(-limitX,Math.min(limitX,view.x));
-  view.y=Math.max(-limitY,Math.min(limitY,view.y));
-  frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
-  ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(background(view.layer),frame.left,frame.top,100*scale,50*scale);
+  const texture=background(view.layer);
+  ctx.save();
+  if (view.projection==='globe') {
+    frame={cx:w/2,cy:h/2,radius:Math.min(w,h)*.445*view.zoom,
+           cos:Math.cos(view.latitude),sin:Math.sin(view.latitude)};
+    drawGlobe(w,h);
+    ctx.beginPath();ctx.arc(frame.cx,frame.cy,frame.radius,0,fullTurn);ctx.clip();
+  } else {
+    const scale=Math.min(w/100,h/50)*view.zoom;
+    const limitX=Math.max(0,(100*scale-w)/2),limitY=Math.max(0,(50*scale-h)/2);
+    view.x=Math.max(-limitX,Math.min(limitX,view.x));
+    view.y=Math.max(-limitY,Math.min(limitY,view.y));
+    frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(texture,frame.left,frame.top,100*scale,50*scale);
+  }
   const transparentCoasts=['relief','marine'].includes(view.layer)?'#9ab9bb':'#728f94';
   model.coasts.forEach(p => line(p,transparentCoasts,1,[],true));
 
@@ -226,10 +311,13 @@ function draw() {
   model.continents.forEach(([name,[x,y]])=>tag(name,x,y));
   if (view.selection) {
     const [x,y]=view.selection;
-    const [px,py]=projected(x,y);
-    ctx.strokeStyle='#fff4bf';ctx.lineWidth=1.8;ctx.beginPath();
-    ctx.arc(px,py,8,0,Math.PI*2);ctx.stroke();
+    const [px,py,visible]=projected(x,y);
+    if(visible) {
+      ctx.strokeStyle='#fff4bf';ctx.lineWidth=1.8;ctx.beginPath();
+      ctx.arc(px,py,8,0,fullTurn);ctx.stroke();
+    }
   }
+  ctx.restore();
   byId('zoom').value=Math.round(view.zoom*100)+'%';
   byId('minus').disabled=view.zoom<=1;
   byId('plus').disabled=view.zoom>=8;
@@ -241,7 +329,11 @@ function setPoint(x,y) {
   const altitude=data.surface.getInt16(i*2,true);
   const features=view.layer==='tectonic'?model.fields:view.layer==='lakes'?model.lakes:
     view.layer==='marine'?[...model.passages,...model.mouths]:[];
-  const p=features.find(item=>Math.hypot((item.x-x)*frame.scale,(item.y-y)*frame.scale)<=10);
+  const [px,py]=projected(x,y);
+  const p=features.find(item=>{
+    const [fx,fy,visible]=projected(item.x,item.y);
+    return visible&&Math.hypot(fx-px,fy-py)<=10;
+  });
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note='Координаты схемы: '+x.toFixed(1)+' / '+y.toFixed(1)+'.';
   if (p) {
@@ -286,11 +378,29 @@ function changeLayer(key) {
 }
 function zoomBy(multiplier,px=canvas.clientWidth/2,py=canvas.clientHeight/2) {
   if (!frame) return;
-  const [x,y]=world(px,py);
+  const location=world(px,py);
   view.zoom=Math.min(8,Math.max(1,view.zoom*multiplier));
-  const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(w/100,h/50)*view.zoom;
-  view.x=px-(w-100*scale)/2-x*scale;view.y=py-(h-50*scale)/2-(50-y)*scale;
+  if(view.projection==='flat'&&location) {
+    const [x,y]=location;
+    const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(w/100,h/50)*view.zoom;
+    view.x=px-(w-100*scale)/2-x*scale;view.y=py-(h-50*scale)/2-(50-y)*scale;
+  }
   draw();
+}
+function changeProjection(projection) {
+  view.projection=projection;
+  byId('globe-view').setAttribute('aria-pressed',String(projection==='globe'));
+  byId('flat-view').setAttribute('aria-pressed',String(projection==='flat'));
+  draw();
+}
+function rotate(longitude,latitude) {
+  view.longitude=longitude%fullTurn;
+  view.latitude=Math.max(-Math.PI/2,Math.min(Math.PI/2,latitude));
+}
+function scheduleDraw() {
+  if(scheduled) return;
+  scheduled=true;
+  requestAnimationFrame(()=>{scheduled=false;draw();});
 }
 for (const [key,[name]] of Object.entries(layers)) {
   const button=document.createElement('button');
@@ -300,7 +410,9 @@ for (const [key,[name]] of Object.entries(layers)) {
 }
 byId('plus').addEventListener('click',()=>zoomBy(1.45));
 byId('minus').addEventListener('click',()=>zoomBy(1/1.45));
-byId('reset').addEventListener('click',()=>{Object.assign(view,{zoom:1,x:0,y:0});draw();});
+byId('reset').addEventListener('click',()=>{Object.assign(view,{zoom:1,x:0,y:0},initialRotation);draw();});
+byId('globe-view').addEventListener('click',()=>changeProjection('globe'));
+byId('flat-view').addEventListener('click',()=>changeProjection('flat'));
 byId('labels').addEventListener('change',draw);
 canvas.addEventListener('wheel',event=>{
   if (!model || !event.ctrlKey) return;
@@ -309,18 +421,26 @@ canvas.addEventListener('wheel',event=>{
 canvas.addEventListener('pointerdown',event=>{
   if (!model || event.button!==0) return;
   canvas.setPointerCapture(event.pointerId);
-  drag={id:event.pointerId,x:event.clientX,y:event.clientY,vx:view.x,vy:view.y,moved:false};
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY,vx:view.x,vy:view.y,
+        longitude:view.longitude,latitude:view.latitude,moved:false};
 });
 canvas.addEventListener('pointermove',event=>{
   if (!drag||drag.id!==event.pointerId) return;
   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
   if (!drag.moved && Math.hypot(dx,dy)<5) return;
-  drag.moved=true;view.x=drag.vx+dx;view.y=drag.vy+dy;draw();
+  drag.moved=true;
+  if(view.projection==='globe') {
+    rotate(drag.longitude-dx/frame.radius,drag.latitude+dy/frame.radius);
+  } else {
+    view.x=drag.vx+dx;view.y=drag.vy+dy;
+  }
+  scheduleDraw();
 });
 canvas.addEventListener('pointerup',event=>{
   if (!drag||drag.id!==event.pointerId) return;
   if (!drag.moved) {
-    const rect=canvas.getBoundingClientRect();setPoint(...world(event.clientX-rect.left,event.clientY-rect.top));
+    const rect=canvas.getBoundingClientRect(),point=world(event.clientX-rect.left,event.clientY-rect.top);
+    if(point) setPoint(...point);
   }
   drag=null;
 });
@@ -329,7 +449,10 @@ canvas.addEventListener('keydown',event=>{
   if (!model) return;
   const shifts={ArrowLeft:[36,0],ArrowRight:[-36,0],ArrowUp:[0,36],ArrowDown:[0,-36]};
   if (shifts[event.key]) {
-    const [x,y]=shifts[event.key];view.x+=x;view.y+=y;draw();
+    const [x,y]=shifts[event.key];
+    if(view.projection==='globe') rotate(view.longitude-x*.004,view.latitude+y*.004);
+    else {view.x+=x;view.y+=y;}
+    draw();
   } else if (['+','='].includes(event.key)) zoomBy(1.45);
   else if (event.key==='-') zoomBy(1/1.45);
   else return;
@@ -346,7 +469,8 @@ async function start() {
     rain:decodeBytes(model.rain), lowFlow:decodeBytes(model.lowFlow), lakeClasses:decodeBytes(model.lakeClasses),
     regions:decodeBytes(model.regions),
     suitability:Object.fromEntries(Object.entries(model.suitability).map(([key,value])=>[key,decodeBytes(value)]))};
-  const requested=new URLSearchParams(location.search).get('view');
+  const search=new URLSearchParams(location.search),requested=search.get('view');
+  changeProjection(search.get('projection')==='map'?'flat':'globe');
   changeLayer(Object.hasOwn(layers,requested)?requested:'relief');byId('status').hidden=true;
   layerButtons.forEach(button=>{button.disabled=false;});
 }

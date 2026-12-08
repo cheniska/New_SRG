@@ -2,7 +2,7 @@
 
 **Статус:** рабочая модель физической основы этапа 1. Контуры суши взяты с ранее подготовленной схемы. Структурная история, рабочие абсолютные отметки, поверхностные водосборы и батиметрия остаются моделью для сверки. Городские метки в построении рельефа и маршрутизации стока не участвуют.
 
-[Интерактивный атлас Црэмина](maps/tsremin/tsremin-atlas.html) · [Досье ндзераков](../race_sinapty.md#homeworld.geology) · [Рабочая география Црэмина](tsremin_geography_stage1.md) · [Дорожная карта](PLAN_planetarnyh_civilizaciy_New_SRG.md)
+[Интерактивный атлас Црэмина](maps/tsremin/tsremin-atlas.html) — глобус с переключением на [равновеликую плоскую карту](maps/tsremin/tsremin-atlas.html?projection=map) · [Досье ндзераков](../race_sinapty.md#homeworld.geology) · [Рабочая география Црэмина](tsremin_geography_stage1.md) · [Дорожная карта](PLAN_planetarnyh_civilizaciy_New_SRG.md)
 
 ![Рабочая карта рельефа и поверхностного стока Црэмина](maps/tsremin/physical_base_draft.png)
 
