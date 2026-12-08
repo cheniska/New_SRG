@@ -1,0 +1,222 @@
+{
+  "resolution": [
+    360,
+    180
+  ],
+  "status": "test_only",
+  "stats": {
+    "total": {
+      "count": 150724,
+      "population": 1500000000
+    },
+    "within": {
+      "count": 75054,
+      "population": 806832100
+    },
+    "long": {
+      "count": 68317,
+      "population": 663754807
+    },
+    "unreachable": {
+      "count": 1447,
+      "population": 16913093
+    },
+    "remote": {
+      "count": 5906,
+      "population": 12500000
+    },
+    "byEnvironment": [
+      {
+        "count": 58439,
+        "population": 675000000,
+        "within": 22703,
+        "withinPopulation": 289100893,
+        "long": 34303,
+        "longPopulation": 369007254,
+        "unreachable": 1433,
+        "unreachablePopulation": 16891853,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 35326,
+        "population": 225000000,
+        "within": 13856,
+        "withinPopulation": 88410554,
+        "long": 21470,
+        "longPopulation": 136589446,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 35304,
+        "population": 525000000,
+        "within": 22611,
+        "withinPopulation": 371161010,
+        "long": 9146,
+        "longPopulation": 146333649,
+        "unreachable": 3,
+        "unreachablePopulation": 5341,
+        "remote": 3544,
+        "remotePopulation": 7500000
+      },
+      {
+        "count": 21655,
+        "population": 75000000,
+        "within": 15884,
+        "withinPopulation": 58159643,
+        "long": 3398,
+        "longPopulation": 11824458,
+        "unreachable": 11,
+        "unreachablePopulation": 15899,
+        "remote": 2362,
+        "remotePopulation": 5000000
+      }
+    ],
+    "byRegion": [
+      {
+        "count": 34615,
+        "population": 410000000,
+        "within": 17425,
+        "withinPopulation": 230928919,
+        "long": 16498,
+        "longPopulation": 173723635,
+        "unreachable": 692,
+        "unreachablePopulation": 5347446,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 30900,
+        "population": 345000000,
+        "within": 15571,
+        "withinPopulation": 170064980,
+        "long": 15148,
+        "longPopulation": 170557788,
+        "unreachable": 181,
+        "unreachablePopulation": 4377232,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 26687,
+        "population": 170000000,
+        "within": 11924,
+        "withinPopulation": 74407193,
+        "long": 14763,
+        "longPopulation": 95592807,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 26301,
+        "population": 287500000,
+        "within": 14006,
+        "withinPopulation": 160986551,
+        "long": 11808,
+        "longPopulation": 119771771,
+        "unreachable": 487,
+        "unreachablePopulation": 6741678,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 7128,
+        "population": 85000000,
+        "within": 3105,
+        "withinPopulation": 44675110,
+        "long": 3947,
+        "longPopulation": 39894052,
+        "unreachable": 76,
+        "unreachablePopulation": 430838,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 12508,
+        "population": 127500000,
+        "within": 8934,
+        "withinPopulation": 84543294,
+        "long": 3574,
+        "longPopulation": 42956706,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 6679,
+        "population": 62500000,
+        "within": 4089,
+        "withinPopulation": 41226053,
+        "long": 2579,
+        "longPopulation": 21258048,
+        "unreachable": 11,
+        "unreachablePopulation": 15899,
+        "remote": 0,
+        "remotePopulation": 0
+      },
+      {
+        "count": 5906,
+        "population": 12500000,
+        "within": 0,
+        "withinPopulation": 0,
+        "long": 0,
+        "longPopulation": 0,
+        "unreachable": 0,
+        "unreachablePopulation": 0,
+        "remote": 5906,
+        "remotePopulation": 12500000
+      }
+    ],
+    "invalidEdges": 0,
+    "segments": 7660,
+    "lengthKm": 668389.6241332174,
+    "maxKm": 4186.201171875
+  },
+  "census": {
+    "count": 150724,
+    "population": 1500000000,
+    "invalid": 0,
+    "discrepancies": 0,
+    "anchors": 137,
+    "majorOverlap": 13,
+    "checksum": "9ab35b1c"
+  },
+  "sites": 186,
+  "meta": {
+    "code": "localAccess",
+    "name": "Местная транспортная доступность",
+    "group": "transport",
+    "time": "3290",
+    "unit": "км; категории доступа",
+    "status": "Рабочая модель / кандидаты",
+    "resolution": "1536×768; marine cost 1°",
+    "source": "scylla_local_access_v018.md",
+    "main": "transport",
+    "variantName": "Доступ всех поселений",
+    "legend": [
+      "#6abf91 В пределах рабочего радиуса",
+      "#e4b45c Дальний доступ",
+      "#d66a70 Нет маршрута на сетке",
+      "#91a3dd Океаническая периферия · автономность",
+      "#82b8c5 Морские подходы",
+      "#d9c4a0 Наземные подходы"
+    ],
+    "description": "Многоточечный поиск по сетке, до связанного опорного узла. Порог 150 км на суше, 250 км под водой, 350 км на поверхности. Дальние связи требуют местного центра; подводный подход предполагает судно и пересадку, не тоннель. Коридоры кандидаты.",
+    "projection": "Долготно-широтная развёртка / ортографический глобус",
+    "symbols": [
+      "area",
+      "area",
+      "area",
+      "area",
+      "area",
+      "area"
+    ]
+  },
+  "readout": "75 054 в радиусе · 68 317 далеко · 5 906 океанических · 1 447 без пути"
+}
