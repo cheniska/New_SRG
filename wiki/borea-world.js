@@ -25,15 +25,15 @@ function create({W,H,natural,waterFeatures,xy}){
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   for(const f of rivers){let a=f.geometry.coordinates,p=f.properties;const w=(p.category==='river'?1.55:.95)*S;
    for(let i=0;i<a.length-1;i++){const u=a[i],v=a[i+1],steps=Math.max(1,Math.ceil(Math.hypot(delta(v[0],u[0])*Math.cos(u[1]*Math.PI/180),v[1]-u[1])/.8));for(let j=0;j<steps;j++){const b=[mix(u[0],v[0],j/steps),mix(u[1],v[1],j/steps)],c=[mix(u[0],v[0],(j+1)/steps),mix(u[1],v[1],(j+1)/steps)],m=[mix(b[0],c[0],.5),mix(b[1],c[1],.5)],ice=frozen(...m,phase);if(optical&&ice)continue;
-    ctx.strokeStyle=map?(ice?'#4d7791':'#12659d'):'#235264b8';ctx.lineWidth=map?w:.66*S;if(map&&ice)ctx.setLineDash([3*S,2*S]);else ctx.setLineDash([]);path(ctx,[b,c]);ctx.stroke();
+    ctx.strokeStyle=map?(ice?'#507eab':'#236a9c'):'#235264b8';ctx.lineWidth=map?w:.66*S;if(map&&ice)ctx.setLineDash([3*S,2*S]);else ctx.setLineDash([]);path(ctx,[b,c]);ctx.stroke();
    }}
   }
   ctx.setLineDash([]);
   for(const f of lakes){let [lo,la]=f.geometry.coordinates,ice=frozen(lo,la,phase),[x,y]=xy(lo,la),r=f.properties.radius_deg*W/360;
-   if(optical&&ice)continue;ctx.beginPath();ctx.ellipse(x,y,Math.max(map?2.0*S:0.8*S,r*.88),Math.max(map?1.6*S:.7*S,r*.62),.22,0,Math.PI*2);ctx.fillStyle=map?(ice?'#cbe5ef':'#146ea0'):'#245d72';ctx.fill();if(map){ctx.strokeStyle='#36566c';ctx.lineWidth=.7*S;ctx.stroke()}
+   if(optical&&ice)continue;ctx.beginPath();ctx.ellipse(x,y,Math.max(map?2.0*S:0.8*S,r*.88),Math.max(map?1.6*S:.7*S,r*.62),.22,0,Math.PI*2);ctx.fillStyle=map?(ice?'#bfdef4':'#3e94c3'):'#245d72';ctx.fill();if(map){ctx.strokeStyle='#36566c';ctx.lineWidth=.7*S;ctx.stroke()}
   }ctx.restore();
  }
- return{darken,water,counts:{rivers:rivers.filter(f=>f.properties.category==='river').length,tributaries:rivers.filter(f=>f.properties.category==='tributary').length,lakes:lakes.length}};
+ return{darken,water,frozen,counts:{rivers:rivers.filter(f=>f.properties.category==='river').length,tributaries:rivers.filter(f=>f.properties.category==='tributary').length,lakes:lakes.length}};
 }
 return{create};
 })();

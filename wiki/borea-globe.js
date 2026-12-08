@@ -29,7 +29,31 @@ for(let j=0;j<H;j++){let lat=90-(j+.5)*180/H;lats[j]=lat;weights[j]=Math.cos(lat
  scores[k]=best;if(best<=1)potentialWeight+=weights[j];
  }}
 const texture=surface(),tc=texture.getContext('2d',{willReadFrequently:true});
-const C={land:'#d8d0b1',sea:'#365d74',north:'#b4d5df',mild:'#a7b17a',cold:'#d2bf94',tundra:'#b9c5cd',polar:'#e8e4e0',ice:'#9fc5d6',seasonal:'#d3e7ec',open:'#30647e',stable:'#8eb18e',low:'#e8e2a0',mount:'#957256',converge:'#f07150',rift:'#38ccea',riftLand:'#159cbf',transform:'#c99ce8',geo:'#ffbd50',snow:'#d7e0e4',rock:'#8d6668',water:'#254969',floe:'#a5c5d1',cloud:'#f2f5f7',deep:'#163963',slope:'#458eb0',shelf:'#addce1',plain:'#7ab47d',hill:'#d5cc84',upland:'#d4a05c',peak:'#a65c35',veryHigh:'#60311f',arc:'#dc7359',oasis:'#66c77a',majorCity:'#b43745',regionalCity:'#d88935',smallCity:'#7c619d',pop0:'#e8ebe8',pop1:'#cfdfda',pop2:'#a4c4be',pop3:'#eede8b',pop4:'#f4a752',pop5:'#d04f46',pop6:'#ad4158',pop7:'#8b2b5f',pop8:'#421853',plate:'#e9d8a8',glacier:'#8ebede',landSnow:'#e9efed',dryLand:'#b7ad91',seaPerennial:'#b1d3e0',seaSeason:'#dbebed',waterOpen:'#24597e',riverOpen:'#12659d',riverFrozen:'#4d7791',lakeIce:'#cbe5ef',oasisNatural:'#577e59',urban:'#777c82',road:'#53514f',light:'#ffe1a3',nightDark:'#172334',trunk:'#2e586c',regRoute:'#b0784c'};
+const C={
+ land:'#f1ebd7', earth:'#f5f2e9', sea:'#badaed', north:'#deedf7',
+ mild:'#f0bd73', cold:'#e4dfaa', tundra:'#bbced5', polar:'#e9eef4',
+ ice:'#d5e7f4', seasonal:'#a7cfee', open:'#6fb1d6',
+ stable:'#e5d7b8', low:'#dbe9c7', mount:'#865b43',
+ converge:'#af4434', rift:'#2676a8', riftLand:'#985b70', transform:'#5e5490',
+ geo:'#b36523', snow:'#f0f3f5', rock:'#a07c70', water:'#32576e',
+ floe:'#bad2e4', cloud:'#fffefa', arc:'#c36a26', oasis:'#287748', warmPatch:'#c5e1b6',
+ plate:'#625d59', glacier:'#a4cae5', landSnow:'#f9faf7', dryLand:'#f1ebd7',
+ seaPerennial:'#dae9f6', seaSeason:'#b8d7ee', waterOpen:'#6fb1d6',
+ riverOpen:'#236a9c', riverFrozen:'#507eab', lakeOpen:'#3e94c3', lakeIce:'#bfdef4',
+ oasisNatural:'#537b55', nightDark:'#141a28', regionalUnknown:'#e4e0d9',
+ majorCity:'#421f36', regionalCity:'#663954', smallCity:'#8b6177',
+ summit:'#fdfbf4', continentLabel:'#fffdf7'
+};
+const mapPalettes={
+ precipitation:[C.sea,'#fff6df','#e1e9d2','#aacfc5','#60aeb3','#226c85'],
+ waterResources:[C.sea,'#f2eee2','#dce9ec','#9dcbe3','#5299c5','#175584',C.glacier],
+ mineralResources:[C.sea,'#f0ebdd','#b98d71','#d57d59','#936eae','#eab970','#99c3cb','#60a9a0'],
+ agriculture:[C.sea,'#4e8d55','#a0c98a','#e4d59a','#c9c4a4','#d8e6ee'],
+ ancestry:[C.sea,'#cc9a5d','#80abd0','#ae87aa','#a0bd79','#e7c86d','#87b8ae','#ac9b83','#e7e2d5'],
+ states2100:[C.sea,'#a8cbe4','#edac79','#b9ce89','#c7b1db','#eed176','#dc9f9e','#90c9bd'],
+ regions3290:[C.sea,'#a8cbe4','#edac79','#b9ce89','#c7b1db','#eed176','#dc9f9e','#90c9bd']
+};
+for(const [height,color] of BoreaNatural.reliefStops)C['height'+height]=color;
 const history=data.history??{}, historyFeatures=history.features??[], histModes=['ancestry','refugia','historyRegions','modernHeritage'];
 const isHistorical=m=>histModes.includes(m)&&historyFeatures.length>0;
 const politics=data.politics, isPolitical=mode=>Object.hasOwn(politics.layers,mode);
@@ -39,38 +63,54 @@ const historyMarkers=m=>historyFeatures.filter(f=>f.geometry.type==='Point'&&f.p
 const historyColors={bunker:'#8c429a',surface:'#d1803e',region:'#547e84',deradan:'#b83b4d',heritage_valley:'#c48a4b',heritage_plain:'#94af66',heritage_upland:'#729fca'};
 Object.assign(C,BoreaSettlement.colors,historyColors,{deradanArea:'#af6270',heritageMixed:'#405368'});
 const isRegional=m=>Object.hasOwn(regional,m);
-C.regionalUnknown='#b7b4ac';
-for(const [mode,layer] of Object.entries(regional))for(let i=0;i<layer.colors.length;i++)C[mode+i]=layer.colors[i];
+for(const [mode,layer] of Object.entries(regional)){
+ const palette=mapPalettes[mode]??layer.colors;
+ for(let i=0;i<palette.length;i++)C[mode+i]=palette[i];
+}
 const rgba=Object.fromEntries(Object.entries(C).map(([k,v])=>[k,[parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16)]]));
+const ground=['land','Суша'], ocean=['sea','Океан'], northIce=['north','Многолетний лёд северного массива'];
+const fieldKey=['geo','Промышленное тепловое поле','square'];
+const oasisKey=['oasis','Кандидат естественного оазиса','diamond'];
+const peakKey=['summit','Редкая вершина выше 8,85 км','peak'];
+const reliefKey=BoreaNatural.reliefStops.map(([height])=>{
+ const kilometres=(height/1000).toLocaleString('ru-RU');
+ return ['height'+height,kilometres.replace('-','−')];
+});
+const naturalLegend=[['rock','Грунт, скалы и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Естественные оазисы']];
 const legends={
- geography:[['land','Суша'],['sea','Океан'],['north','Северный ледовый регион']],
- tectonics:[['converge','Сближение плит'],['rift','Океанический рифт'],['riftLand','Континентальный рифт'],['transform','Сдвиговой пояс'],['mount','Горы'],['stable','Устойчивые массивы'],['low','Низменности'],['arc','Вулканическая дуга'],['geo','Тепловые поля'],['oasis','Кандидаты оазисов'],['veryHigh','Пики >8,85 км'],['plate','Предполагаемая граница плит']],
- climate:[['mild','Наиболее мягкая суша'],['cold','Холодная сезонная суша'],['tundra','Тундра / мерзлота'],['polar','Полярная суша'],['ice','Многолетний морской лёд'],['seasonal','Сезонный лёд'],['open','Открытие моря'],['geo','Геотермальные поля']],
- ice:[['land','Суша'],['ice','Многолетний лёд'],['seasonal','Сезонный лёд'],['open','Открытие моря'],['north','Северный ледовый регион']],
- relief:[['deep','−8,5…−6 км'],['slope','−6…−1,2 км'],['shelf','−1,2…0 км'],['plain','0…250 м'],['hill','250…750 м'],['upland','0,75…2,5 км'],['peak','2,5…5,5 км'],['veryHigh','5,5…10 км']],
- heat:[['oasis','Естественный оазис (кандидат)'],['geo','Промышленное тепловое поле'],['arc','Вулканическая дуга'],['converge','Конвергенция'],['riftLand','Рифт']],
- cities:BoreaSettlement.legends.cities,
- population:BoreaSettlement.legends.population,
- hydrology:[['dryLand','Суша без сплошного снега'],['landSnow','Сезонный снег'],['glacier','Многолетние наземные ледники'],['seaPerennial','Многолетний морской лёд'],['seaSeason','Сезонный морской лёд'],['waterOpen','Открытое море'],['riverOpen','Реки и открытые озёра'],['riverFrozen','Замерзающие водотоки'],['lakeIce','Лёд озёр'],['oasisNatural','Тепловые оазисы']],
- transport:BoreaSettlement.legends.transport,
- surface:[['rock','Открытый грунт и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Незамерзающие природные оазисы']],
- space:[['rock','Открытый грунт и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Тепловые оазисы'],['cloud','Облачность']],
- day:[['rock','Грунт и тундра'],['snow','Снег / ледники'],['water','Открытая вода'],['oasisNatural','Естественные оазисы'],['urban','Промышленно-городская застройка'],['road','Наземные дороги и сельские подъезды']],
- night:[['nightDark','Тёмная поверхность'],['light','Огни застройки и обслуживаемых участков дорог']]
+ geography:[ground,ocean,northIce,['continentLabel','Номер материка','dot',14]],
+ tectonics:[ground,ocean,northIce,['stable','Устойчивый массив'],['low','Низменность'],['mount','Горный пояс','line',3],
+  ['converge','Сближение плит','line',2],['rift','Океанический рифт','line',2],['riftLand','Континентальный рифт','line',2],
+  ['transform','Сдвиговой пояс','dash'],['arc','Вулканическая дуга','dotted'],['plate','Предполагаемая граница плит','dash'],peakKey],
+ climate:[ocean,['mild','Мягкий пояс · 0–18°'],['cold','Холодный сезонный · 18–38°'],['tundra','Тундровый · 38–65°'],['polar','Полярный · 65–90°']],
+ ice:[ground,['ice','Многолетний морской лёд'],['seasonal','Сезонный лёд'],['open','Открытая вода'],northIce],
+ relief:[...reliefKey,peakKey],
+ heat:[['earth','Суша'],ocean,northIce,['warmPatch','Окрестность оазиса на текстуре'],oasisKey,fieldKey],
+ cities:[ground,ocean,northIce,...BoreaSettlement.legends.cities],
+ population:[ocean,northIce,...BoreaSettlement.legends.population],
+ hydrology:[['dryLand','Суша без сплошного снега'],['landSnow','Сезонный снег'],['glacier','Наземный ледник'],
+  ['seaPerennial','Многолетний морской лёд'],['seaSeason','Сезонный морской лёд'],['waterOpen','Открытое море'],
+  ['riverOpen','Река','line',3],['riverOpen','Приток','line'],['riverFrozen','Замёрзшее русло','dash'],
+  ['lakeOpen','Озёрный бассейн','oval'],['lakeIce','Замёрзший озёрный бассейн','oval'],['warmPatch','Оазис']],
+ transport:[ground,ocean,northIce,...BoreaSettlement.legends.transport],
+ surface:naturalLegend,
+ space:[...naturalLegend,['cloud','Облака']],
+ day:[...naturalLegend,['dayTown','Поселение','dot',6],['dayRoad','Дорога','line']],
+ night:[['nightDark','Ночная поверхность'],['nightTown','Огни поселений','dot',7],['nightRoad','Дорожные коридоры','line']]
 };
-// Region classes are generated from the same common DEM, at their actual resolution.
-for(const [mode,l] of Object.entries(regional)){legends[mode]=l.labels.map((label,i)=>[mode+i,label]);
- legends[mode].push(['regionalUnknown','Мелкие участки вне разрешения сетки']);
- if(mode==='ancestry')legends[mode].push(['bunker','B01 · единый анклав после −7000']);
- if(mode==='waterResources'||mode==='agriculture')legends[mode].push(['riverOpen','Рабочие речные системы'],['geo','Тепловые поля']);
- if(mode==='agriculture')legends[mode].push(['majorCity','Главные узлы'],['regionalCity','Региональные узлы'],['smallCity','Специализированные узлы']);
- if(mode==='mineralResources')legends[mode].push(['plate','Основные тектонические пояса']);
+for(const [mode,layer] of Object.entries(regional)){
+ legends[mode]=layer.labels.map((label,i)=>[mode+i,label]);
+ legends[mode].push(['regionalUnknown','Участок без класса']);
+ if(mode==='ancestry')legends[mode].push(['bunker','Поздний очаг B01','diamond']);
+ if(mode==='waterResources'||mode==='agriculture')legends[mode].push(['riverOpen','Рабочая речная сеть','line'],oasisKey,fieldKey);
+ if(mode==='agriculture')legends[mode].push(['majorCity','Главный опорный узел','dot',13],['regionalCity','Региональный опорный узел','dot',10],['smallCity','Специализированный узел','dot',8]);
+ if(mode==='mineralResources')legends[mode].push(['plate','Тектонический пояс','dash']);
+ if(isPolitical(mode))legends[mode].push(northIce);
+ if(mode==='regions3290')legends[mode].push(['plate','Граница государств около 2100 года','line']);
 }
-if(isHistorical('refugia')){
- legends.refugia=[['land','Суша · современный ориентир'],['north','Современный северный морской лёд'],['surface','RF · кандидат поверхностного очага'],['bunker','B01 · единый подземный анклав']];
- legends.historyRegions=[['land','Суша'],['north','Северный морской лёд'],['region','HR · опорный район'],['deradan','Дерадан · кандидат центра'],['deradanArea','Низменность · природное ядро, не граница'],['bunker','B01 · исторический анклав']];
- legends.modernHeritage=[['land','Суша'],['heritage_valley','Долинное региональное наследие'],['heritage_upland','Нагорное региональное наследие'],['heritage_plain','Равнинное региональное наследие'],['heritageMixed','Смешанные современные городские узлы'],['bunker','Исторический очаг бункерной линии']];
-}
+legends.refugia=[ground,ocean,northIce,['surface','Кандидат поверхностного очага RF','dot',9],['bunker','Подземный очаг B01','diamond']];
+legends.historyRegions=[ground,ocean,northIce,['region','Историко-хозяйственное ядро HR','dot',9],['deradan','Исторический центр Дерадана','star'],['deradanArea','Дераданская низменность','dash'],['bunker','Исторический очаг B01','diamond']];
+legends.modernHeritage=[ground,ocean,northIce,['heritage_valley','Долинное наследие','ring'],['heritage_upland','Нагорное наследие','ring'],['heritage_plain','Равнинное наследие','ring'],['heritageMixed','Смешанный городской узел','dot',9],['bunker','Исторический очаг B01','diamond']];
 function regionalGrid(mode){
  if(regionalDecoded[mode])return regionalDecoded[mode];
  const [w,h]=historyGrid(mode),arr=new Uint8Array(w*h);let pos=0;
@@ -83,18 +123,35 @@ function regionalPixels(mode,buf){
  for(let y=0;y<H;y++){const sy=Math.min(h-1,Math.floor((y+.5)*h/H))*w;
   for(let x=0;x<W;x++){const k=y*W+x,q=k*4,code=arr[sy+Math.min(w-1,Math.floor((x+.5)*w/W))];
    // Use the authoritative coastline. Tiny islands below the regional grid are not classified.
-   const c=isLand[k]?(code&&!(mode==='mineralResources'&&code>=6)?palette[code]:[183,180,172]):
+   const c=isLand[k]?(code&&!(mode==='mineralResources'&&code>=6)?palette[code]:rgba.regionalUnknown):
        mode==='mineralResources'&&code>=6?palette[code]:isPolitical(mode)&&isNorth[k]?rgba.north:palette[0];
    buf[q]=c[0];buf[q+1]=c[1];buf[q+2]=c[2];buf[q+3]=255
   }
  }
 }
+function drawFormerBorders(ctx){
+ const [w,h]=historyGrid('states2100'),cells=regionalGrid('states2100');
+ const dx=W/w,dy=H/h,edges=new Path2D();
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const k=y*w+x,value=cells[k];
+  if(!value)continue;
+  const east=cells[y*w+(x+1)%w],south=cells[k+w];
+  if(east&&east!==value){
+   edges.moveTo((x+1)*dx,y*dy);edges.lineTo((x+1)*dx,(y+1)*dy);
+  }
+  if(south&&south!==value){
+   edges.moveTo(x*dx,(y+1)*dy);edges.lineTo((x+1)*dx,(y+1)*dy);
+  }
+ }
+ ctx.save();ctx.strokeStyle=C.plate;ctx.lineWidth=.85*(W/1536);ctx.globalAlpha=.65;
+ ctx.stroke(edges);ctx.restore();
+}
 function regionalOverlays(ctx,mode){
  const S=W/1536;ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
  if(mode==='waterResources'||mode==='agriculture'){
-  ctx.strokeStyle='#195d89c9';for(const f of waterFeatures){if(!['river','tributary'].includes(f.properties.category))continue;ctx.lineWidth=(f.properties.category==='river'?1.2:.75)*S;path(ctx,f.geometry.coordinates);ctx.stroke()}
+  ctx.strokeStyle=C.riverOpen;for(const f of waterFeatures){if(!['river','tributary'].includes(f.properties.category))continue;ctx.lineWidth=(f.properties.category==='river'?1.2:.75)*S;path(ctx,f.geometry.coordinates);ctx.stroke()}
  }
- if(mode==='mineralResources'){ctx.strokeStyle='#f7e7c8d6';ctx.lineWidth=1.5*S;ctx.setLineDash([5*S,3*S]);for(const f of tect){if(!['convergence','continental_rift','ocean_rift','transform'].includes(f.properties.category))continue;path(ctx,f.geometry.coordinates);ctx.stroke()}}
+ if(mode==='mineralResources'){ctx.strokeStyle=C.plate;ctx.lineWidth=1.5*S;ctx.setLineDash([5*S,3*S]);for(const f of tect){if(!['convergence','continental_rift','ocean_rift','transform'].includes(f.properties.category))continue;path(ctx,f.geometry.coordinates);ctx.stroke()}}
  ctx.restore()
 }
 function drawHistoryMarker(ctx,x,y,p,S=1){
@@ -142,7 +199,7 @@ const regionalStats={
 };
 const regionalNotes={
  states2100:'Рабочие границы после восстановления. Нажмите на территорию, чтобы узнать её историческую роль.',
- regions3290:'Рабочая схема полномочий, унаследованных после 2320 года. Нажмите на регион, чтобы узнать его статус и население.',
+ regions3290:'Цвет показывает регион 3290 года, тонкая линия — границу около 2100 года. Нажмите на регион, чтобы открыть его карточку.',
  precipitation:'Модель учитывает сезонно открытые моря, низкую влагоёмкость холодного воздуха, условный перенос с учётом ретроградного вращения, подъём воздуха и дождевую тень. На большей части суши осадки — снег. Это не миллиметры.',
  waterResources:'Модель учитывает осадки, снеготаяние, ледниковое накопление и сток по рельефу. Нажмите на тепловое поле: покажется ориентир потенциальной подпитки, а не доказанный дебит. Грунтовые воды, очистка и перекачка отдельно.',
  mineralResources:'Перспективные типы пород и тектонические обстановки, а не запас или качество руды. Метановые гидраты — лишь холодные осадочные области; подводный рифт — отдельная гипотеза. Границы условны.',
@@ -159,8 +216,8 @@ function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNort
 function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,xy});return world}
 function textureFor(){
  const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), overview=phase==='overview';
- const transport=mode==='transport', detail=isSettlementMode(mode);
- const seasonal=mode==='climate'||mode==='ice'||hydro||optical||transport&&['all','sea'].includes(transportMode.value);
+ const transport=mode==='transport', heat=mode==='heat', detail=isSettlementMode(mode);
+ const seasonal=mode==='ice'||hydro||optical||transport&&['all','sea'].includes(transportMode.value);
  season.disabled=!seasonal;
  $('oasisMarks').disabled=!optical;
  $('transportOptions').hidden=!transport;
@@ -194,14 +251,15 @@ function textureFor(){
   }
   return;
  }
+ const thermal=heat?getNatural().warm:null;
  const pixels=tc.createImageData(W,H), buf=pixels.data;let openWeight=0,opticalStatus=null,hydroStatus=null;
  if(optical){opticalStatus=getNatural().optical(buf,mode==='space'?'space':'surface',phase);openWeight=opticalStatus.visible;if(mode==='night')getWorld().darken(buf);}else if(hydro){hydroStatus=getNatural().cryosphere(buf,phase);openWeight=hydroStatus.open;}else if(relief)getNatural().relief(buf);else if(pop)settlement.drawDensity(buf,densityMode.value);else if(region)regionalPixels(mode,buf);else if(hist)historyBase(buf);else{
  for(let j=0;j<H;j++){const lat=lats[j],a=Math.abs(lat),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
    const landColor=a<=t1?'mild':a<=t2?'cold':a<=t3?'tundra':'polar';
    const ph=phases[phase],limit=overview?1:clamp(ph.bias+ph.hem*clamp(lat/20,-1,1),.18,1);
    for(let i=0;i<W;i++){const k=j*W+i;
-     let name;if(isLand[k])name=mode==='climate'?landColor:'land';
-     else if(['geography','tectonics','heat','cities','transport'].includes(mode))name=isNorth[k]?'north':'sea';
+     let name;if(isLand[k])name=mode==='climate'?landColor:heat?(thermal[k]>.32?'warmPatch':'earth'):'land';
+     else if(['geography','tectonics','heat','cities','transport','climate'].includes(mode))name=mode!=='climate'&&isNorth[k]?'north':'sea';
      else if(isNorth[k])name=mode==='ice'?'north':'ice';
      else if(scores[k]<=limit){name='open';openWeight+=weights[j]}
      else if(scores[k]<=1)name='seasonal';else name='ice';
@@ -210,36 +268,57 @@ function textureFor(){
  }
  tc.putImageData(pixels,0,0);
  if(region)regionalOverlays(tc,mode);
+ if(mode==='regions3290')drawFormerBorders(tc);
  if(hist)historyOverlay(tc,mode);
  if(['hydrology','surface','day'].includes(mode))getWorld().water(tc,phase,mode);
  if(['day','night','transport'].includes(mode))settlement.drawRoads(tc,mode,phase,transportMode.value,selectedSettlement);
  if(['day','night','cities','transport'].includes(mode))settlement.drawPoints(tc,mode);
- if(grid.checked){tc.lineWidth=.85;tc.strokeStyle='#58778765';for(let la=-60;la<=60;la+=30){path(tc,[[-180,la],[180,la]]);tc.stroke()}for(let lo=-150;lo<180;lo+=30){path(tc,[[lo,-90],[lo,90]]);tc.stroke()}}
+ const S=W/1536;
+ if(grid.checked){tc.lineWidth=.65*S;tc.strokeStyle='#58778765';for(let la=-60;la<=60;la+=30){path(tc,[[-180,la],[180,la]]);tc.stroke()}for(let lo=-150;lo<180;lo+=30){path(tc,[[lo,-90],[lo,90]]);tc.stroke()}}
  // Borders of all actual continents and islands. The texture adheres to geographic coordinates.
- if(!optical&&!relief&&!pop){tc.lineWidth=1.2;tc.strokeStyle='#405867';for(const f of land){path(tc,f.geometry.coordinates[0],true);tc.stroke()}}
- if(['tectonics','climate','heat'].includes(mode)){
+ if(!optical&&!relief&&!pop){tc.lineWidth=.9*S;tc.strokeStyle='#647987';for(const f of land){path(tc,f.geometry.coordinates[0],true);tc.stroke()}}
+ if(mode==='tectonics'){
   for(const f of tect){let p=f.properties,cat=p.category,coords=f.geometry.coordinates;
-    if(['tectonics','heat','cities'].includes(mode)&&['stable_massif','lowland'].includes(cat)){tc.fillStyle=C[cat==='stable_massif'?'stable':'low'];tc.strokeStyle='#526f60';tc.lineWidth=.9;path(tc,coords[0],true);tc.fill();tc.stroke()}
+    if(['stable_massif','lowland'].includes(cat)){tc.fillStyle=C[cat==='stable_massif'?'stable':'low'];tc.strokeStyle='#526f60';tc.lineWidth=.9*S;path(tc,coords[0],true);tc.fill();tc.stroke()}
   }
   for(const f of tect){let p=f.properties,cat=p.category,coords=f.geometry.coordinates;
-    if(['mountain_belt','old_mountain_belt'].includes(cat)){tc.strokeStyle=C.mount;tc.lineWidth=5;tc.lineJoin='round';tc.lineCap='round';path(tc,coords);tc.stroke();tc.strokeStyle='#f1d9b7';tc.lineWidth=1.1;tc.stroke()}
-    if(['tectonics','heat'].includes(mode)&&['convergence','ocean_rift','continental_rift','transform'].includes(cat)){tc.strokeStyle='#233b4d';tc.lineWidth=5;path(tc,coords);tc.stroke();tc.strokeStyle=C[{convergence:'converge',ocean_rift:'rift',continental_rift:'riftLand',transform:'transform'}[cat]];tc.lineWidth=2.8;if(cat==='transform')tc.setLineDash([7,4]);tc.stroke();tc.setLineDash([])}
-    if(cat==='plate_extension'&&mode==='tectonics'){tc.strokeStyle='#27374a';tc.lineWidth=3.5;path(tc,coords);tc.stroke();tc.strokeStyle=C.plate;tc.lineWidth=1.8;tc.setLineDash([6,4]);path(tc,coords);tc.stroke();tc.setLineDash([])}
-    if(cat==='volcanic_arc'&&['tectonics','heat'].includes(mode)){tc.strokeStyle=C.arc;tc.lineWidth=2.8;tc.setLineDash([5,3]);path(tc,coords);tc.stroke();tc.setLineDash([])}
-    if(cat==='geothermal'&&mode==='climate'){const [x,y]=xy(...coords);tc.fillStyle=C[p.kind==='oasis'?'oasis':'geo'];tc.strokeStyle='#604929';tc.lineWidth=1;tc.beginPath();tc.moveTo(x,y-4);tc.lineTo(x+4,y);tc.lineTo(x,y+4);tc.lineTo(x-4,y);tc.closePath();tc.fill();tc.stroke()}
+    if(['mountain_belt','old_mountain_belt'].includes(cat)){tc.strokeStyle=C.mount;tc.lineWidth=5*S;tc.lineJoin='round';tc.lineCap='round';path(tc,coords);tc.stroke();tc.strokeStyle='#f1d9b7';tc.lineWidth=1.1*S;tc.stroke()}
+    if(['convergence','ocean_rift','continental_rift','transform'].includes(cat)){tc.strokeStyle='#233b4d';tc.lineWidth=5*S;path(tc,coords);tc.stroke();tc.strokeStyle=C[{convergence:'converge',ocean_rift:'rift',continental_rift:'riftLand',transform:'transform'}[cat]];tc.lineWidth=2.8*S;if(cat==='transform')tc.setLineDash([7*S,4*S]);tc.stroke();tc.setLineDash([])}
+    if(cat==='plate_extension'){tc.strokeStyle='#27374a';tc.lineWidth=3.5*S;path(tc,coords);tc.stroke();tc.strokeStyle=C.plate;tc.lineWidth=1.8*S;tc.setLineDash([6*S,4*S]);path(tc,coords);tc.stroke();tc.setLineDash([])}
+    if(cat==='volcanic_arc'){tc.strokeStyle=C.arc;tc.lineWidth=2.8*S;tc.setLineDash([1*S,4*S]);path(tc,coords);tc.stroke();tc.setLineDash([])}
   }
  }
  raw=tc.getImageData(0,0,W,H).data;
  if(renderTex)renderTex();
  const routes={land:['trunkRoad','regionalRoad','localRoad','ruralRoad'],air:['airRoad'],sea:['seaRoad'],ice:['iceRoad']};
- const items=legends[mode].filter(([key])=>!(overview&&key==='seasonal')&&
-  (!transport||transportMode.value==='all'||key==='small'||routes[transportMode.value].includes(key)));
- $('legend').replaceChildren(...items.map(([key,label])=>{const el=document.createElement('span');el.className='key';const sw=document.createElement('i');sw.className='swatch';sw.style.background=C[key];el.append(sw,document.createTextNode(label));if(overview&&(key==='open'||key==='waterOpen'))el.lastChild.textContent='Область возможного сезонного открытия';return el}));
+ const items=legends[mode].filter(([key])=>!(overview&&(key==='seasonal'||key==='seaSeason'))&&
+  (key!=='selectedRoad'||selectedSettlement?.city)&&
+  (!transport||transportMode.value==='all'||['land','sea','north','small','selectedRoad'].includes(key)||routes[transportMode.value].includes(key)));
+ const legend=$('legend');
+ legend.replaceChildren(...items.map(([key,label,shape='area',weight])=>{
+  const el=document.createElement('span');el.className='key';
+  const sw=document.createElement('i');sw.className='swatch swatch-'+shape;
+  sw.style.setProperty('--swatch',C[key]);if(weight)sw.style.setProperty('--weight',weight+'px');
+  if(overview&&(key==='open'||key==='waterOpen'))label='Область возможного сезонного открытия';
+  el.append(sw,document.createTextNode(label));return el;
+ }));
+ if(pop||relief){
+  const unit=document.createElement('p');unit.className='legend-unit';
+  unit.textContent=pop?'Плотность · жителей на км² ячейки':'Высота / глубина · опорные значения, км';
+  legend.prepend(unit);
+ }
  const rate=(100*(overview&&!optical?potentialWeight:openWeight)/oceanWeight);
- const {cities=0,rural=0,roads=0,air=0,sea=0,ice=0}=settlement?.counts??{};
+ const {cities=0,rural=0,roads=0,air=0,sea=0,ice=0,seaBySeason={}}=settlement?.counts??{};
  const modernStats={
   cities:fmt(cities+rural)+' поселений · '+fmt(cities)+' городов · '+fmt(rural)+' посёлков и деревень',
-  transport:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
+  transport:({
+   all:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
+   land:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
+   air:fmt(air)+' воздушных связей-кандидатов',
+   sea:(overview?fmt(sea)+' сезонных записей одного межматерикового направления':
+    seaBySeason[phase]?fmt(seaBySeason[phase])+' морская связь в выбранном сезоне':'В выбранном сезоне морских связей-кандидатов нет'),
+   ice:fmt(ice)+' ледовых осей потребности'
+  })[transportMode.value],
   population:pop?fmt(settlement.populationTotals[densityMode.value])+' жителей · плотность в жителях на км²':'',
   day:'Дневная поверхность · '+fmt(cities+rural)+' поселений и наземная сеть',
   night:'Ночная поверхность · огни '+fmt(cities+rural)+' поселений'
@@ -251,9 +330,9 @@ function textureFor(){
   day:'Ширина дорог и размеры поселений увеличены для читаемости.',
   night:'Условный ночной вид всей поверхности. Яркость и размеры огней подобраны для читаемости.'
  };
- $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
- $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='heat'?'Зелёные точки — экваториальные кандидаты естественных оазисов; янтарные — тепловые ресурсы без гарантии тёплого микроклимата. Нажмите на маркер.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?'Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
- if($('downloadTexture'))$('downloadTexture').hidden=!(optical||relief||detail||hydro||region||hist);if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
+ $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
+ $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?'Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
+ if($('downloadTexture'))$('downloadTexture').hidden=false;if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
  requestDraw()
 }
 let gl=null;
@@ -267,8 +346,8 @@ function initGL(){
  const float PI=3.14159265359;
  void main(){vec2 p=(gl_FragCoord.xy-size/2.0)/radius;float r=dot(p,p);float rr=sqrt(r);if(r>1.0){float a=atmosphere*0.62*exp(-max(0.0,rr-1.0)*88.0)*(1.0-smoothstep(1.007,1.045,rr));gl_FragColor=vec4(0.40,0.70,0.92,a);return;}float z=sqrt(max(0.0,1.0-r));
  float s=sin(pitch),c=cos(pitch);float lat=asin(clamp(p.y*c+z*s,-1.0,1.0));float lon=yaw+atan(p.x,z*c-p.y*s);vec2 uv=vec2(fract(lon/(2.0*PI)+0.5),0.5-lat/PI);
- vec3 col=texture2D(atlas,uv).rgb;float sun=max(0.0,dot(vec3(p,z),normalize(vec3(-0.48,0.38,0.83))));float diffuse=mix(mix(0.76+0.24*sun,0.32+0.68*sun,optical),1.0,night);
- float rim=pow(1.0-z,2.6);col=col*diffuse+vec3(0.11,0.20,0.25)*rim*(1.0-optical);col=mix(col,vec3(0.38,0.64,0.84)*(0.62+0.38*sun),atmosphere*(0.06+0.61*rim));float edge=clamp((1.0-rr)*radius,0.0,1.0);float alpha=mix(edge,max(0.62,edge),atmosphere);gl_FragColor=vec4(col,alpha);}`);
+ vec3 col=texture2D(atlas,uv).rgb;float sun=max(0.0,dot(vec3(p,z),normalize(vec3(-0.48,0.38,0.83))));float diffuse=mix(mix(1.0,0.32+0.68*sun,optical),1.0,night);
+ float rim=pow(1.0-z,2.6);col=col*diffuse;col=mix(col,vec3(0.38,0.64,0.84)*(0.62+0.38*sun),atmosphere*(0.06+0.61*rim));float edge=clamp((1.0-rr)*radius,0.0,1.0);float alpha=mix(edge,max(0.62,edge),atmosphere);gl_FragColor=vec4(col,alpha);}`);
  program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);const loc=gl.getAttribLocation(program,'pos');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
  for(const n of ['size','radius','yaw','pitch','atlas','optical','atmosphere','night'])uni[n]=gl.getUniformLocation(program,n);
@@ -283,19 +362,44 @@ function radius(w,h){return Math.min(w,h)*.445*zoom}
 function syncSize(c,w,h){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
 function drawCPU(cssW,cssH){const factor=Math.min(1,780/Math.max(cssW,cssH)),w=Math.max(1,Math.round(cssW*factor)),h=Math.max(1,Math.round(cssH*factor));syncSize(cpuCanvas,w,h);const img=ctxCPU.createImageData(w,h),buf=img.data,r=radius(w,h),cx=w/2,cy=h/2,s=Math.sin(pitch*RAD),c=Math.cos(pitch*RAD),optical=isOptical(layer.value),atm=layer.value==='space',outer=atm?1.045:1;
  for(let j=Math.max(0,Math.floor(cy-r*outer));j<Math.min(h,Math.ceil(cy+r*outer));j++){const y=(cy-j-.5)/r,half=r*Math.sqrt(Math.max(0,outer*outer-y*y));for(let i=Math.max(0,Math.floor(cx-half));i<Math.min(w,Math.ceil(cx+half));i++){const x=(i+.5-cx)/r,rr=x*x+y*y,q=(j*w+i)*4;if(rr>1){if(atm){const a=Math.sqrt(rr)-1;buf[q]=102;buf[q+1]=178;buf[q+2]=235;buf[q+3]=Math.max(0,.62*Math.exp(-a*88)*(1-clamp((a-.007)/.038,0,1))*255)}continue}
- const z=Math.sqrt(1-rr),lat=Math.asin(clamp(y*c+z*s,-1,1)),lon=yaw+Math.atan2(x,z*c-y*s)/RAD,tx=Math.min(W-1,Math.floor((wrap(lon)+180)*W/360)),ty=clamp(Math.floor((.5-lat/PI)*H),0,H-1),k=(ty*W+tx)*4,sun=Math.max(0,-.48*x+.38*y+.83*z),light=layer.value==='night'?1:optical?.32+.68*sun:.76+.24*sun,rim=Math.pow(1-z,2.6),haze=atm?.06+.61*rim:0;
- buf[q]=raw[k]*light*(1-haze)+(atm?97*(.62+.38*sun)*haze:!optical?28*rim:0);buf[q+1]=raw[k+1]*light*(1-haze)+(atm?163*(.62+.38*sun)*haze:!optical?51*rim:0);buf[q+2]=raw[k+2]*light*(1-haze)+(atm?214*(.62+.38*sun)*haze:!optical?64*rim:0);buf[q+3]=(atm?Math.max(.62,clamp((1-Math.sqrt(rr))*r,0,1)):clamp((1-Math.sqrt(rr))*r,0,1))*255}}
+ const z=Math.sqrt(1-rr),lat=Math.asin(clamp(y*c+z*s,-1,1)),lon=yaw+Math.atan2(x,z*c-y*s)/RAD,tx=Math.min(W-1,Math.floor((wrap(lon)+180)*W/360)),ty=clamp(Math.floor((.5-lat/PI)*H),0,H-1),k=(ty*W+tx)*4,sun=Math.max(0,-.48*x+.38*y+.83*z),light=layer.value==='night'?1:optical?.32+.68*sun:1,rim=Math.pow(1-z,2.6),haze=atm?.06+.61*rim:0;
+ buf[q]=raw[k]*light*(1-haze)+(atm?97*(.62+.38*sun)*haze:0);buf[q+1]=raw[k+1]*light*(1-haze)+(atm?163*(.62+.38*sun)*haze:0);buf[q+2]=raw[k+2]*light*(1-haze)+(atm?214*(.62+.38*sun)*haze:0);buf[q+3]=(atm?Math.max(.62,clamp((1-Math.sqrt(rr))*r,0,1)):clamp((1-Math.sqrt(rr))*r,0,1))*255}}
  ctxCPU.putImageData(img,0,0)
 }
 function project(lon,lat,w,h){const l=lat*RAD,d=wrap(lon-yaw)*RAD,p=pitch*RAD, cos=Math.cos(l),x=cos*Math.sin(d),y=Math.sin(l)*Math.cos(p)-cos*Math.cos(d)*Math.sin(p),z=Math.sin(l)*Math.sin(p)+cos*Math.cos(d)*Math.cos(p),r=radius(w,h);return{x:w/2+x*r,y:h/2-y*r,z}}
+function markersFor(mode){
+ if(isHistorical(mode))return historyMarkers(mode);
+ if(mode==='tectonics'||mode==='relief')return summits;
+ if(mode==='heat'||mode==='waterResources')return fields;
+ if(mode==='hydrology')return lakeNodes;
+ if(mode==='agriculture')return [...fields,...nodes];
+ if(isOptical(mode)&&$('oasisMarks').checked)return fields.filter(f=>f.properties.kind==='oasis');
+ return [];
+}
+function drawMapMarker(ctx,x,y,f,S=1){
+ const p=f.properties;
+ const city=p.category==='settlement_node',peak=p.category==='high_peak',lake=p.category==='lake_candidate';
+ const r=(city?(p.kind==='major'?6.5:p.kind==='regional'?5:3.8):peak?5.8:5)*S;
+ ctx.save();ctx.beginPath();
+ if(peak){ctx.moveTo(x,y-r-2*S);ctx.lineTo(x-r,y+r-S);ctx.lineTo(x+r,y+r-S);ctx.closePath()}
+ else if(lake)ctx.ellipse(x,y,r,.65*r,0,0,TAU);
+ else if(city)ctx.arc(x,y,r,0,TAU);
+ else if(p.kind==='oasis'){ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath()}
+ else ctx.rect(x-r*.8,y-r*.8,r*1.6,r*1.6);
+ const lakeColor=lake&&getWorld().frozen(...f.geometry.coordinates,season.value)?C.lakeIce:C.lakeOpen;
+ ctx.fillStyle=lake?lakeColor:peak?C.summit:city?C[{major:'majorCity',regional:'regionalCity',specialized:'smallCity'}[p.kind]]:C[p.kind==='oasis'?'oasis':'geo'];
+ ctx.strokeStyle=peak||lake?'#514c43':'#fffdf7';ctx.lineWidth=(city?1.5:1.2)*S;ctx.fill();ctx.stroke();
+ ctx.restore();
+ return r;
+}
 function draw(){pending=false;if(!raw)return;const rect=size(),w=rect.width,h=rect.height;if(w<2||h<2)return;const dpr=Math.min(devicePixelRatio||1,1.7);
  if(gl){const pw=Math.round(w*dpr),ph=Math.round(h*dpr);syncSize(canvas,pw,ph);gl.viewport(0,0,pw,ph);gl.useProgram(program);gl.uniform2f(uni.size,pw,ph);gl.uniform1f(uni.radius,radius(w,h)*dpr);gl.uniform1f(uni.yaw,yaw*RAD);gl.uniform1f(uni.pitch,pitch*RAD);gl.uniform1i(uni.atlas,0);gl.uniform1f(uni.optical,isOptical(layer.value)?1:0);gl.uniform1f(uni.atmosphere,layer.value==='space'?1:0);gl.uniform1f(uni.night,layer.value==='night'?1:0);gl.drawArrays(gl.TRIANGLES,0,6)}
  else drawCPU(w,h);
  syncSize(overlay,Math.round(w*dpr),Math.round(h*dpr));ctxO.setTransform(dpr,0,0,dpr,0,0);ctxO.clearRect(0,0,w,h);
- if(!isOptical(layer.value)||grid.checked)for(let n=0;n<landLabels.length;n++){const q=project(...landLabels[n],w,h);if(q.z<.23||q.x<10||q.y<10||q.x>w-10||q.y>h-10)continue;ctxO.beginPath();ctxO.arc(q.x,q.y,9.2,0,TAU);ctxO.fillStyle='#f0eddaed';ctxO.fill();ctxO.strokeStyle='#4c6979';ctxO.lineWidth=1;ctxO.stroke();ctxO.fillStyle='#233747';ctxO.font='bold 11px system-ui';ctxO.textAlign='center';ctxO.textBaseline='middle';ctxO.fillText(n+1,q.x,q.y+.3)}
+ if(layer.value==='geography')for(let n=0;n<landLabels.length;n++){const q=project(...landLabels[n],w,h);if(q.z<.23||q.x<10||q.y<10||q.x>w-10||q.y>h-10)continue;ctxO.beginPath();ctxO.arc(q.x,q.y,9.2,0,TAU);ctxO.fillStyle=C.continentLabel;ctxO.fill();ctxO.strokeStyle='#4c6979';ctxO.lineWidth=1;ctxO.stroke();ctxO.fillStyle='#233747';ctxO.font='bold 11px system-ui';ctxO.textAlign='center';ctxO.textBaseline='middle';ctxO.fillText(n+1,q.x,q.y+.3)}
  visibleMarkers=[];
  const mode=layer.value;
- const markerSet=isHistorical(mode)?historyMarkers(mode):mode==='relief'?summits:mode==='tectonics'?[...fields,...summits]:mode==='heat'?fields:mode==='hydrology'?lakeNodes:mode==='waterResources'?fields:mode==='agriculture'?[...fields,...nodes]:isOptical(mode)&&$('oasisMarks')?.checked?fields.filter(f=>f.properties.kind==='oasis'):[];
+ const markerSet=markersFor(mode);
  for(const f of markerSet){const p=f.properties,q=project(...f.geometry.coordinates,w,h);if(q.z<.16||q.x<5||q.y<5||q.x>w-5||q.y>h-5)continue;
   if(isHistorical(mode)){
    const r=drawHistoryMarker(ctxO,q.x,q.y,p);
@@ -303,10 +407,9 @@ function draw(){pending=false;if(!raw)return;const rect=size(),w=rect.width,h=re
     ctxO.font='bold 10px system-ui';ctxO.textAlign='left';ctxO.textBaseline='middle';ctxO.strokeStyle='#162b3b';ctxO.lineWidth=3;
     const label=p.kind==='deradan'?'Дерадан':p.id;ctxO.strokeText(label,q.x+r+2,q.y);ctxO.fillStyle='#fff4de';ctxO.fillText(label,q.x+r+2,q.y);
    }visibleMarkers.push({f,x:q.x,y:q.y,r});continue;
-  }const node=p.category==='settlement_node',peak=p.category==='high_peak',lake=p.category==='lake_candidate',r=node?(p.kind==='major'?6.5:p.kind==='regional'?5:3.8):peak?5.8:5;
-  ctxO.beginPath();if(peak){ctxO.moveTo(q.x,q.y-r-2);ctxO.lineTo(q.x-r,q.y+r-1);ctxO.lineTo(q.x+r,q.y+r-1);ctxO.closePath()}else if(!node){ctxO.moveTo(q.x,q.y-r);ctxO.lineTo(q.x+r,q.y);ctxO.lineTo(q.x,q.y+r);ctxO.lineTo(q.x-r,q.y);ctxO.closePath()}else ctxO.arc(q.x,q.y,r,0,TAU);
-  ctxO.fillStyle=lake?'#6cc4dd':peak?'#fff2d2':node?C[{major:'majorCity',regional:'regionalCity',specialized:'smallCity'}[p.kind]]:C[p.kind==='oasis'?'oasis':'geo'];ctxO.fill();ctxO.strokeStyle=node?'#fff6dc':'#263949';ctxO.lineWidth=node?1.65:1.15;ctxO.stroke();
-  if(mode==='relief'&&q.z>.4&&zoom>1.23){ctxO.font='bold 10px system-ui';ctxO.textAlign='left';ctxO.textBaseline='middle';ctxO.strokeStyle='#27323a';ctxO.lineWidth=3;const label=(p.height_m/1000).toFixed(2).replace('.',',')+' км';ctxO.strokeText(label,q.x+r+2,q.y);ctxO.fillStyle='#fff4de';ctxO.fillText(label,q.x+r+2,q.y)}
+  }
+  const r=drawMapMarker(ctxO,q.x,q.y,f);
+  if((mode==='relief'||mode==='tectonics')&&q.z>.4&&zoom>1.23){ctxO.font='bold 10px system-ui';ctxO.textAlign='left';ctxO.textBaseline='middle';ctxO.strokeStyle='#27323a';ctxO.lineWidth=3;const label=(p.height_m/1000).toFixed(2).replace('.',',')+' км';ctxO.strokeText(label,q.x+r+2,q.y);ctxO.fillStyle='#fff4de';ctxO.fillText(label,q.x+r+2,q.y)}
   visibleMarkers.push({f,x:q.x,y:q.y,r});
  }
  if(mode==='transport'&&selectedSettlement?.city){
@@ -320,14 +423,14 @@ function draw(){pending=false;if(!raw)return;const rect=size(),w=rect.width,h=re
   }
   ctxO.lineJoin='round';ctxO.lineCap='round';
   ctxO.lineWidth=5;ctxO.strokeStyle='#253646';ctxO.stroke();
-  ctxO.lineWidth=2.5;ctxO.strokeStyle='#fff3ac';ctxO.stroke();
+  ctxO.lineWidth=2.5;ctxO.strokeStyle=C.selectedRoad;ctxO.stroke();
  }
  if(selectedSettlement&&canSelectSettlement(mode)){
   const q=project(selectedSettlement.lon,selectedSettlement.lat,w,h);
   if(q.z>0){
    ctxO.beginPath();ctxO.arc(q.x,q.y,7,0,TAU);
    ctxO.lineWidth=3.5;ctxO.strokeStyle='#253646';ctxO.stroke();
-   ctxO.lineWidth=1.5;ctxO.strokeStyle='#fff3ac';ctxO.stroke();
+   ctxO.lineWidth=1.5;ctxO.strokeStyle=C.selectedRoad;ctxO.stroke();
   }
  }
  if(mode==='tectonics'){for(const f of plateLabels){const q=project(...f.geometry.coordinates,w,h);if(q.z<.2||q.x<16||q.y<16||q.x>w-16||q.y>h-16)continue;ctxO.font='bold 12px system-ui';ctxO.textAlign='center';ctxO.textBaseline='middle';ctxO.strokeStyle='#213646';ctxO.lineWidth=3;ctxO.strokeText(f.properties.id,q.x,q.y);ctxO.fillStyle='#f8efbd';ctxO.fillText(f.properties.id,q.x,q.y)}}
@@ -407,8 +510,22 @@ $('downloadTexture').onclick=()=>{
  const mode=layer.value;
  const phase=season.value;
  const variation=mode==='population'?densityMode.value:mode==='transport'?transportMode.value+'-'+phase:
-  isHistorical(mode)?'working':isRegional(mode)?'annual':phase==='overview'&&isOptical(mode)?'summer':phase;
- texture.toBlob(blob=>{
+  isHistorical(mode)?'working':isRegional(mode)||season.disabled?'annual':phase==='overview'&&isOptical(mode)?'summer':phase;
+ const out=surface(),ctx=out.getContext('2d'),scale=W/1536;
+ ctx.drawImage(texture,0,0);
+ for(const f of markersFor(mode)){
+  const [x,y]=xy(...f.geometry.coordinates),p=f.properties;
+  if(isHistorical(mode))drawHistoryMarker(ctx,x,y,p,scale);
+  else drawMapMarker(ctx,x,y,f,scale);
+ }
+ if(mode==='geography'){
+  ctx.font='bold '+(12*scale)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=0;i<landLabels.length;i++){
+   const [x,y]=xy(...landLabels[i]);ctx.beginPath();ctx.arc(x,y,9*scale,0,TAU);
+   ctx.fillStyle=C.continentLabel;ctx.fill();ctx.fillStyle='#233747';ctx.fillText(String(i+1),x,y);
+  }
+ }
+ out.toBlob(blob=>{
   if(!blob)return;
   const u=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=u;a.download='borea-'+mode+'-'+variation+'.png';a.click();

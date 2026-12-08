@@ -7,27 +7,31 @@ globalThis.BoreaSettlement = (() => {
     large: 'Крупный город', largest: 'Крупнейший город', mega: 'Мегаполис'
   };
   const types = Object.keys(kinds);
-  const cityColors = ['#495e55', '#758145', '#65566e', '#805831', '#a04731', '#a92c3f', '#711f37'];
+  const cityColors = ['#75716a', '#5b5853', '#454440', '#373634', '#302e2c', '#262422', '#201f1d'];
   const cityRadii = [.42, .62, .8, 1.12, 1.7, 2.4, 3.2];
   const roadStyles = {
-    rural: ['#626745', .55], local: ['#75585a', .8], regional: ['#a05a2a', 1.25],
-    trunk: ['#193f5b', 1.8], sea: ['#72e2ed', 1.85], air: ['#ffcc6d', 1.55], ice: ['#be85ed', 1.85]
+    rural: ['#7b716a', .50, .40], local: ['#9a735c', .65, .63], regional: ['#d17d22', 1.12, .9],
+    trunk: ['#ab2f2c', 1.65, 1], sea: ['#0477a8', 1.8, 1], air: ['#7148a0', 1.5, 1], ice: ['#387982', 1.75, 1]
   };
-  const densityColors = ['#deddd3', '#c6cead', '#9bbd91', '#6da779', '#408b75', '#27717a', '#31588a', '#66458b', '#b72c68', '#60163c'];
+  const densityColors = ['#e9e9e6', '#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#bd0026', '#800026'];
   const bounds = [0, .1, .5, 2, 5, 15, 50, 150, 500];
-  const densityLabels = ['0', '< 0,1', '0,1–0,5', '0,5–2', '2–5', '5–15', '15–50', '50–150', '150–500', '500+'];
+  const densityLabels = ['0', '0–<0,1', '0,1–<0,5', '0,5–<2', '2–<5', '5–<15', '15–<50', '50–<150', '150–<500', '≥500'];
   const colors = Object.fromEntries([
     ...types.map((kind, i) => [kind, cityColors[i]]),
     ...Object.entries(roadStyles).map(([kind, [color]]) => [kind + 'Road', color]),
-    ...densityColors.map((color, i) => ['density' + i, color])
+    ...densityColors.map((color, i) => ['density' + i, color]),
+    ['selectedRoad', '#f4c643'], ['dayRoad', '#403f3c'], ['dayTown', '#55535c'],
+    ['nightRoad', '#b2824b'], ['nightTown', '#ffda94']
   ]);
   const legends = {
-    cities: types.map(kind => [kind, kinds[kind]]),
+    cities: types.map((kind, i) => [kind, kinds[kind], 'dot', 4 + i * 1.6]),
     population: densityLabels.map((label, i) => ['density' + i, label]),
     transport: [
-      ['trunkRoad', 'Магистрали'], ['regionalRoad', 'Региональные дороги'], ['localRoad', 'Местные дороги'],
-      ['ruralRoad', 'Сельские подъезды'], ['small', 'Города'], ['airRoad', 'Авиация · кандидаты'],
-      ['seaRoad', 'Сезонное судоходство · кандидаты'], ['iceRoad', 'Ледовые оси · потребность']
+      ['trunkRoad', 'Магистраль', 'line', 3], ['regionalRoad', 'Региональная дорога', 'line', 2],
+      ['localRoad', 'Местная дорога', 'line'], ['ruralRoad', 'Сельский подъезд', 'line'],
+      ['small', 'Город', 'dot', 5], ['airRoad', 'Воздушная связь · кандидат', 'dash'],
+      ['seaRoad', 'Сезонный морской маршрут · кандидат', 'dash'],
+      ['iceRoad', 'Ледовая ось · потребность', 'dotted'], ['selectedRoad', 'Выбранный подъезд', 'line', 3]
     ]
   };
   async function load(url) {
@@ -139,8 +143,12 @@ globalThis.BoreaSettlement = (() => {
       }
       if (!map || filter === 'all' || filter === 'land') {
         for (const [kind, path] of Object.entries(landRoads)) {
-          const [color, width] = roadStyles[kind];
-          if (map) stroke(path, color, width);
+          const [color, width, opacity] = roadStyles[kind];
+          if (map) {
+            ctx.globalAlpha = opacity;
+            stroke(path, color, width);
+            ctx.globalAlpha = 1;
+          }
           else if (day) stroke(path, kind === 'trunk' ? '#33383cab' : '#3a393764', width * .7);
           else stroke(path, kind === 'trunk' ? '#dba66b55' : '#ae8a5633', width * .55);
         }
@@ -153,13 +161,13 @@ globalThis.BoreaSettlement = (() => {
             for (const [phase, path] of Object.entries(seaPaths)) {
               if (season === 'overview' || season === phase) stroke(path, color, width, [4, 2]);
             }
-          } else stroke(candidatePaths[kind], color, width, kind === 'air' ? [6, 3] : [2, 3]);
+          } else stroke(candidatePaths[kind], color, width, kind === 'air' ? [6, 3] : [1, 3]);
         }
         if (selected?.city) {
           const path = new Path2D();
           trace(path, accessRoute(selected));
           stroke(path, '#242c30', 4.5);
-          stroke(path, '#fff3ac', 2.5);
+          stroke(path, colors.selectedRoad, 2.5);
         }
       }
       ctx.restore();
@@ -203,7 +211,7 @@ globalThis.BoreaSettlement = (() => {
         for (let x = 0; x < W; x++) {
           const k = y * W + x;
           const category = grid[row + Math.floor(x * cols / W)];
-          const color = isLand[k] || category ? palette[category] : isNorth[k] ? [169, 197, 208] : [50, 80, 102];
+          const color = isLand[k] || category ? palette[category] : isNorth[k] ? [222, 237, 247] : [186, 218, 237];
           buf.set(color, k * 4);
           buf[k * 4 + 3] = 255;
         }
@@ -220,7 +228,10 @@ globalThis.BoreaSettlement = (() => {
       byId, accessRoute, drawRoads, drawDensity, drawPoints, describe, populationTotals,
       counts: {
         cities: city.length, rural: rural.length, roads: data.cityRoads.length,
-        air: links.air.length, sea: links.sea.length, ice: links.ice.length
+        air: links.air.length, sea: links.sea.length, ice: links.ice.length,
+        seaBySeason: Object.fromEntries(Object.keys(seaPaths).map(season => [
+          season, links.sea.filter(link => link.season === season).length
+        ]))
       }
     };
   }

@@ -9,3 +9,18 @@
 .settlement-search input{font:inherit;color:#e9f1f5;background:#243747;border:1px solid #517287;border-radius:6px;min-height:36px;padding:7px 8px;max-width:100%}
 .settlement-search button{padding:7px 10px}
 .map-filters{display:flex;align-items:end;flex-wrap:wrap;column-gap:12px}.map-filters .controls{min-width:min(100%,260px);margin-bottom:8px}
+
+.legend-unit{margin:0;flex-basis:100%;font-weight:650;color:#d6e5ec}
+.swatch{position:relative;display:inline-grid;place-items:center;flex-basis:18px;width:18px;height:15px;background:none;border:0}
+.swatch::before{content:'';display:block;width:var(--weight,13px);height:var(--weight,10px);background:var(--swatch);border:1px solid #536775;box-sizing:border-box}
+.swatch-area::before{border-radius:1px}
+.swatch-dot::before,.swatch-ring::before{border-radius:50%;height:var(--weight,9px);width:var(--weight,9px)}
+.swatch-ring::before{background:#405368;border:2px solid var(--swatch)}
+.swatch-oval::before{border-radius:50%;height:8px}
+.swatch-diamond::before{width:9px;height:9px;transform:rotate(45deg);border-color:#dbe5e8}
+.swatch-square::before{width:9px;height:9px;border-color:#dbe5e8}
+.swatch-peak::before,.swatch-star::before{width:13px;height:13px;border:0;clip-path:polygon(50% 7%,98% 90%,2% 90%)}
+.swatch-star::before{clip-path:polygon(50% 0,61% 36%,98% 38%,68% 60%,79% 97%,50% 74%,21% 97%,32% 60%,2% 38%,39% 36%)}
+.swatch-line::before,.swatch-dash::before,.swatch-dotted::before{background:none;width:18px;height:0;border:0;border-top:var(--weight,2px) solid var(--swatch);border-radius:0}
+.swatch-dash::before{border-top-style:dashed}
+.swatch-dotted::before{border-top-style:dotted}
