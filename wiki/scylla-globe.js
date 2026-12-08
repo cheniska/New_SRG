@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const $=x=>document.getElementById(x), R=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), wrap=x=>((x+180)%360+360)%360-180, mix=(a,b,t)=>a+(b-a)*t;
-const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Плотность населения (сценарий)',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневная поверхность',night:'Ночная поверхность',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции',kinematics:'Кинематика плит',seismic:'Сейсмический потенциал',crust:'Типы коры',hydrothermal:'Гидротермальный потенциал',geologicalHeritage:'Геологическое наследие',orePotential:'Рудный потенциал',seafloor:'Морфология океанического дна',seafloorGenesis:'Генезис структур дна (гипотеза)',marineBasins:'Океанические бассейны',marineCoasts:'Моря, заливы и проливы (кандидаты)',coastalExposure:'Защищённость побережий',tidalLoad:'Приливная нагрузка (индекс)',landTransport:'Наземные магистрали',seaTransport:'Морские маршруты',underTransport:'Подводные связи',airTransport:'Авиация и космопорты',siteAudit:'Сверка поселений'};
+const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Плотность населения (сценарий)',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневная поверхность',night:'Ночная поверхность',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции',kinematics:'Кинематика плит',seismic:'Сейсмический потенциал',crust:'Типы коры',hydrothermal:'Гидротермальный потенциал',geologicalHeritage:'Геологическое наследие',orePotential:'Рудный потенциал',seafloor:'Морфология океанического дна',seafloorGenesis:'Генезис структур дна (гипотеза)',marineBasins:'Океанические бассейны',marineCoasts:'Моря, заливы и проливы (кандидаты)',coastalExposure:'Защищённость побережий',tidalLoad:'Приливная нагрузка (индекс)',landTransport:'Наземные магистрали',seaTransport:'Морские маршруты',underTransport:'Подводные связи',airTransport:'Авиация и космопорты',siteAudit:'Сверка поселений',censusHierarchy:'Реестр поселений · классы',censusDensity:'Плотность населения по реестру'};
 for(const [k,v] of Object.entries(modes))$('layer').add(new Option(v,k));
 const centers=[[-112,36,43,29,0],[-45,40,22,14,0],[53,37,40,24,1],[110,22,29,15,1],[147,42,20,15,1],[-100,-12,27,12,2],[-53,-17,22,10,2],[3,-6,18,9,2],[40,-54,22,9,3],[88,-62,20,8,3],[130,-49,17,9,3],[-155,-34,12,8,4],[165,-20,14,9,4],[-16,62,16,9,4]];
 const rad=(lo,la,c)=>Math.hypot(wrap(lo-c[0])*Math.cos(c[1]*R)/c[2],(la-c[1])/c[3]);
@@ -18,7 +18,7 @@ function plate(lo,la){let a=Infinity,b=Infinity,id=0;for(let p of plates){let d=
 function heat(lo,la){let v=0;for(const c of centers.slice(8,11)){let d=rad(lo,la,c);v=Math.max(v,Math.exp(-d*d*3))}return v}
 function climate(lo,la,z,n){let ab=Math.abs(la),t=27-18*Math.pow(ab/90,1.25);return t-Math.max(0,z)*.0055+2.2*n+1.3*Math.sin(lo*R*2)*Math.sin(la*R*2)}
 const bands=[[-200,0,.35],[-1000,-200,.025],[-2000,-1000,.025],[-4000,-2000,.05],[-6000,-4000,.15],[-7000,-6000,.35],[-8000,-7000,.05]];
-let W,H,Z,F,A,NF,PF,EF,HF,TF,UF,DF,RF,POP,capital,HY,REG,regionalTotals,SITES,TECT,GEO,MORPH,MAR,COAST,NET,tex=document.createElement('canvas'),tc=tex.getContext('2d',{willReadFrequently:true}),pixels,thresholds,area,mean,counts,cities=[],routes=[];
+let W,H,Z,F,A,NF,PF,EF,HF,TF,UF,DF,RF,POP,capital,HY,REG,regionalTotals,SITES,TECT,GEO,MORPH,MAR,COAST,NET,CENSUS,tex=document.createElement('canvas'),tc=tex.getContext('2d',{willReadFrequently:true}),pixels,thresholds,area,mean,counts,cities=[],routes=[];
 function make(){W=1536;H=W/2;tex.width=W;tex.height=H;let N=W*H;Z=new Float32Array(N);F=new Float32Array(N);A=new Uint8Array(N);NF=new Float32Array(N);PF=new Uint8Array(N);EF=new Float32Array(N);HF=new Float32Array(N);TF=new Float32Array(N);UF=new Float32Array(N);DF=new Uint8Array(N);RF=new Uint8Array(N);POP=new Float32Array(N);let hist=new Float64Array(16000),total=0;
 for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,lo=-180+(i+.5)*360/W,[f,a,n]=field(lo,la),[id,edge]=plate(lo,la);F[k]=f;A[k]=a;NF[k]=n;PF[k]=id;EF[k]=edge;HF[k]=heat(lo,la);hist[clamp(Math.floor((f+5)*1500),0,15999)]+=w;total+=w}}
 let cuts=[.12,.12+.88*.35,.12+.88*.375,.12+.88*.40,.12+.88*.45,.12+.88*.60,.12+.88*.95,1],sum=0,b=15999;thresholds=cuts.map(q=>{while(b>0&&sum<total*q){sum+=hist[b];b--}return (b+1)/1500-5});
@@ -45,7 +45,7 @@ for(let k of groups[2])if(RF[k]===3)continue;else if(DF[k]>2)UF[k]*=.08;
 for(let g=0;g<4;g++)for(const k of groups[g]){if(RF[k]!==g)continue;let w=Math.cos((90-(Math.floor(k/W)+.5)*180/H)*R);let q=Math.pow(UF[k],2.4);if(g===2&&DF[k]!==1)q*=.035;pweights[g]+=q*w;POP[k]=q}
 let cellArea=4*Math.PI*5606*5606/(W*H*2/Math.PI);
 for(let g=0;g<4;g++)for(const k of groups[g])if(RF[k]===g)POP[k]=pweights[g]>0?POP[k]*target[g]/pweights[g]/cellArea:0;
-HY=hydrology();regionalize();settlementNetwork();TECT=tectonicModel();GEO=geologicalAudit();MORPH=seafloorModel();MAR=marineModel();COAST=coastalModel();NET=transportModel();paint()}
+HY=hydrology();regionalize();settlementNetwork();TECT=tectonicModel();GEO=geologicalAudit();MORPH=seafloorModel();MAR=marineModel();COAST=coastalModel();NET=transportModel();CENSUS=censusModel();paint()}
 
 // Hydrology on a bounded common grid, independent of display resolution.
 // Priority flood: every drained land cell connects to a marine outlet.
@@ -342,6 +342,99 @@ function transportModel(){
  return {edges,audit,spaceports,coord,ok,components};
 }
 
+
+/* Scenario census v1: seven size classes, four mutually exclusive residence environments.
+   SITES are existing planning anchors, not additional population.
+   The fixed geographic raster is unchanged. Several small units can share a cell. */
+const censusClasses=[
+ ['C1','Крупнейшие городские ядра',5000000,20000000,8000000,'#ffb868'],
+ ['C2','Крупные города',1000000,4999999,2000000,'#f2d794'],
+ ['C3','Региональные города',100000,999999,400000,'#d7e7a5'],
+ ['C4','Средние города',20000,99999,60000,'#9cc88c'],
+ ['C5','Малые города',5000,19999,12000,'#68b4b1'],
+ ['C6','Посёлки и комплексы',1000,4999,2500,'#6795cd'],
+ ['C7','Деревни и малые комплексы',100,999,700,'#b49bc8']
+];
+const censusEnvironments=['Прибрежная суша','Внутренняя суша','Подводное проживание','Надводное проживание'];
+const censusShares=[[12,20,24,20,14,7,3],[0,10,20,25,25,15,5],[6,18,26,25,17,7,1],[0,0,10,20,35,25,10]];
+const censusRemoteShares=[0,0,0,10,30,40,20];
+function censusBudget(){
+ const rows=[],classes=Array.from({length:7},()=>({population:0,count:0})),regions=Array.from({length:8},()=>({population:0,count:0})),environments=Array.from({length:4},()=>({population:0,count:0}));
+ for(let r=0;r<8;r++)for(let g=0;g<4;g++){
+ let total=regionTarget[r][g]*1000000,shares=r===7?censusRemoteShares:censusShares[g],carry=0;
+ for(let c=0;c<7;c++){
+ let [,name,min,max,avg]=censusClasses[c],p=Math.round(total*shares[c]/100)+carry;carry=0;
+ if(p&&p<min){carry=p;p=0}
+ let capital=r===3&&g===0&&c===0?12000000:0,rest=p-capital;
+ if(rest<0)throw Error('Capital exceeds budget');
+ let count=rest?Math.max(Math.ceil(rest/max),Math.min(Math.floor(rest/min),Math.round(rest/avg))):0;
+ if(rest&&(rest<count*min||rest>count*max))throw Error('Infeasible class budget');
+ count+=capital?1:0;
+ if(count){rows.push({r,g,c,population:p,count,capital});for(let v of [classes[c],regions[r],environments[g]]){v.population+=p;v.count+=count}}
+ }
+ if(carry)throw Error('Unallocated residents');
+ }
+ return {rows,classes,regions,environments,count:classes.reduce((a,v)=>a+v.count,0),population:classes.reduce((a,v)=>a+v.population,0)};
+}
+function censusModel(){
+ const budget=censusBudget(),N=W*H,n=budget.count;
+ const cell=new Uint32Array(n),people=new Uint32Array(n),cls=new Uint8Array(n),reg=new Uint8Array(n),env=new Uint8Array(n),popCell=new Uint32Array(N),unitCell=new Uint32Array(N),levelCell=new Uint8Array(N);
+ const anchorByRow={},anchorUse=new Set(),groups=Array.from({length:32},()=>[]),usedMajor=new Set(),actual=Array.from({length:32},()=>Array(7).fill(0)),actualCounts=Array.from({length:32},()=>Array(7).fill(0));
+ let ptr=0,majorOverlap=0,invalid=0,seed=3290;
+ function rand(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
+ for(let k=0;k<N;k++)if(POP[k]>0)groups[REG[k]*4+RF[k]].push(k);
+ const anchors=Array.from({length:32},()=>[]);
+ const preferred={capital:[0],metro:[0,1],regional:[2,3],inland:[2,3],under:[2,3],residence:[5,6],farm:[5,6],offshore:[5,6]};
+ for(let p of SITES){
+ let k=index(p.lo,p.la),r=REG[k],g=RF[k];if(!preferred[p.type]||!regionTarget[r][g]||((g<2)!==(Z[k]>=0)))continue;
+ if(p.type!=='capital'&&POP[k]<=0)continue;
+ anchors[r*4+g].push({p,k,preferred:preferred[p.type]});
+ }
+ // Preassign anchors to available compatible classes, never adding population beyond the budget.
+ const assignments=new Map(),remaining=new Map(budget.rows.map(q=>[q.r*28+q.g*7+q.c,q.count]));
+ for(let i=0;i<32;i++)for(let a of anchors[i]){
+ let r=i>>2,g=i%4;
+ for(let c of a.preferred){let key=r*28+g*7+c;if((remaining.get(key)||0)<=0)continue;
+ let list=assignments.get(key)||[];list.push(a);assignments.set(key,list);remaining.set(key,remaining.get(key)-1);break}
+ }
+ function emit(k,p,q,anchor){
+ if(ptr>=n||!Number.isInteger(p)||p<censusClasses[q.c][2]||p>censusClasses[q.c][3])throw Error('Invalid census size');
+ if(REG[k]!==q.r||RF[k]!==q.g||((q.g<2)!==(Z[k]>=0)))invalid++;
+ cell[ptr]=k;people[ptr]=p;cls[ptr]=q.c;reg[ptr]=q.r;env[ptr]=q.g;popCell[k]+=p;unitCell[k]++;levelCell[k]=Math.max(levelCell[k],7-q.c);
+ if(q.c<=2){if(usedMajor.has(k))majorOverlap++;usedMajor.add(k)}
+ if(anchor){if(anchorUse.has(anchor))throw Error('Duplicate anchor');anchorByRow[ptr]=anchor;anchorUse.add(anchor)}
+ actual[q.r*4+q.g][q.c]+=p;actualCounts[q.r*4+q.g][q.c]++;ptr++;
+ }
+ let last=-1,arr=null,cdfUrban=null,cdfSmall=null;
+ for(let q of budget.rows){
+ let group=q.r*4+q.g;
+ if(group!==last){last=group;arr=groups[group];if(!arr.length)throw Error('No geographic support for census group '+group);cdfUrban=new Float64Array(arr.length);cdfSmall=new Float64Array(arr.length);let u=0,v=0;
+ for(let i=0;i<arr.length;i++){let k=arr[i],a=Math.cos((90-(Math.floor(k/W)+.5)*180/H)*R),d=Math.max(1e-12,POP[k]);u+=Math.pow(d,1.1)*a;v+=Math.pow(d,.72)*a;cdfUrban[i]=u;cdfSmall[i]=v}}
+ let key=q.r*28+q.g*7+q.c,as=assignments.get(key)||[];
+ let remainingPop=q.population,remainingCount=q.count;
+ if(q.capital){let p=as.find(a=>a.p.type==='capital');if(!p)throw Error('Capital not available in agreed region and environment');emit(p.k,q.capital,q,p.p.id);remainingPop-=q.capital;remainingCount--;as=as.filter(a=>a!==p)}
+ if(!remainingCount)continue;
+ let [,name,min,max]=censusClasses[q.c],base=Math.floor(remainingPop/remainingCount),extra=remainingPop-base*remainingCount,slack=Math.max(0,Math.min(base-min,max-base-1,Math.floor(base*.28))),delta=0;
+ function pick(cdf){let t=rand()*cdf[cdf.length-1],lo=0,hi=cdf.length-1;while(lo<hi){let m=(lo+hi)>>1;if(cdf[m]<t)lo=m+1;else hi=m}return arr[lo]}
+ for(let i=0;i<remainingCount;i++){
+ let paired=i%2===0&&i+1<remainingCount;if(paired)delta=Math.round((rand()*2-1)*slack);else if(i%2===0)delta=0;
+ let p=base+(i<extra?1:0)+(i%2===0?delta:-delta),a=as[i],k=a?a.k:pick(q.c<=2?cdfUrban:cdfSmall);
+ if(!a&&q.c<=2&&usedMajor.has(k)){for(let t=0;t<32&&usedMajor.has(k);t++)k=pick(cdfUrban);if(usedMajor.has(k)){let free=arr.find(v=>!usedMajor.has(v));if(free!==undefined)k=free}}
+ emit(k,p,q,a?a.p.id:null)
+ }
+ }
+ let discrepancies=0;
+ for(let q of budget.rows){let i=q.r*4+q.g;if(actual[i][q.c]!==q.population||actualCounts[i][q.c]!==q.count)discrepancies++}
+ if(ptr!==n||invalid||discrepancies||budget.population!==3000000000)throw Error('Census verification failed');
+ let checksum=2166136261;for(let i=0;i<n;i++){checksum=Math.imul(checksum^cell[i],16777619);checksum=Math.imul(checksum^people[i],16777619);checksum=Math.imul(checksum^(cls[i]+7*env[i]+28*reg[i]),16777619)}
+ return {budget,cell,people,cls,reg,env,popCell,unitCell,levelCell,anchorByRow,stats:{count:n,population:budget.population,invalid,discrepancies,anchors:anchorUse.size,majorOverlap,checksum:(checksum>>>0).toString(16).padStart(8,'0')}};
+}
+function censusCsv(){
+ let lines=['id;region;environment;class;population;longitude_cell;latitude_cell;anchor'];
+ for(let i=0;i<CENSUS.stats.count;i++){let k=CENSUS.cell[i];lines.push('SC'+String(i+1).padStart(6,'0')+';R0'+(CENSUS.reg[i]+1)+';E'+(CENSUS.env[i]+1)+';'+censusClasses[CENSUS.cls[i]][0]+';'+CENSUS.people[i]+';'+(-180+(k%W+.5)*360/W).toFixed(5)+';'+(90-(Math.floor(k/W)+.5)*180/H).toFixed(5)+';'+(CENSUS.anchorByRow[i]||''))}
+ return lines.join('\n');
+}
+
 function at(lo,la){return Z[index(lo,la)]}function index(lo,la){return clamp(Math.floor((90-la)*H/180),0,H-1)*W+clamp(Math.floor((wrap(lo)+180)*W/360),0,W-1)}
 function distance(a,b,c,d){return Math.acos(clamp(Math.sin(b*R)*Math.sin(d*R)+Math.cos(b*R)*Math.cos(d*R)*Math.cos((a-c)*R),-1,1))/R}
 const pal={land:[142,153,100],shelf:[76,167,183],deep:[20,44,80],reef:[105,202,174],heat:[245,111,54],tass:[235,176,91],shel:[135,205,118],nir:[182,134,224]};
@@ -363,6 +456,7 @@ Object.assign(keys,{seafloor:floorNames.map((n,i)=>'#'+floorColors[i].map(v=>v.t
 Object.assign(keys,{marineCoasts:['#274d75 Открытые воды','#4b9ab1 Шельфовые моря (зоны)','#69c7a7 Защищённые мелководья','#f7be5c Кандидаты проливов','#976fb2 Изолированная вода']});Object.assign(notes,{marineBasins:'Связанные глубинные ядра и разделение по путям в воде с учётом глубины. Границы условные, не водоразделы и не барьеры циркуляции.',marineCoasts:'Геометрические кандидаты проливов и защищённых мелководий на сетке 1°. Узкие проходы и точные заливы требуют локальной проверки.'});
 Object.assign(keys,{coastalExposure:['#315c75 Защищённая акватория','#d1ac76 Открытая акватория'],tidalLoad:['#34556e Низкая относительная нагрузка','#e5b05c Повышенная нагрузка'],currents:['#e9b476 Основные направления тёплых широт','#78bce2 Основные направления холодных широт']});Object.assign(notes,{coastalExposure:'Индекс открытости по восьми направлениям. Не расчёт волн; используется для выбора портов и аквакультуры.',tidalLoad:'Относительная инженерная нагрузка на шельфах и в проливах; не амплитуда и не скорость прилива.',currents:'Условные ветровые направления с ограничением берегами. Не замкнутая гидродинамическая модель.',tides:'Условная визуализация приливной фазы, не физический прогноз; региональная инженерная нагрузка показана отдельно.'});
 Object.assign(keys,{transport:Object.entries(routeColors).map(([k,c])=>c+' '+({land:'Наземные',sea:'Морские',under:'Подводные',air:'Воздушные'}[k])),landTransport:['#e3c18a Наземные коридоры'],seaTransport:['#57c9d6 Морские коридоры'],underTransport:['#a9a0f4 Кандидаты коротких шельфовых связей'],airTransport:['#e8a7a4 Авиационные связи','#ffe176 Кандидаты космопортов'],siteAudit:['#eea267 Узлы, требующие локальной проверки']});Object.assign(notes,{transport:'Кандидаты межрегиональных коридоров; сетка 1°, не инженерные трассы.',landTransport:'Наземные коридоры не пересекают водные ячейки; выбор дороги или железной дороги не установлен.',seaTransport:'Маршрутизация по связной воде с учётом защищённости и приливной нагрузки; не навигационные карты.',underTransport:'Короткие связи между подводными центрами на шельфе; тип сооружения требует локального проекта.',airTransport:'Схематические связи крупных агломераций и местные авиационные линии между изолированными группами; космопорты — кандидаты.',siteAudit:'Флаги предварительной проверки не означают непригодность; поселения не перемещены.'});
+Object.assign(keys,{censusHierarchy:censusClasses.map(v=>v[5]+' '+v[1]),censusDensity:['#263e53 Нет населения','#719cac Низкая плотность','#f3d084 Высокая плотность (лог. шкала)']});Object.assign(notes,{censusHierarchy:'Семь размерных классов; цвет — старший класс в ячейке. Мелкие поселения агрегированы. Числа являются рабочей гипотезой.',censusDensity:'Абсолютная численность реестра, делённая на площадь ячейки. Это средняя плотность площади, не плотность застройки.'});
 function paint(){let m=$('layer').value,im=tc.createImageData(W,H),p=im.data,phase=+$('phase').value*R;for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,ab=Math.abs(la);for(let i=0;i<W;i++){let k=j*W+i,z=Z[k],lo=-180+(i+.5)*360/W,a=A[k],c=color(z),temp=TF[k],n=NF[k]*.24;
 if(m==='development')c=z>=0?blend(color(z),[123,145,108],.5):z<-200?[18,36,58]:[[18,36,58],[198,200,202],[191,148,101],[76,174,147],[120,169,173],[34,72,103]][DF[k]];
 if(m==='residence')c=POP[k]>.001?blend([28,48,65],[[165,197,125],[200,170,114],[77,159,202],[226,188,123]][RF[k]],clamp(Math.log10(1+POP[k])/2,.2,1)):blend(color(z),[35,50,62],.7);
@@ -382,6 +476,8 @@ if(m==='seafloorGenesis')c=z>=0?genesisColors[0]:genesisColors[MORPH.genesis[MOR
 if(m==='marineBasins'){let q=MAR.index(lo,la);c=z>=0?coastColors[0]:MAR.kind[q]===5?coastColors[5]:marineColors[MAR.labels[q]]||marineColors[0]}
 if(m==='marineCoasts')c=z>=0?coastColors[0]:coastColors[MAR.kind[MAR.index(lo,la)]||1];
 if(m==='coastalExposure'||m==='tidalLoad'){let q=MAR.index(lo,la),valid=MAR.kind[q]!==5&&(z<0||COAST.coastal[q]);c=valid?blend([49,86,111],m==='coastalExposure'?[209,172,118]:[229,176,92],m==='coastalExposure'?COAST.exposure[q]:COAST.load[q]):[96,112,96]}
+if(m==='censusHierarchy'){let l=CENSUS.levelCell[k];c=l?[[180,155,200],[103,149,205],[104,180,177],[156,200,140],[215,231,165],[242,215,148],[255,184,104]][l-1]:blend(color(z),[40,66,79],.7)}
+if(m==='censusDensity'){let a=2*Math.PI*Math.PI*5606*5606/(W*H)*Math.cos(la*R),d=CENSUS.popCell[k]/a;c=blend([38,62,83],[243,208,132],clamp(Math.log10(1+d)/4,0,1))}
 if(m==='geography')c=z>=0?pal.land:z>=-200?pal.shelf:pal.deep;
 if(m==='climate')c=blend([66,92,170],[223,128,80],(temp-8)/20);
 if(m==='tectonics'){const pc=[[132,155,130],[155,139,104],[105,152,161],[162,130,149],[122,135,170],[159,161,111],[122,161,144],[165,141,111],[139,137,164]];c=blend(color(z),pc[PF[k]],.72);if(EF[k]<1.15)c=[242,205,130];if(HF[k]>.68)c=blend(c,pal.heat,.85)}
@@ -410,9 +506,10 @@ if(['settlements','rural','residences'].includes(m)){for(let p of SITES){let vis
 if(m==='tectonics'||m==='kinematics'){const bc=['','#eb9861','#d66a70','#d3c47c','#b0bdc4'];for(let e of TECT.edges){let i=e.k%W,j=Math.floor(e.k/W),ii=e.kk%W,jj=Math.floor(e.kk/W);tc.strokeStyle=bc[e.type];tc.lineWidth=Math.max(1,W/1000);tc.beginPath();if(j===jj){let x=i+1;tc.moveTo(x,j);tc.lineTo(x,j+1)}else{tc.moveTo(i,j+1);tc.lineTo(i+1,j+1)}tc.stroke()}if(m==='kinematics')for(let p of plates){let [x,y]=xy(p[0],p[1]),v=plateMotion[p[2]],dx=v[1]*W/60,dy=-v[2]*W/60,a=Math.atan2(dy,dx);tc.strokeStyle='#f8f2d9';tc.lineWidth=Math.max(1,W/600);tc.beginPath();tc.moveTo(x,y);tc.lineTo(x+dx,y+dy);tc.lineTo(x+dx-Math.cos(a-.5)*W/130,y+dy-Math.sin(a-.5)*W/130);tc.moveTo(x+dx,y+dy);tc.lineTo(x+dx-Math.cos(a+.5)*W/130,y+dy-Math.sin(a+.5)*W/130);tc.stroke()}}
 if(m==='currents'){for(let la=-72;la<=72;la+=12)for(let lo=-174;lo<180;lo+=12){let q=MAR.index(lo,la),u=COAST.u[q],v=COAST.v[q];if(!u&&!v)continue;let dx=u*4/Math.max(.35,Math.cos(la*R)),dy=v*4;let good=true;for(let t=.1;t<=1.001;t+=.1)if(at(lo+dx*t,la+dy*t)>=0)good=false;if(!good)continue;let [x,y]=xy(lo,la),[xx,yy]=xy(lo+dx,la+dy);if(Math.abs(xx-x)>W/2)continue;let a=Math.atan2(yy-y,xx-x),len=W/220;tc.strokeStyle=Math.abs(la)<35?'#e9b476':'#78bce2';tc.lineWidth=Math.max(1,W/1000);tc.beginPath();tc.moveTo(x,y);tc.lineTo(xx,yy);tc.lineTo(xx-len*Math.cos(a-.5),yy-len*Math.sin(a-.5));tc.moveTo(xx,yy);tc.lineTo(xx-len*Math.cos(a+.5),yy-len*Math.sin(a+.5));tc.stroke()}}
 if(m==='marineBasins')keys.marineBasins=MAR.seeds.map(v=>'#'+marineColors[v.id].map(x=>x.toString(16).padStart(2,'0')).join('')+' O'+String(v.id).padStart(2,'0')+' · глубинное ядро');
-pixels=tc.getImageData(0,0,W,H).data;$('legend').replaceChildren(...(keys[m]||['#8e9964 Суша','#4ca7b7 Мелководье','#142c50 Океан']).map(s=>{let e=document.createElement('span');e.className='key';let sw=document.createElement('i');sw.className='swatch';sw.style.background=s.slice(0,7);e.append(sw,s.slice(8));return e}));$('stats').textContent='Суша '+(100*area).toFixed(2)+'% · шельф '+(100*counts).toFixed(2)+'% океана · средняя глубина '+(mean/1000).toFixed(2)+' км';$('note').textContent=notes[m]||'Единая процедурная сетка; рабочая география.';draw()}
+if(m==='censusHierarchy'){for(let i=0;i<CENSUS.stats.count;i++){let cl=CENSUS.cls[i];if(cl>1)continue;let k=CENSUS.cell[i],x=k%W+.5,y=Math.floor(k/W)+.5;tc.fillStyle=censusClasses[cl][5];tc.strokeStyle='#263e53';tc.lineWidth=Math.max(.5,W/1536);tc.beginPath();tc.arc(x,y,(cl===0?4.5:2.8)*W/1536,0,Math.PI*2);tc.fill();tc.stroke()}}
+pixels=tc.getImageData(0,0,W,H).data;$('legend').replaceChildren(...(keys[m]||['#8e9964 Суша','#4ca7b7 Мелководье','#142c50 Океан']).map(s=>{let e=document.createElement('span');e.className='key';let sw=document.createElement('i');sw.className='swatch';sw.style.background=s.slice(0,7);e.append(sw,s.slice(8));return e}));$('stats').textContent='Суша '+(100*area).toFixed(2)+'% · шельф '+(100*counts).toFixed(2)+'% океана · средняя глубина '+(mean/1000).toFixed(2)+' км';if(m==='censusHierarchy'||m==='censusDensity')$('stats').textContent+=' · '+CENSUS.stats.count.toLocaleString('ru-RU')+' учётных единиц · '+CENSUS.stats.population.toLocaleString('ru-RU')+' жителей';$('note').textContent=notes[m]||'Единая процедурная сетка; рабочая география.';draw()}
 let lon=-75,lat=22,zoom=1,canvas=$('globe'),ctx=canvas.getContext('2d'),geom,drag=null;
 function draw(){if(!pixels)return;let w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w;canvas.height=h;let r=Math.min(w,h)*.46*zoom,cx=w/2,cy=h/2,im=ctx.createImageData(w,h),p=im.data,sl=Math.sin(lat*R),cl=Math.cos(lat*R);geom={r,cx,cy};for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=(x-cx)/r,b=(cy-y)/r,d=a*a+b*b;if(d>1)continue;let c=Math.sqrt(1-d),la=Math.asin(clamp(b*cl+c*sl,-1,1))/R,lo=wrap(lon+Math.atan2(a,c*cl-b*sl)/R),idx=index(lo,la)*4,k=(y*w+x)*4,shade=.75+.25*c;if($('layer').value==='space')shade=.65+.35*c;let grid=$('grid').checked&&(Math.abs(((lo+195)%30)-15)<.45||Math.abs(((la+105)%30)-15)<.45);let optical=['surface','space','day','night'].includes($('layer').value),fx=(wrap(lo)+180)*W/360-.5,fy=clamp((90-la)*H/180-.5,0,H-1),ix0=Math.floor(fx),iy0=Math.floor(fy),tx=fx-ix0,ty=fy-iy0,ix1=(ix0+1+W)%W,iy1=Math.min(H-1,iy0+1);ix0=(ix0+W)%W;for(let t=0;t<3;t++){let value=optical?mix(mix(pixels[(iy0*W+ix0)*4+t],pixels[(iy0*W+ix1)*4+t],tx),mix(pixels[(iy1*W+ix0)*4+t],pixels[(iy1*W+ix1)*4+t],tx),ty):pixels[idx+t];p[k+t]=grid?mix(value,220,.32):value*shade;}p[k+3]=255}ctx.putImageData(im,0,0);if($('layer').value==='space'){ctx.strokeStyle='#9fdff688';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke()}$('coords').textContent='Центр: '+lat.toFixed(1)+'°, '+lon.toFixed(1)+'°'}
 function setZoom(z){zoom=clamp(z,.6,3);draw()}canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,lon,lat];canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;lon=wrap(drag[2]-(e.clientX-drag[0])*.35/zoom);lat=clamp(drag[3]+(e.clientY-drag[1])*.35/zoom,-89,89);draw()};canvas.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){let rect=canvas.getBoundingClientRect(),a=(e.clientX-rect.left-geom.cx)/geom.r,b=(geom.cy-e.clientY+rect.top)/geom.r,d=a*a+b*b;if(d<=1){let c=Math.sqrt(1-d),sl=Math.sin(lat*R),cl=Math.cos(lat*R),la=Math.asin(clamp(b*cl+c*sl,-1,1))/R,lo=wrap(lon+Math.atan2(a,c*cl-b*sl)/R);$('selection').textContent=la.toFixed(2)+'°, '+lo.toFixed(2)+'° · отметка '+Math.round(at(lo,la))+' м · '+POP[index(lo,la)].toFixed(1)+' жит./км² (сценарий)'+(POP[index(lo,la)]>0?' · R0'+(REG[index(lo,la)]+1)+' '+regionNames[REG[index(lo,la)]]+' · виды '+speciesShares[REG[index(lo,la)]].join('/')+'%':'')+(at(lo,la)<0?' · солёность '+HY.salt[HY.index(lo,la)].toFixed(1)+' г/кг (модель) · '+floorNames[MORPH.kind[MORPH.index(lo,la)]||7]:'')+(()=>{let p=nearbySite(lo,la);return p?' · рядом '+p.id+' '+siteTypes[p.type][0]+(p.clan?' '+p.clan:''):''})()}}drag=null};canvas.onpointercancel=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.001))};canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key)){e.preventDefault();if(e.key==='ArrowLeft')lon=wrap(lon-10);if(e.key==='ArrowRight')lon=wrap(lon+10);if(e.key==='ArrowUp')lat=clamp(lat+10,-89,89);if(e.key==='ArrowDown')lat=clamp(lat-10,-89,89);if(e.key==='+')zoom=clamp(zoom*1.2,.6,3);if(e.key==='-')zoom=clamp(zoom/1.2,.6,3);draw()}};
-$('plus').onclick=()=>setZoom(zoom*1.2);$('minus').onclick=()=>setZoom(zoom/1.2);$('reset').onclick=()=>{lon=-75;lat=22;zoom=1;draw()};$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('.atlas').requestFullscreen?.();$('layer').onchange=paint;$('phase').onchange=()=>{if($('layer').value==='tides')paint()};$('res').onchange=()=>{$('note').textContent='Разрешение экспорта изменено; география неизменна. '+(notes[$('layer').value]||'');};$('grid').onchange=draw;$('downloadTexture').onclick=()=>{let a=document.createElement('a');a.download='scylla-'+$('layer').value+'.png';let out=tex,w=+$('res').value;if(w!==W){out=document.createElement('canvas');out.width=w;out.height=w/2;let c=out.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(tex,0,0,w,w/2)}a.href=out.toDataURL('image/png');a.click()};new ResizeObserver(draw).observe($('stage'));make();
+$('plus').onclick=()=>setZoom(zoom*1.2);$('minus').onclick=()=>setZoom(zoom/1.2);$('reset').onclick=()=>{lon=-75;lat=22;zoom=1;draw()};$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('.atlas').requestFullscreen?.();$('layer').onchange=paint;$('phase').onchange=()=>{if($('layer').value==='tides')paint()};$('res').onchange=()=>{$('note').textContent='Разрешение экспорта изменено; география неизменна. '+(notes[$('layer').value]||'');};$('grid').onchange=draw;$('downloadTexture').onclick=()=>{let a=document.createElement('a');a.download='scylla-'+$('layer').value+'.png';let out=tex,w=+$('res').value;if(w!==W){out=document.createElement('canvas');out.width=w;out.height=w/2;let c=out.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(tex,0,0,w,w/2)}a.href=out.toDataURL('image/png');a.click()};$('downloadCensus').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF',censusCsv()],{type:'text/csv;charset=utf-8'}));a.download='scylla-census-3290.csv';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};new ResizeObserver(draw).observe($('stage'));make();
 })();

@@ -1,0 +1,1416 @@
+{
+  "status": "working_proposal",
+  "epoch": 3290,
+  "resolution": [
+    1536,
+    768
+  ],
+  "seed": 3290,
+  "classes": [
+    {
+      "id": "C1",
+      "name": "Крупнейшие городские ядра",
+      "range": "5–20 млн",
+      "population": 217500000,
+      "count": 27
+    },
+    {
+      "id": "C2",
+      "name": "Крупные города",
+      "range": "1–<5 млн",
+      "population": 506900000,
+      "count": 255
+    },
+    {
+      "id": "C3",
+      "name": "Региональные города",
+      "range": "100–<1000 тыс.",
+      "population": 698100000,
+      "count": 1748
+    },
+    {
+      "id": "C4",
+      "name": "Средние города",
+      "range": "20–<100 тыс.",
+      "population": 671750000,
+      "count": 11200
+    },
+    {
+      "id": "C5",
+      "name": "Малые города",
+      "range": "5–<20 тыс.",
+      "population": 533950000,
+      "count": 44495
+    },
+    {
+      "id": "C6",
+      "name": "Посёлки и комплексы",
+      "range": "1–<5 тыс.",
+      "population": 279450000,
+      "count": 111780
+    },
+    {
+      "id": "C7",
+      "name": "Деревни и малые комплексы",
+      "range": "100–999",
+      "population": 92350000,
+      "count": 131926
+    }
+  ],
+  "regions": [
+    {
+      "population": 820000000,
+      "count": 69234
+    },
+    {
+      "population": 690000000,
+      "count": 61794
+    },
+    {
+      "population": 340000000,
+      "count": 53373
+    },
+    {
+      "population": 575000000,
+      "count": 52601
+    },
+    {
+      "population": 170000000,
+      "count": 14253
+    },
+    {
+      "population": 255000000,
+      "count": 25011
+    },
+    {
+      "population": 125000000,
+      "count": 13355
+    },
+    {
+      "population": 25000000,
+      "count": 11810
+    }
+  ],
+  "environments": [
+    {
+      "population": 1350000000,
+      "count": 116872
+    },
+    {
+      "population": 450000000,
+      "count": 70645
+    },
+    {
+      "population": 1050000000,
+      "count": 70605
+    },
+    {
+      "population": 150000000,
+      "count": 43309
+    }
+  ],
+  "rows": [
+    {
+      "r": 0,
+      "g": 0,
+      "c": 0,
+      "population": 38400000,
+      "count": 5,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 0,
+      "c": 1,
+      "population": 64000000,
+      "count": 32,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 0,
+      "c": 2,
+      "population": 76800000,
+      "count": 192,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 0,
+      "c": 3,
+      "population": 64000000,
+      "count": 1067,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 0,
+      "c": 4,
+      "population": 44800000,
+      "count": 3733,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 0,
+      "c": 5,
+      "population": 22400000,
+      "count": 8960,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 0,
+      "c": 6,
+      "population": 9600000,
+      "count": 13714,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 1,
+      "c": 1,
+      "population": 3500000,
+      "count": 2,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 1,
+      "c": 2,
+      "population": 7000000,
+      "count": 18,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 1,
+      "c": 3,
+      "population": 8750000,
+      "count": 146,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 1,
+      "c": 4,
+      "population": 8750000,
+      "count": 729,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 1,
+      "c": 5,
+      "population": 5250000,
+      "count": 2100,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 1,
+      "c": 6,
+      "population": 1750000,
+      "count": 2500,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 0,
+      "population": 25800000,
+      "count": 3,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 1,
+      "population": 77400000,
+      "count": 39,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 2,
+      "population": 111800000,
+      "count": 280,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 3,
+      "population": 107500000,
+      "count": 1792,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 4,
+      "population": 73100000,
+      "count": 6092,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 5,
+      "population": 30100000,
+      "count": 12040,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 2,
+      "c": 6,
+      "population": 4300000,
+      "count": 6143,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 3,
+      "c": 2,
+      "population": 3500000,
+      "count": 9,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 3,
+      "c": 3,
+      "population": 7000000,
+      "count": 117,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 3,
+      "c": 4,
+      "population": 12250000,
+      "count": 1021,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 3,
+      "c": 5,
+      "population": 8750000,
+      "count": 3500,
+      "capital": 0
+    },
+    {
+      "r": 0,
+      "g": 3,
+      "c": 6,
+      "population": 3500000,
+      "count": 5000,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 0,
+      "population": 54000000,
+      "count": 7,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 1,
+      "population": 90000000,
+      "count": 45,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 2,
+      "population": 108000000,
+      "count": 270,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 3,
+      "population": 90000000,
+      "count": 1500,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 4,
+      "population": 63000000,
+      "count": 5250,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 5,
+      "population": 31500000,
+      "count": 12600,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 0,
+      "c": 6,
+      "population": 13500000,
+      "count": 19286,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 1,
+      "c": 1,
+      "population": 4000000,
+      "count": 2,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 1,
+      "c": 2,
+      "population": 8000000,
+      "count": 20,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 1,
+      "c": 3,
+      "population": 10000000,
+      "count": 167,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 1,
+      "c": 4,
+      "population": 10000000,
+      "count": 833,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 1,
+      "c": 5,
+      "population": 6000000,
+      "count": 2400,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 1,
+      "c": 6,
+      "population": 2000000,
+      "count": 2857,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 0,
+      "population": 10800000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 1,
+      "population": 32400000,
+      "count": 16,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 2,
+      "population": 46800000,
+      "count": 117,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 3,
+      "population": 45000000,
+      "count": 750,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 4,
+      "population": 30600000,
+      "count": 2550,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 5,
+      "population": 12600000,
+      "count": 5040,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 2,
+      "c": 6,
+      "population": 1800000,
+      "count": 2571,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 3,
+      "c": 2,
+      "population": 2000000,
+      "count": 5,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 3,
+      "c": 3,
+      "population": 4000000,
+      "count": 67,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 3,
+      "c": 4,
+      "population": 7000000,
+      "count": 583,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 3,
+      "c": 5,
+      "population": 5000000,
+      "count": 2000,
+      "capital": 0
+    },
+    {
+      "r": 1,
+      "g": 3,
+      "c": 6,
+      "population": 2000000,
+      "count": 2857,
+      "capital": 0
+    },
+    {
+      "r": 2,
+      "g": 1,
+      "c": 1,
+      "population": 34000000,
+      "count": 17,
+      "capital": 0
+    },
+    {
+      "r": 2,
+      "g": 1,
+      "c": 2,
+      "population": 68000000,
+      "count": 170,
+      "capital": 0
+    },
+    {
+      "r": 2,
+      "g": 1,
+      "c": 3,
+      "population": 85000000,
+      "count": 1417,
+      "capital": 0
+    },
+    {
+      "r": 2,
+      "g": 1,
+      "c": 4,
+      "population": 85000000,
+      "count": 7083,
+      "capital": 0
+    },
+    {
+      "r": 2,
+      "g": 1,
+      "c": 5,
+      "population": 51000000,
+      "count": 20400,
+      "capital": 0
+    },
+    {
+      "r": 2,
+      "g": 1,
+      "c": 6,
+      "population": 17000000,
+      "count": 24286,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 0,
+      "population": 34800000,
+      "count": 4,
+      "capital": 12000000
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 1,
+      "population": 58000000,
+      "count": 29,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 2,
+      "population": 69600000,
+      "count": 174,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 3,
+      "population": 58000000,
+      "count": 967,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 4,
+      "population": 40600000,
+      "count": 3383,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 5,
+      "population": 20300000,
+      "count": 8120,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 0,
+      "c": 6,
+      "population": 8700000,
+      "count": 12429,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 1,
+      "c": 1,
+      "population": 1500000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 1,
+      "c": 2,
+      "population": 3000000,
+      "count": 8,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 1,
+      "c": 3,
+      "population": 3750000,
+      "count": 63,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 1,
+      "c": 4,
+      "population": 3750000,
+      "count": 313,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 1,
+      "c": 5,
+      "population": 2250000,
+      "count": 900,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 1,
+      "c": 6,
+      "population": 750000,
+      "count": 1071,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 0,
+      "population": 13800000,
+      "count": 2,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 1,
+      "population": 41400000,
+      "count": 21,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 2,
+      "population": 59800000,
+      "count": 150,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 3,
+      "population": 57500000,
+      "count": 958,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 4,
+      "population": 39100000,
+      "count": 3258,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 5,
+      "population": 16100000,
+      "count": 6440,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 2,
+      "c": 6,
+      "population": 2300000,
+      "count": 3286,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 3,
+      "c": 2,
+      "population": 4000000,
+      "count": 10,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 3,
+      "c": 3,
+      "population": 8000000,
+      "count": 133,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 3,
+      "c": 4,
+      "population": 14000000,
+      "count": 1167,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 3,
+      "c": 5,
+      "population": 10000000,
+      "count": 4000,
+      "capital": 0
+    },
+    {
+      "r": 3,
+      "g": 3,
+      "c": 6,
+      "population": 4000000,
+      "count": 5714,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 0,
+      "population": 10800000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 1,
+      "population": 18000000,
+      "count": 9,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 2,
+      "population": 21600000,
+      "count": 54,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 3,
+      "population": 18000000,
+      "count": 300,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 4,
+      "population": 12600000,
+      "count": 1050,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 5,
+      "population": 6300000,
+      "count": 2520,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 0,
+      "c": 6,
+      "population": 2700000,
+      "count": 3857,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 1,
+      "c": 2,
+      "population": 1500000,
+      "count": 4,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 1,
+      "c": 3,
+      "population": 1250000,
+      "count": 21,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 1,
+      "c": 4,
+      "population": 1250000,
+      "count": 104,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 1,
+      "c": 5,
+      "population": 750000,
+      "count": 300,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 1,
+      "c": 6,
+      "population": 250000,
+      "count": 357,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 2,
+      "c": 1,
+      "population": 16800000,
+      "count": 8,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 2,
+      "c": 2,
+      "population": 18200000,
+      "count": 46,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 2,
+      "c": 3,
+      "population": 17500000,
+      "count": 292,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 2,
+      "c": 4,
+      "population": 11900000,
+      "count": 992,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 2,
+      "c": 5,
+      "population": 4900000,
+      "count": 1960,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 2,
+      "c": 6,
+      "population": 700000,
+      "count": 1000,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 3,
+      "c": 2,
+      "population": 500000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 3,
+      "c": 3,
+      "population": 1000000,
+      "count": 17,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 3,
+      "c": 4,
+      "population": 1750000,
+      "count": 146,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 3,
+      "c": 5,
+      "population": 1250000,
+      "count": 500,
+      "capital": 0
+    },
+    {
+      "r": 4,
+      "g": 3,
+      "c": 6,
+      "population": 500000,
+      "count": 714,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 0,
+      "population": 16800000,
+      "count": 2,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 1,
+      "population": 28000000,
+      "count": 14,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 2,
+      "population": 33600000,
+      "count": 84,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 3,
+      "population": 28000000,
+      "count": 467,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 4,
+      "population": 19600000,
+      "count": 1633,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 5,
+      "population": 9800000,
+      "count": 3920,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 0,
+      "c": 6,
+      "population": 4200000,
+      "count": 6000,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 1,
+      "c": 2,
+      "population": 1500000,
+      "count": 4,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 1,
+      "c": 3,
+      "population": 1250000,
+      "count": 21,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 1,
+      "c": 4,
+      "population": 1250000,
+      "count": 104,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 1,
+      "c": 5,
+      "population": 750000,
+      "count": 300,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 1,
+      "c": 6,
+      "population": 250000,
+      "count": 357,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 0,
+      "population": 5100000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 1,
+      "population": 15300000,
+      "count": 8,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 2,
+      "population": 22100000,
+      "count": 55,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 3,
+      "population": 21250000,
+      "count": 354,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 4,
+      "population": 14450000,
+      "count": 1204,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 5,
+      "population": 5950000,
+      "count": 2380,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 2,
+      "c": 6,
+      "population": 850000,
+      "count": 1214,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 3,
+      "c": 2,
+      "population": 2500000,
+      "count": 6,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 3,
+      "c": 3,
+      "population": 5000000,
+      "count": 83,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 3,
+      "c": 4,
+      "population": 8750000,
+      "count": 729,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 3,
+      "c": 5,
+      "population": 6250000,
+      "count": 2500,
+      "capital": 0
+    },
+    {
+      "r": 5,
+      "g": 3,
+      "c": 6,
+      "population": 2500000,
+      "count": 3571,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 0,
+      "population": 7200000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 1,
+      "population": 12000000,
+      "count": 6,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 2,
+      "population": 14400000,
+      "count": 36,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 3,
+      "population": 12000000,
+      "count": 200,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 4,
+      "population": 8400000,
+      "count": 700,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 5,
+      "population": 4200000,
+      "count": 1680,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 0,
+      "c": 6,
+      "population": 1800000,
+      "count": 2571,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 1,
+      "c": 1,
+      "population": 1000000,
+      "count": 1,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 1,
+      "c": 2,
+      "population": 2000000,
+      "count": 5,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 1,
+      "c": 3,
+      "population": 2500000,
+      "count": 42,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 1,
+      "c": 4,
+      "population": 2500000,
+      "count": 208,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 1,
+      "c": 5,
+      "population": 1500000,
+      "count": 600,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 1,
+      "c": 6,
+      "population": 500000,
+      "count": 714,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 2,
+      "c": 1,
+      "population": 9600000,
+      "count": 5,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 2,
+      "c": 2,
+      "population": 10400000,
+      "count": 26,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 2,
+      "c": 3,
+      "population": 10000000,
+      "count": 167,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 2,
+      "c": 4,
+      "population": 6800000,
+      "count": 567,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 2,
+      "c": 5,
+      "population": 2800000,
+      "count": 1120,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 2,
+      "c": 6,
+      "population": 400000,
+      "count": 571,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 3,
+      "c": 2,
+      "population": 1500000,
+      "count": 4,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 3,
+      "c": 3,
+      "population": 3000000,
+      "count": 50,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 3,
+      "c": 4,
+      "population": 5250000,
+      "count": 438,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 3,
+      "c": 5,
+      "population": 3750000,
+      "count": 1500,
+      "capital": 0
+    },
+    {
+      "r": 6,
+      "g": 3,
+      "c": 6,
+      "population": 1500000,
+      "count": 2143,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 2,
+      "c": 3,
+      "population": 1500000,
+      "count": 25,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 2,
+      "c": 4,
+      "population": 4500000,
+      "count": 375,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 2,
+      "c": 5,
+      "population": 6000000,
+      "count": 2400,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 2,
+      "c": 6,
+      "population": 3000000,
+      "count": 4286,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 3,
+      "c": 3,
+      "population": 1000000,
+      "count": 17,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 3,
+      "c": 4,
+      "population": 3000000,
+      "count": 250,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 3,
+      "c": 5,
+      "population": 4000000,
+      "count": 1600,
+      "capital": 0
+    },
+    {
+      "r": 7,
+      "g": 3,
+      "c": 6,
+      "population": 2000000,
+      "count": 2857,
+      "capital": 0
+    }
+  ],
+  "validation": {
+    "native": {
+      "count": 301431,
+      "population": 3000000000,
+      "invalid": 0,
+      "discrepancies": 0,
+      "anchors": 136,
+      "majorOverlap": 1,
+      "checksum": "8054f8c7"
+    },
+    "test360": {
+      "count": 301431,
+      "population": 3000000000,
+      "invalid": 0,
+      "discrepancies": 0,
+      "anchors": 137,
+      "majorOverlap": 18,
+      "checksum": "6177291a"
+    }
+  },
+  "population": 3000000000,
+  "count": 301431
+}
