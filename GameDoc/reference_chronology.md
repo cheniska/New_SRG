@@ -31,21 +31,21 @@ status: "canonical"
 | 2190 | Основание Саё | `etherians.sayo` | [Подробнее](race_etheriane.md#homeworld.settlements.first-five) |
 | 2226 | Основание Тихая Гавань | `tarnai.quiet-haven` | [Подробнее](race_propovedniki.md#homeworld.settlements.first-five) |
 | 2250 | Создание ндзеракского мобильного гиперпривода | `synapts.mobile-hyperdrive` | [Подробнее](race_sinapty.md#history.hyperdrive-origin) |
-| 2258 | Основание Цкари | `synapts.tskari` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
+| 2258 | Основание Цваратэна | `synapts.tskari` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
 | 2265 | Основание Тосэ | `etherians.tose` | [Подробнее](race_etheriane.md#homeworld.settlements.first-five) |
-| 2281 | Основание Мцване | `synapts.mtsvane` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
+| 2281 | Основание Мцокано | `synapts.mtsvane` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
 | 2284 | Основание Дальний Порог | `tarnai.distant-threshold` | [Подробнее](race_propovedniki.md#homeworld.settlements.first-five) |
 | 2300 | Создание человеческого мобильного гиперпривода | `humans.mobile-hyperdrive` | [Подробнее](race_homo_syntheticus.md#history.hyperdrive-origin) |
-| 2304 | Основание Гверди | `synapts.gverdi` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
+| 2304 | Основание Кцэнавора | `synapts.gverdi` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
 | 2326–2330 | Первая постоянная колония ксеноподов вне Сциллы — Промисса, раньше внутрисистемных планетных и лунных колоний | `xenopods.first-colony` | [Подробнее](race_ksenopody.md#homeworld.settlements) |
 | 2330 | Серийный гипердрайв и регулярное сообщение с Промиссой | `xenopods.regular-hyperdrive` | [Подробнее](race_ksenopody.md#history.chronology) |
 | 2337 | Основание Нахиль | `xenopods.nakhil` | [Подробнее](race_ksenopody.md#homeworld.settlements.first-five) |
-| 2342 | Основание Церети | `synapts.tsereti` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
+| 2342 | Основание Цравэтора | `synapts.tsereti` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
 | 2346 | Основание Мизан | `xenopods.mizan` | [Подробнее](race_ksenopody.md#homeworld.settlements.first-five) |
 | 2353 | Основание Новой Терры | `humans.new-terra` | [Подробнее](race_homo_syntheticus.md#homeworld.settlements.first-five) |
 | 2362 | Основание Сахиль | `xenopods.sahil` | [Подробнее](race_ksenopody.md#homeworld.settlements.first-five) |
 | 2371 | Основание Авроры | `humans.aurora` | [Подробнее](race_homo_syntheticus.md#homeworld.settlements.first-five) |
-| 2376 | Основание Саквели | `synapts.sakveli` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
+| 2376 | Основание Нцэрутана | `synapts.sakveli` | [Подробнее](race_sinapty.md#homeworld.settlements.first-five) |
 | 2379 | Основание Рахба | `xenopods.rahba` | [Подробнее](race_ksenopody.md#homeworld.settlements.first-five) |
 | 2396 | Основание Согласия | `humans.soglasie` | [Подробнее](race_homo_syntheticus.md#homeworld.settlements.first-five) |
 | к 2400 | Десять колоний ксеноподов | `xenopods.ten-colonies` | [Подробнее](race_ksenopody.md#history.chronology) |
