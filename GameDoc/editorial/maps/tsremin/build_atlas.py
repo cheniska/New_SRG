@@ -13,6 +13,7 @@ import numpy as np
 from major_cities import major_cities
 from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
 from small_settlements import local_settlements
+from population_water import population_water
 from regional_model import REGIONS, regional_layers
 
 
@@ -128,6 +129,8 @@ hubs = agglomerations(proposal, region_grid, suitability)
 cities = major_cities(proposal, model, region_grid, suitability, hubs)
 medium, local_access, coverage = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
 settlements, local_supply = local_settlements(proposal, model, region_grid, suitability, hubs + cities + medium)
+people, cell_area, water_grid, water = population_water(
+    model, region_grid, suitability, budgets, hubs, cities + medium + settlements, settlements)
 payload = {
     'width': width, 'height': height, 'surface': pack(surface), 'basins': pack(basins),
     'regions': pack(region_grid),
@@ -138,6 +141,8 @@ payload = {
     'mediumCities': medium,
     'smallSettlements': settlements,
     'localSupply': local_supply,
+    'density': {'people': pack(people), 'cellAreaKm2': cell_area},
+    'basinWater': {**water, 'index': pack(water_grid)},
     'localAccess': {
         'cost': pack(local_access), 'unitKm': COST_UNIT_KM, 'limits': ACCESS_LIMITS,
         'noConnection': NO_CONNECTION, 'coverage': coverage,
