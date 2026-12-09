@@ -54,7 +54,7 @@ def land_graph(model, positions):
         pairs.append((ids[allowed], ids[allowed] + dr * width + dc))
     start, end = (np.concatenate(columns) for columns in zip(*pairs))
     distance = separation(np.linalg.norm(positions[start] - positions[end], axis=1))
-    cost = distance * (1 + np.abs(elevation[start] - elevation[end]) / 180)
+    cost = distance * (1 + np.abs(elevation[start] - elevation[end]) * (width / 400) / 180)
     return coo_matrix((np.tile(cost, 2), (np.r_[start, end], np.r_[end, start])),
                       shape=(passable.size, passable.size)).tocsr()
 

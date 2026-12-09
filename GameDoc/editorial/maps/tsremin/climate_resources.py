@@ -10,7 +10,8 @@ def climate_resources(model, sites):
     land = model['land']
     height = model['elevation']
     sin_latitude = model['Y'] / 25 - 1
-    distance_to_sea = distance_transform_edt(land)
+    scale = model['width'] / 400
+    distance_to_sea = distance_transform_edt(land) / scale
     continentality = np.minimum(distance_to_sea / 28, 1)
     # A weak latitudinal gradient reflects the stated temperate climate.
     # Work in mean annual values. The ocean gets no elevation penalty.
@@ -20,7 +21,7 @@ def climate_resources(model, sites):
     assert abs(float(temperature.mean()) - 20) < .001
 
     dy, dx = np.gradient(height)
-    lowlands = land & (height <= 120) & (np.hypot(dx, dy) <= 35) & (model['lake_classes'] == 0)
+    lowlands = land & (height <= 120) & (np.hypot(dx, dy) * scale <= 35) & (model['lake_classes'] == 0)
     by_id = {site['id']: site for site in sites}
     anchors = []
     for identifier, kind, description in (

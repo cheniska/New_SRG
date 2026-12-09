@@ -12,6 +12,7 @@ import numpy as np
 
 from climate_resources import climate_resources, natural_cover
 from food_suitability import food_suitability
+from thematic_grid import detail_model, detailed_access, fixed_site_cells
 from trunk_routes import trunk_routes
 from major_cities import major_cities
 from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
@@ -25,53 +26,33 @@ with contextlib.redirect_stdout(io.StringIO()):
     model = runpy.run_path(str(directory / 'physical_model.py'))
 
 land = model['land']
+lakes = model["lake_classes"]
 width, height = model['width'], model['height']
-elevation, depth = model['elevation'], model['depth']
-surface = np.rint(np.where(land, elevation, -depth)).astype('<i2')
-basins = model['basin_num'].astype('u1')
-rain = np.rint(100 * model['precipitation']).astype('u1')
-low_flow = np.rint(model['dry_high_percent']).astype('u1').reshape(land.shape)
-lakes = model['lake_classes'].astype('u1')
 assert (width, height) == (400, 200)
-assert np.all(surface[land] > 0) and np.all(surface[~land] < 0)
 
 
 def pack(grid):
     return base64.b64encode(grid.tobytes()).decode('ascii')
 
 
-def cell_xy(index):
-    row, col = divmod(int(index), width)
-    return [(col + .5) / 4, (row + .5) / 4]
+def cell_xy(index, columns):
+    row, col = divmod(int(index), columns)
+    step = columns / 100
+    return [(col + .5) / step, (row + .5) / step]
 
 
-parents, annual_flow = model['parent'], model['annual_flow']
-streams = [
-    [*cell_xy(idx), *cell_xy(parents[idx]), int(round(model['dry_high_percent'][idx])),
-     int(annual_flow[idx] >= 90)]
-    for idx in np.flatnonzero((annual_flow >= 33) & (parents >= 0))
-]
 fields = [
     {'name': name, 'x': p[0], 'y': p[1],
-     'height': round(elevation[model['raster_cell'](p)])}
+     'height': round(model['elevation'][model['raster_cell'](p)])}
     for name, (_, p) in model['fields'].items()
 ]
-mouths = []
-for name, point in model['estuaries'].items():
-    row, col = model['raster_cell'](point)
-    idx = row * width + col
-    flow = annual_flow[idx]
-    mouths.append({
-        'name': name, 'x': point[0], 'y': point[1], 'index': round(flow),
-        'weak': round(100 * model['dry_low_flow'][idx] / flow),
-        'buffered': round(100 * model['dry_high_flow'][idx] / flow),
-    })
-outlets = [cell_xy(i) for i in model['large_outlets']]
 passages = [
-    {'name': name, 'path': [[(int(col) + .5) / 4, (int(row) + .5) / 4] for row, col in cells],
+    {'name': name, 'path': [cell_xy(row*width + col,width) for row,col in cells],
      'x': (x + .5) / 4, 'y': (y + .5) / 4, 'depth': round(level / 10) * 10}
     for name, (cells, (y, x), level) in model['passages'].items()
 ]
+
+
 def population_budgets(proposal):
     classes = proposal['classes']
     entries = proposal['regions']
@@ -108,7 +89,7 @@ def agglomerations(proposal, region_grid, suitability):
         cells.add(cell)
         assert REGIONS[region_grid[cell]][0] == site['region'], site['id']
         assert category['min'] <= site['population'] < category['max'], site['id']
-        site['height'] = int(surface[cell])
+        site['height'] = int(round(model['elevation'][cell]))
         site['score'] = int(suitability[site['profile']][cell])
         assert site['score'] >= 65, site['id']
 
@@ -148,14 +129,40 @@ diagnostics = {
     json.dumps(diagnostics, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
 hubs = agglomerations(proposal, region_grid, suitability)
 cities = major_cities(proposal, model, region_grid, suitability, hubs)
-medium, local_access, coverage = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
-settlements, local_supply, supply_example = local_settlements(proposal, model, region_grid, suitability, hubs + cities + medium)
+medium, _, _ = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
+other = cities + medium
+settlements, local_supply, supply_example = local_settlements(
+    proposal, model, region_grid, suitability, hubs + other)
+fine, regions, fine_suitability = detail_model(model, region_grid)
+site_cells = fixed_site_cells(fine, regions, hubs + other + settlements)
 people, cell_area, water_grid, water = population_water(
-    model, region_grid, suitability, budgets, hubs, cities + medium + settlements, settlements)
-temperature, lowlands, economy = climate_resources(model, hubs + cities)
+    fine, regions, fine_suitability, budgets, hubs, other + settlements, settlements, cells=site_cells)
+local_access, coverage = detailed_access(fine, regions, site_cells, hubs + cities, medium)
+temperature, lowlands, economy = climate_resources(fine, hubs + cities)
+columns, rows = fine['width'], fine['height']
+elev, depth = fine['elevation'], fine['depth']
+surface = np.rint(np.where(fine['land'], elev, -depth)).astype('<i2')
+assert np.all(surface[fine['land']] > 0) and np.all(surface[~fine['land']] < 0)
+parents, annual_flow = fine['parent'], fine['annual_flow']
+streams = [
+    [*cell_xy(idx,columns), *cell_xy(parents[idx],columns), int(round(fine['dry_high_percent'][idx])),
+     int(annual_flow[idx] >= 90)]
+    for idx in np.flatnonzero((annual_flow >= 33) & (parents >= 0))
+]
+mouths = []
+for name, point in fine['estuaries'].items():
+    row, col = fine['raster_cell'](point)
+    idx = row * columns + col
+    flow = annual_flow[idx]
+    mouths.append({
+        'name':name, 'x':point[0], 'y':point[1], 'index':round(flow),
+        'weak':round(100*fine['dry_low_flow'][idx]/flow),
+        'buffered':round(100*fine['dry_high_flow'][idx]/flow),
+    })
+outlets = [cell_xy(i,columns) for i in fine['large_outlets']]
 payload = {
-    'width': width, 'height': height, 'surface': pack(surface), 'basins': pack(basins),
-    'regions': pack(region_grid),
+    'width':columns, 'height':rows, 'surface':pack(surface), 'basins':pack(fine['basin_num']),
+    'regions': pack(regions),
     'regionNames': {code: list(region) for code, region in REGIONS.items()},
     'populationBudgets': budgets,
     'agglomerations': hubs,
@@ -165,8 +172,8 @@ payload = {
     'localSupply': local_supply,
     'supplyExample': supply_example,
     'temperature': pack(temperature),
-    'cover': pack(natural_cover(model, temperature)),
-    'food': pack(food_suitability(model, temperature)),
+    'cover': pack(natural_cover(fine, temperature)),
+    'food': pack(food_suitability(fine, temperature)),
     'trunkRoutes': trunk_routes(model, hubs, cities),
     'resources': {'lowlands': pack(lowlands), 'anchors': economy},
     'history': historical_geography(fields, hubs + cities, region_grid),
@@ -176,8 +183,10 @@ payload = {
         'cost': pack(local_access), 'unitKm': COST_UNIT_KM, 'limits': ACCESS_LIMITS,
         'noConnection': NO_CONNECTION, 'coverage': coverage,
     },
-    'suitability': {key: pack(grid) for key, grid in suitability.items()},
-    'rain': pack(rain), 'lowFlow': pack(low_flow), 'lakeClasses': pack(lakes),
+    'suitability': {key: pack(grid) for key, grid in fine_suitability.items()},
+    'rain':pack(np.rint(100*fine['precipitation']).astype('u1')),
+    'lowFlow':pack(np.rint(fine['dry_high_percent']).astype('u1')),
+    'lakeClasses':pack(fine['lake_classes']),
     'coasts': [p.tolist() for p in model['lands'] + model['islands']],
     'continents': model['labels'], 'ridges': model['ridges'],
     'structures': list(model['field_structures'].values()), 'fields': fields,
