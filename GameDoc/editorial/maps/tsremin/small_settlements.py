@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 from major_cities import globe_positions, land_graph, separation, trace
 from regional_model import REGIONS
 
+SAMPLE_SETTLEMENT = "МГ-C-С-383"
 SEA_LIMIT_KM = 1500
 AIR_LIMIT_KM = 1500
 PORT_ACCESS_LIMIT = 430
@@ -70,11 +71,12 @@ def local_settlements(proposal, model, regions, suitability, senior):
                 path = [site, *trace(sea_previous, origin, sea)[::-1], port]
                 distance = separation(np.linalg.norm(np.diff(positions[path], axis=0), axis=1)).sum()
                 if distance <= SEA_LIMIT_KM:
-                    ferries[site] = (port, distance)
+                    ferries[site] = (port, distance, path)
 
     occupied = np.zeros(dry.size, dtype=bool)
     occupied[senior_cells] = True
     settlements = []
+    supply_example = None
     cells_by_tier = {}
     for tier in ('small', 'rural'):
         index, category = next((i, item) for i, item in enumerate(proposal['classes'])
@@ -126,6 +128,7 @@ def local_settlements(proposal, model, regions, suitability, senior):
             for number, (cell, amount) in enumerate(zip(selected, units * step), 1):
                 assert category['min'] <= amount < category['max']
                 prefix = 'МГ' if tier == 'small' else 'П'
+                identifier = f'{prefix}-{region}-{number:03}'
                 access = 'land'
                 port = None
                 if cell in air_by_cell:
@@ -133,16 +136,27 @@ def local_settlements(proposal, model, regions, suitability, senior):
                     target, distance = air_by_cell[cell]
                 elif cell in ferries and not np.isfinite(costs[cell]):
                     access = 'sea'
-                    port, distance = ferries[cell]
+                    port, distance, sea_path = ferries[cell]
                     target = int(sources[port])
                     path = trace(previous, target, port)
-                    distance += separation(np.linalg.norm(np.diff(positions[path], axis=0), axis=1)).sum()
+                    land_distance = separation(np.linalg.norm(np.diff(positions[path], axis=0), axis=1)).sum()
+                    if identifier == SAMPLE_SETTLEMENT:
+                        assert all(ocean_flat[p] for p in sea_path[1:-1])
+                        assert dry[path].all()
+                        supply_example = {
+                            'site': identifier, 'hub': by_cell[target], 'port': xy(port),
+                            'land': [xy(p) for p in path],
+                            'sea': [xy(p) for p in sea_path[::-1]],
+                            'landKm': 10 * round(land_distance / 10),
+                            'seaKm': 10 * round(distance / 10),
+                            'minSeaDepthM': round(float(min(model['depth'].ravel()[sea_path[1:-1]]))),
+                        }
+                    distance += land_distance
                 else:
                     target = int(sources[cell])
                     path = trace(previous, target, cell)
                     distance = separation(np.linalg.norm(np.diff(positions[path], axis=0), axis=1)).sum()
                 x, y = xy(cell)
-                identifier = f'{prefix}-{region}-{number:03}'
                 settlements.append(dict(id=identifier, tier=tier, region=region, x=x, y=y,
                                         population=int(amount), access=access, hub=by_cell[target],
                                         km=10*round(distance/10), port=xy(port) if port is not None else None))
@@ -154,4 +168,5 @@ def local_settlements(proposal, model, regions, suitability, senior):
 
     diagnostics = {tier: dict(Counter(site['access'] for site in settlements if site['tier'] == tier))
                    for tier in ('small', 'rural')}
-    return settlements, diagnostics
+    assert supply_example is not None, 'Selected sea example must remain provisioned by sea'
+    return settlements, diagnostics, supply_example

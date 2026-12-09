@@ -10,6 +10,7 @@ import runpy
 
 import numpy as np
 
+from climate_resources import climate_resources
 from major_cities import major_cities
 from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
 from small_settlements import local_settlements
@@ -146,9 +147,10 @@ diagnostics = {
 hubs = agglomerations(proposal, region_grid, suitability)
 cities = major_cities(proposal, model, region_grid, suitability, hubs)
 medium, local_access, coverage = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
-settlements, local_supply = local_settlements(proposal, model, region_grid, suitability, hubs + cities + medium)
+settlements, local_supply, supply_example = local_settlements(proposal, model, region_grid, suitability, hubs + cities + medium)
 people, cell_area, water_grid, water = population_water(
     model, region_grid, suitability, budgets, hubs, cities + medium + settlements, settlements)
+temperature, lowlands, economy = climate_resources(model, hubs + cities)
 payload = {
     'width': width, 'height': height, 'surface': pack(surface), 'basins': pack(basins),
     'regions': pack(region_grid),
@@ -159,6 +161,9 @@ payload = {
     'mediumCities': medium,
     'smallSettlements': settlements,
     'localSupply': local_supply,
+    'supplyExample': supply_example,
+    'temperature': pack(temperature),
+    'resources': {'lowlands': pack(lowlands), 'anchors': economy},
     'history': historical_geography(fields, hubs + cities, region_grid),
     'density': {'people': pack(people), 'cellAreaKm2': cell_area},
     'basinWater': {**water, 'index': pack(water_grid)},

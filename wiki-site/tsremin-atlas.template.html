@@ -68,11 +68,20 @@ const historySymbols = {
   school:['#845789','Кандидат храмовой общины или школы','diamond'],
   industry:['#a34b2c','Производственный или перевалочный центр','diamond'],
 };
+const temperatureStops = [[12,'#396799','До 12 °C'],[16,'#70a7c3','12–16 °C'],
+  [20,'#b4d2bc','16–20 °C'],[24,'#edcc86','20–24 °C'],[Infinity,'#c78149','Свыше 24 °C']];
+const resourceSymbols = {
+  heat:['#a34b2c','Геотермальный выход-кандидат','diamond'],
+  materials:['#695386','Материалы и переработка','dot'],
+  food:['#537758','Пищевая переработка','dot'],
+  exchange:['#247787','Обмен и перевалка','dot'],
+};
 const layers = {
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
   relief: ['Физическая карта высот и глубин', 'Высоты суши и глубины моря по общей шкале уровня моря.', [['#59a8d1','Глубины около 1200 м'],['#a6d4eb','Мелководье около 200 м'],['#9cc17c','Низменности около 250 м'],['#ded29a','Возвышенности около 750 м'],['#d1b07b','Плато около 1500 м']]],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
   drainage: ['Реки и водосборы', 'Цветом выделены 15 крупнейших водосборов по площади. Кружки показывают их выходы к морю.', [['#b6caba','Крупный бассейн'],['#e7dfc9','Прочий бассейн'],['#296980','Русло','line'],['#2d6370','Выход к морю','dot']]],
+  temperature: ['Средняя годовая температура', 'Рабочая модель средней годовой температуры на суше и над океаном. Учитывает широту, высоту и удалённость от берега. Среднее по поверхности около +20 °C.', temperatureStops.map(([,color,label])=>[color,label])],
   rain: ['Осадки', 'Модельное годовое поле относительно среднего по суше. Направление устойчивых ветров и объёмы в миллиметрах пока открыты.', [['#dbc196','Ниже среднего'],['#a8c6ae','Около среднего'],['#3d7882','Выше среднего']]],
   dry: ['Меженный сток', 'Цвет русла показывает, какая доля типового стока сохраняется в сценарии устойчивого грунтового питания.', [['#af462a','30% и ниже','line'],['#c58e47','Около 43%','line'],['#3e837a','55% и выше','line']]],
   lakes: ['Озёрные котловины', 'Цветная область — предел затопления до перелива. Реальное зеркало может быть меньше.', [['#ab5538','Недобор до перелива'],['#82619b','Зависит от питания'],['#277c89','Перелив во всех сценариях']]],
@@ -83,10 +92,11 @@ const layers = {
   mediumCities: ['Средние города', 'Выберите средний город, чтобы увидеть рабочую сухопутную связь с ближайшим по модели крупным городом или агломерацией.', [['#695386','Средний город','dot'],['#327383','Крупный город','dot'],['#813d29','Ядро агломерации','dot'],['#695386','Подъезд к старшему узлу','line']]],
   localAccess: ['Доступ к городской сети', 'Условная стоимость пути по сухопутной сетке. Километры эквивалента учитывают расстояние и перепад высот. Морские и воздушные связи открыты для дальнейшей проверки.', [[accessColors[0],'До 250 км экв.'],[accessColors[1],'250–600 км экв.'],[accessColors[2],'Дальше 600 км экв.'],[accessColors[3],'Сухопутного пути нет'],[accessColors[4],'Озёрная котловина'],['#223c4a','Море']]],
   smallSettlements: ['Малые города и поселения', 'Малые города, посёлки и малые постоянные поселения. Метка открывает население и расчётную связь с узлом снабжения.', [['#865742','Малый город и посёлок','dot'],['#638052','Малое постоянное поселение','dot']]],
-  localSupply: ['Снабжение малых поселений', 'Сухопутные связи и кандидаты на морское или воздушное снабжение. Нажмите на поселение, чтобы увидеть принимающий узел и длину плеча.', [['#638052','Сухопутный подвоз','dot'],['#247787','Морское плечо','dot'],['#b15338','Воздушный кандидат','dot']]],
+  localSupply: ['Снабжение малых поселений', 'Сухопутные связи и кандидаты на морское или воздушное снабжение. На северо-западе C показан расчётный маршрут от C5 через береговой узел к МГ-C-С-383.', [['#638052','Сухопутный подвоз','dot'],['#247787','Морское плечо','dot'],['#b15338','Воздушный кандидат','dot'],['#193d87','Морское плечо примера','dash'],['#9b512e','Сухопутное плечо примера','line']]],
   density: ['Абсолютная плотность населения', 'Жителей на км² всей равновеликой ячейки. Население агломераций распределено по условным ареалам.', [...censusScales.density,['#86b8ca','Озёрная котловина'],['#223c4a','Море']]],
   basinWater: ['Бытовой водоспрос по бассейнам', 'Бытовая подача, мм в пересчёте на площадь водосбора за 365 суток. Расчёт при 120 л на жителя в сутки. Нажмите на бассейн, чтобы увидеть население, межень и сценарий трёх суток без подачи.', [...censusScales.basinWater,['#223c4a','Море']]],
   history: ['Исторические очаги', '', []],
+  resources: ['Ресурсы и хозяйственные узлы', 'Рабочая схема. Низины отмечают районы, подходящие для проверки осадочных пород. Геотермальные выходы и центры переработки показаны как кандидаты.', [['#ddc69b','Осадочные низины-кандидаты'],['#e7dfc9','Прочая суша'],...Object.values(resourceSymbols),['#223c4a','Море']]],
   inland: ['Речные и внутренние площадки', 'Индекс учитывает доступ к водотокам в сухой период, расчленённость рельефа и высоту. Сравнение на планетарной сетке.', []],
   coastal: ['Прибрежные площадки', 'Индекс учитывает близость берега, воду и рельеф. Глубина у причала и защищённость гавани проверяются отдельно.', []],
   thermal: ['Геотермальные площадки', 'Индекс учитывает расстояние до предполагаемых выходов, доступ к воде и рельеф. Запасы и мощность источника остаются открытыми.', []]
@@ -124,9 +134,9 @@ let scheduled = false;
 let model, data, frame;
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
-  'Природа и физическая география': ['geography', 'relief', 'tectonic', 'drainage', 'rain', 'dry', 'lakes', 'marine'],
+  'Природа и физическая география': ['geography', 'relief', 'tectonic', 'drainage', 'temperature', 'rain', 'dry', 'lakes', 'marine'],
   'История': ['history'],
-  'Регионы и расселение': ['regions', 'agglomerations', 'majorCities', 'mediumCities', 'localAccess', 'smallSettlements', 'localSupply', 'density', 'basinWater', 'inland', 'coastal', 'thermal']
+  'Регионы и расселение': ['regions', 'agglomerations', 'majorCities', 'mediumCities', 'localAccess', 'smallSettlements', 'localSupply', 'density', 'basinWater', 'resources', 'inland', 'coastal', 'thermal']
 };
 
 function decodeBytes(encoded) {
@@ -159,18 +169,24 @@ function background(key) {
   const populationPalette=censusScales.density.map(([color])=>rgb(color));
   const householdPalette=censusScales.basinWater.map(([color])=>rgb(color));
   const lakeColor=rgb('#86b8ca');
+  const heatPalette=temperatureStops.map(([limit,color])=>[limit*10,rgb(color)]);
   for (let row=0; row<model.height; row++) {
     for (let col=0; col<model.width; col++) {
       const index=row*model.width+col;
       const height=data.surface.getInt16(index*2,true);
       let color;
-      if (height<0) {
+      if (key==='temperature') {
+        const celsiusTenths=data.temperature.getInt16(index*2,true);
+        color=heatPalette.find(([limit])=>celsiusTenths<=limit)[1];
+      } else if (height<0) {
         if (key==='relief') color=byHeight(palettes.reliefDepth,height);
         else if (key==='marine') color=gradient(palettes.depth,-height/850);
         else if (key==='geography'||key==='history') color=geographyOcean;
         else color=[34,60,74];
       } else if (key==='geography'||key==='history') {
         color=geographyLand;
+      } else if (key==='resources') {
+        color=data.resourceLowlands[index]?[221,198,155]:[231,223,201];
       } else if (key==='density') {
         const population=data.people.getUint32(index*4,true)/model.density.cellAreaKm2;
         const category=population===0?0:population<=1?1:population<=10?2:population<=50?3:population<=200?4:population<=1000?5:6;
@@ -385,6 +401,13 @@ function drawLayer(ctx, project, subdivision, showSelection) {
     for (const city of model.mediumCities) mark(city.x,city.y,'#695386','circle',2.4);
     if (active) tag(active.id,active.x,active.y);
   }
+  if (view.layer==='resources') {
+    for (const field of model.fields) mark(field.x,field.y,resourceSymbols.heat[0],'diamond',4.5);
+    for (const site of model.resources.anchors) {
+      mark(site.x,site.y,resourceSymbols[site.kind][0],'circle',4);
+      tag(site.id,site.x,site.y);
+    }
+  }
   if (['smallSettlements','localSupply'].includes(view.layer)) {
     const supply=view.layer==='localSupply';
     const active=showSelection && view.selection
@@ -394,6 +417,12 @@ function drawLayer(ctx, project, subdivision, showSelection) {
         : site.tier==='small'?'#865742':'#638052';
       const size=supply && site.access!=='land'?3.5:site.tier==='small'?2.4:1.35;
       mark(site.x,site.y,color,'circle',size);
+    }
+    if (supply) {
+      const example=model.supplyExample;
+      line(example.land,'#9b512e',2.2);
+      line(example.sea,'#193d87',2.2,[5,3]);
+      mark(...example.port,'#247787','diamond',4.5);
     }
     if (active) {
       if (supply && active.port) {
@@ -512,6 +541,7 @@ function setPoint(x,y) {
     view.layer==='majorCities'?model.majorCities:
     view.layer==='mediumCities'?model.mediumCities:
     view.layer==='history'?historicalSlice().sites:
+    view.layer==='resources'?[...model.fields,...model.resources.anchors]:
     ['smallSettlements','localSupply'].includes(view.layer)?model.smallSettlements:[];
   const [px,py]=projected(x,y);
   let nearestDistance=10, p;
@@ -525,7 +555,13 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if (p && view.layer==='history') {
+  if (p && view.layer==='resources') {
+    title=p.id?p.id+' · '+p.name:p.name;
+    note=p.description||'Предполагаемый геотермальный выход. Район-кандидат для проверки биогенного металлического сырья.';
+  } else if (view.layer==='temperature') {
+    title='Средняя годовая температура';
+    note=(data.temperature.getInt16(i*2,true)/10).toFixed(1).replace('.',',')+' °C по рабочей модели.';
+  } else if (p && view.layer==='history') {
     view.selection=[p.x,p.y];
     title=p.id+' · '+p.name;
     note=p.description+' Современный макрорегион: '+p.region+'.';
@@ -535,6 +571,11 @@ function setPoint(x,y) {
     const transport={land:'Сухопутная связь',sea:'Морское плечо и сухопутный подвоз',air:'Воздушный кандидат'};
     note=format.format(p.population)+' жителей · '+p.region+'. '+transport[p.access]+' до '+p.hub+
       ' · около '+format.format(p.km)+' км.';
+    if (view.layer==='localSupply' && p.id===model.supplyExample.site) {
+      const example=model.supplyExample;
+      note+=' От '+example.hub+': '+example.landKm+' км по суше до перегрузки, затем '+
+        example.seaKm+' км по морю. Меньшая глубина морской ячейки около '+example.minSeaDepthM+' м.';
+    }
     if (view.layer==='localSupply' && p.port) {
       const feeder=model.basinWater.portOutages.find(entry=>entry.port.every((v,k)=>v===p.port[k]));
       if (feeder) note+=' От этой береговой ячейки зависят '+format.format(feeder.sites.length)+
@@ -763,6 +804,7 @@ async function start() {
   model=JSON.parse(await new Response(stream).text());
   const metres=decodeBytes(model.surface);
   data={surface:new DataView(metres.buffer),
+    temperature:new DataView(decodeBytes(model.temperature).buffer), resourceLowlands:decodeBytes(model.resources.lowlands),
     people:new DataView(decodeBytes(model.density.people).buffer),
     basinWater:new DataView(decodeBytes(model.basinWater.index).buffer), localAccess:new DataView(decodeBytes(model.localAccess.cost).buffer), basins:decodeBytes(model.basins),
     rain:decodeBytes(model.rain), lowFlow:decodeBytes(model.lowFlow), lakeClasses:decodeBytes(model.lakeClasses),
@@ -775,7 +817,15 @@ async function start() {
   const slice=search.get('slice');
   historyEra.value=Object.hasOwn(model.history.eras,slice)?slice:eras[0][0];
   if (search.get('resolution')==='high') byId('resolution').value='3072';
+  const showExample=requested==='localSupply' && search.get('focus')==='example';
+  if (showExample && view.projection==='globe') {
+    const [x,y]=model.supplyExample.port;
+    view.longitude=(x/100-.5)*fullTurn;
+    view.latitude=latitude(y);
+    view.zoom=3;
+  }
   changeLayer(Object.hasOwn(layers,requested)?requested:'geography');
+  if (showExample) setPoint(...model.supplyExample.sea.at(-1));
   layerSelect.disabled=false;
   byId('downloadTexture').hidden=false;
 }
