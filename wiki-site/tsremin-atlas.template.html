@@ -64,6 +64,7 @@ const layers = {
   marine: ['Моря и устья', 'Глубины рассчитаны на планетарной сетке. Ромбы отмечают ограничивающие участки двух проходов. Кружки — четыре исследованных устья.', [['#8cc3c2','Шельф'],['#254865','Глубокая вода'],['#f5ca74','Морская связь','dash'],['#f5ca74','Порог','diamond'],['#247787','Устье','dot']]],
   regions: ['Макрорегионы', 'Рабочие природно-хозяйственные области. Деление опирается на приёмные водосборы и исторические узлы. Границы приблизительные.', []],
   agglomerations: ['Крупнейшие агломерации', 'Нажмите на метку, чтобы увидеть население, роль города и ограничения площадки. Метки указывают ядра рабочих ареалов.', [['#813d29','Ядро агломерации','dot'],['#e7dfc9','Суша'],['#223c4a','Море']]],
+  majorCities: ['Крупные города и связи', 'Выберите крупный город. Карта покажет основной сухопутный коридор до агломерации и обход через другую агломерацию. Длины округлены до 10 км.', [['#327383','Крупный город','dot'],['#813d29','Ядро агломерации','dot'],['#216b81','Основной коридор','line'],['#98552c','Обходной коридор','dash']]],
   inland: ['Речные и внутренние площадки', 'Индекс учитывает доступ к водотокам в сухой период, расчленённость рельефа и высоту. Сравнение на планетарной сетке.', []],
   coastal: ['Прибрежные площадки', 'Индекс учитывает близость берега, воду и рельеф. Глубина у причала и защищённость гавани проверяются отдельно.', []],
   thermal: ['Геотермальные площадки', 'Индекс учитывает расстояние до предполагаемых выходов, доступ к воде и рельеф. Запасы и мощность источника остаются открытыми.', []]
@@ -101,7 +102,7 @@ let model, data, frame;
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Природа и физическая география': ['geography', 'relief', 'tectonic', 'drainage', 'rain', 'dry', 'lakes', 'marine'],
-  'Регионы и расселение': ['regions', 'agglomerations', 'inland', 'coastal', 'thermal']
+  'Регионы и расселение': ['regions', 'agglomerations', 'majorCities', 'inland', 'coastal', 'thermal']
 };
 
 function decodeBytes(encoded) {
@@ -311,6 +312,19 @@ function drawLayer(ctx, project, subdivision, showSelection) {
     });
     model.mouths.forEach(p=>{mark(p.x,p.y,'#247787');tag(p.name,p.x,p.y);});
   }
+  if (view.layer==='majorCities') {
+    const active=showSelection && view.selection
+      && model.majorCities.find(city=>city.x===view.selection[0]&&city.y===view.selection[1]);
+    if (active) {
+      line(active.primary.points,'#216b81',2);
+      if (active.backup) line(active.backup.points,'#98552c',2,[5,3]);
+    } else {
+      for (const city of model.majorCities) line(city.primary.points,'#216b8180',1);
+    }
+    for (const site of model.agglomerations) mark(site.x,site.y,'#813d29','circle',4);
+    for (const city of model.majorCities) mark(city.x,city.y,'#327383','circle',3.5);
+    if (active) tag(active.id,active.x,active.y);
+  }
   if (view.layer==='agglomerations') {
     for (const site of model.agglomerations) {
       mark(site.x,site.y,'#813d29','circle',5);
@@ -406,7 +420,8 @@ function setPoint(x,y) {
   const altitude=data.surface.getInt16(i*2,true);
   const features=view.layer==='tectonic'?model.fields:view.layer==='lakes'?model.lakes:
     view.layer==='marine'?[...model.passages,...model.mouths]:
-    view.layer==='agglomerations'?model.agglomerations:[];
+    view.layer==='agglomerations'?model.agglomerations:
+    view.layer==='majorCities'?model.majorCities:[];
   const [px,py]=projected(x,y);
   let nearestDistance=10, p;
   for (const item of features) {
@@ -419,7 +434,14 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if (p && view.layer==='agglomerations') {
+  if (p && view.layer==='majorCities') {
+    view.selection=[p.x,p.y];
+    title=p.id+' · '+p.name;
+    const distance=route=>route.hub+' ('+format.format(route.km)+' км)';
+    const backup=p.backup?' Обход: '+distance(p.backup)+'.':' Сухопутный обход не найден.';
+    note=format.format(p.population)+' жителей · '+p.region+' · пригодность '+p.score+
+      '/100. Основной коридор: '+distance(p.primary)+'.'+backup;
+  } else if (p && view.layer==='agglomerations') {
     view.selection=[p.x,p.y];
     title=p.id+' · '+p.name;
     note=format.format(p.population)+' жителей · '+p.region+' · высота модели '+p.height+
@@ -460,6 +482,8 @@ function changeLayer(key) {
   const sites=model.agglomerations;
   byId('stats').textContent=key==='agglomerations'
     ? 'Ядра агломераций: '+sites.length+' · '+format.format(sites.reduce((sum,site)=>sum+site.population,0))+' жителей'
+    : key==='majorCities'?'Крупные города: '+model.majorCities.length+' · '+
+      format.format(model.majorCities.reduce((sum,city)=>sum+city.population,0))+' жителей'
     : name;
   byId('note').textContent=description;
   byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{
