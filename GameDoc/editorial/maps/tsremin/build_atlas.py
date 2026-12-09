@@ -11,6 +11,7 @@ import runpy
 import numpy as np
 
 from major_cities import major_cities
+from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
 from regional_model import REGIONS, regional_layers
 
 
@@ -124,6 +125,7 @@ diagnostics = {
     json.dumps(diagnostics, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
 hubs = agglomerations(proposal, region_grid, suitability)
 cities = major_cities(proposal, model, region_grid, suitability, hubs)
+medium, local_access, coverage = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
 payload = {
     'width': width, 'height': height, 'surface': pack(surface), 'basins': pack(basins),
     'regions': pack(region_grid),
@@ -131,6 +133,11 @@ payload = {
     'populationBudgets': budgets,
     'agglomerations': hubs,
     'majorCities': cities,
+    'mediumCities': medium,
+    'localAccess': {
+        'cost': pack(local_access), 'unitKm': COST_UNIT_KM, 'limits': ACCESS_LIMITS,
+        'noConnection': NO_CONNECTION, 'coverage': coverage,
+    },
     'suitability': {key: pack(grid) for key, grid in suitability.items()},
     'rain': pack(rain), 'lowFlow': pack(low_flow), 'lakeClasses': pack(lakes),
     'coasts': [p.tolist() for p in model['lands'] + model['islands']],
