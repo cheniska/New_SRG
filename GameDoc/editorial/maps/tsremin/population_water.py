@@ -10,6 +10,7 @@ from regional_model import REGIONS
 
 HOUSEHOLD_LITRES_PER_PERSON_DAY = 120
 OUTAGE_DAYS = 3
+EARTH_DAYS_PER_TSREMIN_YEAR = (152 + 1 / 6) * 30 / 24
 
 
 def population_water(model, regions, suitability, budgets, agglomerations, other_sites, local_sites):
@@ -83,7 +84,7 @@ def population_water(model, regions, suitability, budgets, agglomerations, other
             'name': mouths.get(int(coast)), 'outlet': xy(coast), 'people': int(residents),
             'areaKm2': round(cells * area),
             'dailyMl': round(gross_ml, 3),
-            'requiredMmYear': round(gross_ml * 365 / (cells * area), 3),
+            'requiredMmYear': round(gross_ml * EARTH_DAYS_PER_TSREMIN_YEAR / (cells * area), 3),
             'dryLowPercent': round(100 * model['dry_low_flow'][coast] / annual_flow),
             'dryHighPercent': round(100 * model['dry_high_flow'][coast] / annual_flow),
             'outageMl': round(gross_ml * OUTAGE_DAYS, 3),
@@ -100,6 +101,7 @@ def population_water(model, regions, suitability, budgets, agglomerations, other
     port_outages.sort(key=lambda port: (-port['people'], port['port']))
 
     return people, area, basin_grid, {
-        'litresPerPersonDay': daily, 'outageDays': OUTAGE_DAYS, 'basins': ledgers,
+        'litresPerPersonDay': daily, 'outageDays': OUTAGE_DAYS,
+        'dayHours': 24, 'daysPerLocalYear': EARTH_DAYS_PER_TSREMIN_YEAR, 'basins': ledgers,
         'portOutages': port_outages,
     }

@@ -174,7 +174,7 @@ def route_drainage(terrain, mask):
 
 
 parent, outlet, runoff, exits, flow_order, filled_elevation = route_drainage(elevation,land)
-large_outlets = exits[np.argsort(runoff[exits])[-15:]]
+large_outlets = exits[np.lexsort((-exits, runoff[exits]))[-15:]]
 basin_num = np.zeros(X.shape,dtype=int)
 for number, idx in enumerate(large_outlets,1):
     basin_num[outlet==idx] = number
