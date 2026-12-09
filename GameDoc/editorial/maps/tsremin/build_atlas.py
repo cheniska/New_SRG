@@ -11,6 +11,7 @@ import runpy
 import numpy as np
 
 from climate_resources import climate_resources, natural_cover
+from food_suitability import food_suitability
 from trunk_routes import trunk_routes
 from major_cities import major_cities
 from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
@@ -165,6 +166,7 @@ payload = {
     'supplyExample': supply_example,
     'temperature': pack(temperature),
     'cover': pack(natural_cover(model, temperature)),
+    'food': pack(food_suitability(model, temperature)),
     'trunkRoutes': trunk_routes(model, hubs, cities),
     'resources': {'lowlands': pack(lowlands), 'anchors': economy},
     'history': historical_geography(fields, hubs + cities, region_grid),
