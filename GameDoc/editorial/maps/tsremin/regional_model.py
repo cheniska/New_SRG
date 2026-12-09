@@ -18,9 +18,10 @@ def regional_layers(model):
     mainland = model['masks'][:3]
     x_grid, y_grid = model['X'], model['Y']
     width, height = model['width'], model['height']
+    step = width / 100
     outlet = model['outlet']
-    outlet_x = (outlet % width + .5) / 4
-    outlet_y = (outlet // width + .5) / 4
+    outlet_x = (outlet % width + .5) / step
+    outlet_y = (outlet // width + .5) / step
     region = np.zeros(land.shape, dtype=np.uint8)
     east_a = (outlet_x >= 24) & (outlet_y >= 19)
     west_b = outlet_x < 50
@@ -35,11 +36,11 @@ def regional_layers(model):
     terrain = model['elevation']
     coast = model['coast_distance']
     dy, dx = np.gradient(terrain)
-    terrain_access = np.exp(-np.hypot(dx, dy) / 85)
+    terrain_access = np.exp(-np.hypot(dx, dy) * (step / 4) / 85)
     low_ground = 1 - np.clip(terrain / 2400, 0, 1)
     dry_flow = model['dry_low_flow'].reshape(land.shape)
     main_water = land & (dry_flow >= 12)
-    to_water = distance_transform_edt(~main_water) / 4
+    to_water = distance_transform_edt(~main_water) / step
     nearest_water = np.exp(-to_water / 1.65)
     coast_access = np.exp(-coast / 1.2)
     heat_distance = np.minimum.reduce([

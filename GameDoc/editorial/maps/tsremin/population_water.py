@@ -13,8 +13,10 @@ OUTAGE_DAYS = 3
 EARTH_DAYS_PER_TSREMIN_YEAR = (152 + 1 / 6) * 30 / 24
 
 
-def population_water(model, regions, suitability, budgets, agglomerations, other_sites, local_sites):
+def population_water(model, regions, suitability, budgets, agglomerations, other_sites, local_sites, cells=None):
+    site_cells = cells
     width, height = model['width'], model['height']
+    step = width / 100
     area = 4 * np.pi * RADIUS_KM**2 / (width * height)
     positions = globe_positions(model)
     region = regions.ravel()
@@ -26,10 +28,11 @@ def population_water(model, regions, suitability, budgets, agglomerations, other
 
     def xy(cell):
         row, col = divmod(int(cell), width)
-        return [(col + .5) / 4, (row + .5) / 4]
+        return [(col + .5) / step, (row + .5) / step]
 
     def index(site):
-        return int(site['y'] * 4) * width + int(site['x'] * 4)
+        return site_cells[site['id']] if site_cells is not None else (
+            int(site['y'] * step) * width + int(site['x'] * step))
 
     other_cells = {index(site) for site in other_sites}
     agglomeration_cells = {index(site) for site in agglomerations}
@@ -74,7 +77,7 @@ def population_water(model, regions, suitability, budgets, agglomerations, other
     basin_grid = np.zeros(people.shape, dtype='<u2')
     basin_grid[on_land] = inverse + 1
     ledgers = [None]
-    mouths = {int(y * 4) * width + int(x * 4): name
+    mouths = {int(y * step) * width + int(x * step): name
               for name, (x, y) in model['estuaries'].items()}
     daily = HOUSEHOLD_LITRES_PER_PERSON_DAY
     for coast, cells, residents in zip(coast_cells, catchment_cells, by_basin):

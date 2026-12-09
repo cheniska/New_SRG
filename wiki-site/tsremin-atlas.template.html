@@ -47,7 +47,7 @@
   </div>
   <div class="foot">
     <a id="articleLink" href="../../../../wiki/race_sinapty.html#tsremin-atlas" target="_top">← Статья о ндзераках</a>
-    <span>Рабочая модель · тематическая сетка 400 × 200</span>
+    <span>Рабочая модель · тематическая сетка 800 × 400</span>
   </div>
   <noscript><p>Для вращения глобуса требуется JavaScript.</p></noscript>
 </main>
@@ -100,6 +100,9 @@ const foodClasses = [
   ['#91b6c8','Озёрная котловина'],
 ];
 const opticalKeys = new Set(['space','surface','day','night']);
+function continuousTexture(key) {
+  return opticalKeys.has(key)||['relief','tectonic','rain','marine'].includes(key);
+}
 const opticalLegend = {
   land:['#826084','Природная суша'],
   ocean:['#285975','Океан'],
@@ -115,7 +118,7 @@ const layers = {
   day: ['Дневная поверхность · города и дороги', 'Дневной обзор. Поселения и сухопутные коридоры взяты из модели 3290 года. Размеры следов застройки и ширина дорог условны.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,opticalLegend.road]],
   night: ['Ночная поверхность · города и дороги', 'Ночной обзор всей поверхности. Яркость огней зависит от населения. Проложенные в модели сухопутные коридоры проявляются слабее огней поселений.', [opticalLegend.light,['#997043','Условная подсветка коридора','line']]],
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
-  relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 400 × 200.', [['#59a8d1','Глубины около 1200 м'],['#a6d4eb','Мелководье около 200 м'],['#9cc17c','Низменности около 250 м'],['#ded29a','Возвышенности около 750 м'],['#d1b07b','Плато около 1500 м']]],
+  relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 800 × 400.', [['#59a8d1','Глубины около 1200 м'],['#a6d4eb','Мелководье около 200 м'],['#9cc17c','Низменности около 250 м'],['#ded29a','Возвышенности около 750 м'],['#d1b07b','Плато около 1500 м']]],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
   drainage: ['Реки и водосборы', 'Цветом выделены 15 крупнейших водосборов по площади. Кружки показывают их выходы к морю.', [['#b6caba','Крупный бассейн'],['#e7dfc9','Прочий бассейн'],['#296980','Русло','line'],['#2d6370','Выход к морю','dot']]],
   temperature: ['Средняя годовая температура', 'Рабочая модель средней годовой температуры на суше и над океаном. Учитывает широту, высоту и удалённость от берега. Среднее по поверхности около +20 °C.', temperatureStops.map(([,color,label])=>[color,label])],
@@ -433,7 +436,7 @@ function flatTexture(key) {
   flatTextures.set(key,target);
   return target;
 }
-function drawGlobe(w,h) {
+function drawCPU(w,h) {
   const scale=Math.min(1,780/Math.max(w,h));
   const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
   if (sphere.width!==width||sphere.height!==height) {
@@ -466,6 +469,103 @@ function drawGlobe(w,h) {
     }
   }
   sphereContext.putImageData(image,0,0);
+  return sphere;
+}
+
+// Full-resolution orthographic projection, equivalent to Borea's shader
+// with equal-area latitude sampling for the Tsremin raster.
+function createGlobeRenderer() {
+  const target=document.createElement('canvas');
+  const gl=target.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:false});
+  if (!gl) return null;
+  const program=gl.createProgram();
+  function attach(type,source) {
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);
+    gl.deleteShader(shader);
+  }
+  attach(gl.VERTEX_SHADER,`attribute vec2 position;
+    void main(){gl_Position=vec4(position,0.0,1.0);}`);
+  attach(gl.FRAGMENT_SHADER,`
+    precision highp float;
+    uniform vec2 size;
+    uniform float radius, yaw, pitch, atmosphere;
+    uniform sampler2D atlas;
+    const float TAU=6.28318530718;
+    void main() {
+      vec2 p=(gl_FragCoord.xy-size*.5)/radius;
+      float r=dot(p,p);
+      if(r>=1.0) discard;
+      float z=sqrt(1.0-r), c=cos(pitch), s=sin(pitch);
+      float y=clamp(p.y*c+z*s,-1.0,1.0);
+      float u=fract((yaw+atan(p.x,z*c-p.y*s))/TAU+.5);
+      vec3 color=texture2D(atlas, vec2(u,(1.0-y)*.5)).rgb;
+      float edge=atmosphere*(1.0-z)*(1.0-z);
+      float light=mix(1.0,clamp(.42+.75*dot(vec3(p,z),vec3(-.46,.34,.82)),.22,1.0),atmosphere);
+      color=color*light*(1.0-.25*edge)+vec3(20.0,43.0,74.0)*(edge/255.0);
+      gl_FragColor=vec4(color,clamp((1.0-sqrt(r))*radius,0.0,1.0));
+    }`);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const position=gl.getAttribLocation(program,'position');
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+  const uniform=Object.fromEntries(['size','radius','yaw','pitch','atmosphere','atlas']
+    .map(name=>[name,gl.getUniformLocation(program,name)]));
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(uniform.atlas,0);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  let uploaded;
+  target.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    scheduleDraw();
+  });
+  target.addEventListener('webglcontextrestored',()=>{
+    globeRenderer=undefined;
+    scheduleDraw();
+  });
+  return function render(texture,width,height,radius,smooth) {
+    if(gl.isContextLost()||texture.width>limit||texture.height>limit) return null;
+    if(target.width!==width) target.width=width;
+    if(target.height!==height) target.height=height;
+    if(uploaded!==texture) {
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,texture);
+      const filter=smooth?gl.LINEAR:gl.NEAREST;
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+      uploaded=texture;
+    }
+    gl.viewport(0,0,width,height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(uniform.size,width,height);
+    gl.uniform1f(uniform.radius,radius);
+    gl.uniform1f(uniform.yaw,view.longitude);
+    gl.uniform1f(uniform.pitch,view.latitude);
+    gl.uniform1f(uniform.atmosphere,Number(view.layer==='space'));
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    return target;
+  };
+}
+let globeRenderer;
+function drawGlobe(w,h) {
+  if(globeRenderer===undefined) {
+    try { globeRenderer=createGlobeRenderer(); }
+    catch(error) { console.warn('Tsremin WebGL fallback',error);globeRenderer=null; }
+  }
+  const width=globeCanvas.width, height=globeCanvas.height;
+  const smooth=continuousTexture(view.layer);
+  const gpu=globeRenderer?.(images.get(view.layer),width,height,frame.radius*Math.min(width/w,height/h),smooth);
+  const image=gpu||drawCPU(w,h);
+  globeCanvas.dataset.renderer=gpu?'webgl':'canvas';
   globeContext.imageSmoothingEnabled=true;
   const {cx:cxScreen,cy:cyScreen,radius:radiusScreen}=frame;
   function rings(front) {
@@ -488,7 +588,7 @@ function drawGlobe(w,h) {
     globeContext.fillStyle=halo;
     globeContext.fillRect(cx-radius*1.07,cy-radius*1.07,radius*2.14,radius*2.14);
   }
-  globeContext.drawImage(sphere,0,0,w,h);
+  globeContext.drawImage(image,0,0,w,h);
   if(view.layer==='space') rings(true);
 }
 function drawLayer(ctx, project, subdivision, showSelection) {
@@ -727,7 +827,7 @@ function draw() {
     view.x=Math.max(-limitX,Math.min(limitX,view.x));
     view.y=Math.max(-limitY,Math.min(limitY,view.y));
     frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
-    globeContext.imageSmoothingEnabled=false;
+    globeContext.imageSmoothingEnabled=continuousTexture(view.layer);
     globeContext.drawImage(flatTexture(view.layer),frame.left,frame.top,100*scale,50*scale);
     drawLayer(ctx,projected,.75,true);
   }

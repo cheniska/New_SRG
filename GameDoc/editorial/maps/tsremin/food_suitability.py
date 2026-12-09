@@ -29,7 +29,7 @@ def food_suitability(model, temperature):
     chord, _ = cKDTree(positions[near_water.ravel()]).query(positions)
     water_distance = separation(chord).reshape(land.shape)
     dy, dx = np.gradient(model['elevation'])
-    regular = dry & (np.hypot(dx, dy) <= 65) & (temp >= 16) & (model['precipitation'] >= .85)
+    regular = dry & (np.hypot(dx, dy) * (model['width'] / 400) <= 65) & (temp >= 16) & (model['precipitation'] >= .85)
     historic = dry & (field_distance <= 150) & (water_distance <= 225)
 
     result = np.zeros(land.shape, dtype='u1')
