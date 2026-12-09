@@ -13,13 +13,13 @@
     <div><span class="eyebrow">NEW SRG / ПЛАНЕТОЛОГИЯ / 3290</span><h1>Црэмин</h1></div>
     <span class="badge">Рабочий атлас</span>
   </header>
-  <p class="intro">Вращайте планету и исследуйте физические карты, макрорегионы и пригодность территорий для расселения.</p>
+  <p class="intro">Вращайте планету и переключайте физические, хозяйственные, исторические и орбитальные карты Црэмина.</p>
   <div class="controls">
     <label>Карта<select id="layer" disabled></select></label>
     <label id="historyFilter" hidden>Исторический срез<select id="historyEra"></select></label>
-    <label>Экспорт PNG<select id="resolution">
+    <label>Разрешение<select id="resolution">
       <option value="1536">1536 × 768</option>
-      <option value="3072">3072 × 1536 (масштабирование)</option>
+      <option value="3072">3072 × 1536</option>
     </select></label>
     <label class="grid-toggle"><input id="grid" type="checkbox" checked> Координатная сетка</label>
   </div>
@@ -47,7 +47,7 @@
   </div>
   <div class="foot">
     <a id="articleLink" href="../../../../wiki/race_sinapty.html#tsremin-atlas" target="_top">← Статья о ндзераках</a>
-    <span>Рабочая модель · сетка 400 × 200</span>
+    <span>Рабочая модель · тематическая сетка 400 × 200</span>
   </div>
   <noscript><p>Для вращения глобуса требуется JavaScript.</p></noscript>
 </main>
@@ -90,9 +90,32 @@ const trunkStyles = {
   hub:['#7c3c4f','Ядро агломерации','dot'],
   port:['#165971','Узел выхода к морскому плечу','diamond'],
 };
+const foodClasses = [
+  ['#243f55','Прочая морская акватория'],
+  ['#477e91','Мелководье, пригодное для проверки'],
+  ['#60c2ae','Приоритетное мелководье для гидрофитов'],
+  ['#d6cdb9','Прочая суша'],
+  ['#b2ba8a','Ровные влажные земли, кандидаты наземных культур'],
+  ['#996096','Участки у горячих полей и водотоков'],
+  ['#91b6c8','Озёрная котловина'],
+];
+const opticalKeys = new Set(['space','surface','day','night']);
+const opticalLegend = {
+  land:['#826084','Природная суша'],
+  ocean:['#285975','Океан'],
+  clouds:['#e8e5e3','Иллюстративная облачность'],
+  rings:['#beaa93','Кольца · условная геометрия','line'],
+  city:['#adb0a7','Поселения','dot'],
+  road:['#979289','Сухопутные связи','line'],
+  light:['#ffd18c','Условные огни поселений','dot'],
+};
 const layers = {
+  space: ['Вид из космоса · с атмосферой', 'Атмосферное рассеяние, условная облачность и кольца. Геометрия колец иллюстративна.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.clouds,opticalLegend.rings]],
+  surface: ['Природная поверхность · без атмосферы', 'Природный покров и детализация рельефа. Текстура построена на основании рабочей географии.', [opticalLegend.land,opticalLegend.ocean]],
+  day: ['Дневная поверхность · города и дороги', 'Дневной обзор. Поселения и сухопутные коридоры взяты из модели 3290 года. Размеры следов застройки и ширина дорог условны.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,opticalLegend.road]],
+  night: ['Ночная поверхность · города и дороги', 'Ночной обзор всей поверхности. Яркость огней зависит от населения. Проложенные в модели сухопутные коридоры проявляются слабее огней поселений.', [opticalLegend.light,['#997043','Условная подсветка коридора','line']]],
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
-  relief: ['Физическая карта высот и глубин', 'Высоты суши и глубины моря по общей шкале уровня моря.', [['#59a8d1','Глубины около 1200 м'],['#a6d4eb','Мелководье около 200 м'],['#9cc17c','Низменности около 250 м'],['#ded29a','Возвышенности около 750 м'],['#d1b07b','Плато около 1500 м']]],
+  relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 400 × 200.', [['#59a8d1','Глубины около 1200 м'],['#a6d4eb','Мелководье около 200 м'],['#9cc17c','Низменности около 250 м'],['#ded29a','Возвышенности около 750 м'],['#d1b07b','Плато около 1500 м']]],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
   drainage: ['Реки и водосборы', 'Цветом выделены 15 крупнейших водосборов по площади. Кружки показывают их выходы к морю.', [['#b6caba','Крупный бассейн'],['#e7dfc9','Прочий бассейн'],['#296980','Русло','line'],['#2d6370','Выход к морю','dot']]],
   temperature: ['Средняя годовая температура', 'Рабочая модель средней годовой температуры на суше и над океаном. Учитывает широту, высоту и удалённость от берега. Среднее по поверхности около +20 °C.', temperatureStops.map(([,color,label])=>[color,label])],
@@ -112,6 +135,7 @@ const layers = {
   density: ['Абсолютная плотность населения', 'Жителей на км² всей равновеликой ячейки. Население агломераций распределено по условным ареалам.', [...censusScales.density,['#86b8ca','Озёрная котловина'],['#223c4a','Море']]],
   basinWater: ['Бытовой водоспрос по бассейнам', 'Бытовая подача, мм в пересчёте на площадь водосбора за местный год. Расчёт при 120 л на жителя за 24 часа. Нажмите на бассейн, чтобы увидеть население, межень и сценарий 72 часов без подачи.', [...censusScales.basinWater,['#223c4a','Море']]],
   history: ['Исторические очаги', '', []],
+  food: ['Пригодность для производства пищи', 'Основное сырьё рациона дают гидрофиты мелководий. На суше показаны возможные площадки выращивания культур и районы раннего одомашнивания у горячих полей. Метки обозначают рабочие центры переработки. Урожайность и границы действующих хозяйств открыты.', [...foodClasses,resourceSymbols.food]],
   resources: ['Ресурсы и хозяйственные узлы', 'Рабочая схема. Низины отмечают районы, подходящие для проверки осадочных пород. Геотермальные выходы и центры переработки показаны как кандидаты.', [['#ddc69b','Осадочные низины-кандидаты'],['#e7dfc9','Прочая суша'],...Object.values(resourceSymbols),['#223c4a','Море']]],
   inland: ['Речные и внутренние площадки', 'Индекс учитывает доступ к водотокам в сухой период, расчленённость рельефа и высоту. Сравнение на планетарной сетке.', []],
   coastal: ['Прибрежные площадки', 'Индекс учитывает близость берега, воду и рельеф. Глубина у причала и защищённость гавани проверяются отдельно.', []],
@@ -139,8 +163,8 @@ const globeContext = globeCanvas.getContext('2d');
 const grid = byId('grid');
 const historyEra = byId('historyEra');
 const ctx = canvas.getContext('2d');
-const initialRotation = {longitude:-Math.PI/2, latitude:.16};
-const view = {projection:'globe', ...initialRotation, layer:'geography', zoom:1, x:0, y:0, selection:null};
+const initialRotation = {longitude:-Math.PI/2, latitude:.25};
+const view = {projection:'globe', ...initialRotation, layer:'geography', zoom:1, x:0, y:0, selection:null, textureWidth:1536};
 const images = new Map();
 const textures = new Map();
 const sphere = document.createElement('canvas');
@@ -152,10 +176,11 @@ const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Физическая география': ['geography', 'relief', 'tectonic'],
   'Климат и гидрография': ['temperature', 'rain', 'cover', 'drainage', 'dry', 'lakes', 'marine'],
-  'Ресурсы и хозяйство': ['resources', 'basinWater'],
+  'Ресурсы и хозяйство': ['resources', 'food', 'basinWater'],
   'Расселение': ['agglomerations', 'majorCities', 'mediumCities', 'smallSettlements', 'density', 'inland', 'coastal', 'thermal'],
   'Транспорт': ['trunk', 'localAccess', 'localSupply'],
   'История и регионы': ['history', 'regions'],
+  'Виды поверхности': ['space', 'surface', 'day', 'night'],
 };
 
 function decodeBytes(encoded) {
@@ -176,8 +201,109 @@ function byHeight(stops, height) {
   const [a,low]=stops[high-1], [b,upper]=stops[high];
   return gradient([low,upper],(height-a)/(b-a));
 }
+function renderDetail(key, width) {
+  const height=width/2, canvas=document.createElement('canvas');
+  canvas.width=width;
+  canvas.height=height;
+  const painter=canvas.getContext('2d');
+  const mask=document.createElement('canvas');
+  mask.width=width;
+  mask.height=height;
+  const coast=mask.getContext('2d');
+  for (const polygon of model.coasts) {
+    coast.beginPath();
+    for (const [i,[x,y]] of polygon.entries()) {
+      coast[i?'lineTo':'moveTo'](width*x/100,height*(1-y/50));
+    }
+    coast.closePath();
+    coast.fill();
+  }
+  const land=coast.getImageData(0,0,width,height).data;
+  const image=painter.createImageData(width,height), pixels=image.data;
+  const relief=key==='relief';
+  const baseCover=[[34,76,103],[111,75,116],[82,61,103],[117,91,100],
+                   [128,107,99],[89,97,111]];
+  const depth=palettes.reliefDepth, elevation=palettes.elevation;
+  const heights=new Float32Array(width*height);
+  const plate=new Uint8Array(width*height);
+  const cos=new Float32Array(height);
+  const band=new Float32Array(height);
+  const mix=(a,b,t)=>a+(b-a)*t;
+  function noise(nx,ny,seed) {
+    const field=new Float32Array(nx*(ny+1));
+    for (let i=0;i<field.length;i++) {
+      seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+      field[i]=(seed>>>0)/4294967296;
+    }
+    for (const row of [0,ny]) field.fill(field[row*nx],row*nx,(row+1)*nx);
+    return (u,v)=>{
+      const x=((u%1+1)%1)*nx, y=Math.min(1,Math.max(0,v))*ny;
+      const i=Math.floor(x), j=Math.min(ny-1,Math.floor(y));
+      const fx=x-i, fy=y-j, a=fx*fx*(3-2*fx), b=fy*fy*(3-2*fy), next=(i+1)%nx;
+      return mix(mix(field[j*nx+i],field[j*nx+next],a),mix(field[(j+1)*nx+i],field[(j+1)*nx+next],a),b);
+    };
+  }
+  const broad=noise(37,19,11709), hills=noise(114,57,84315), texture=noise(342,171,63839);
+  const cloud0=noise(14,7,73285), cloud1=noise(46,23,14982), cloud2=noise(128,64,63801);
+  const hAt=(row,col)=>data.surface.getInt16(2*(row*model.width+col),true);
+  for (let y=0;y<height;y++) {
+    const yy=1-(y+.5)/height, sourceY=Math.max(0,Math.min(model.height-1,yy*model.height-.5));
+    const a=Math.floor(sourceY), b=Math.min(model.height-1,a+1), v=sourceY-a;
+    band[y]=Math.asin(2*yy-1)/Math.PI+.5;
+    cos[y]=Math.max(.25,Math.cos((band[y]-.5)*Math.PI));
+    for (let x=0;x<width;x++) {
+      const k=y*width+x, u=(x+.5)/width, sourceX=u*model.width-.5, col=Math.floor(sourceX);
+      const c=(col+model.width)%model.width, e=(c+1)%model.width, f=sourceX-col;
+      const z=mix(mix(hAt(a,c),hAt(a,e),f),mix(hAt(b,c),hAt(b,e),f),v);
+      const cell=Math.round(sourceY)*model.width+(Math.round(sourceX)+model.width)%model.width;
+      const wet=land[4*k+3]<128;
+      plate[k]=wet?0:data.cover[cell]||4;
+      const rough=110*(broad(u,band[y])-.5)+78*(hills(u+.004*Math.sin(24*band[y]),band[y])-.5)
+        +30*(texture(u,band[y])-.5);
+      const cut=22*Math.max(0,1-7*Math.abs(hills(u,band[y])-.5));
+      heights[k]=wet?Math.max(-2000,Math.min(-3,z+rough*.36)):
+        Math.min(2321,Math.max(3,z+Math.min(1,Math.max(0,z)/160)*(rough-cut)));
+    }
+  }
+  for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+    const k=y*width+x, i=k*4, z=heights[k], u=(x+.5)/width, v=band[y];
+    const left=heights[y*width+(x+width-1)%width], right=heights[y*width+(x+1)%width];
+    const up=heights[Math.max(0,y-1)*width+x], down=heights[Math.min(height-1,y+1)*width+x];
+    const dx=Math.sign(left)===Math.sign(right)?(right-left)/cos[y]:0;
+    const dy=Math.sign(up)===Math.sign(down)?(down-up)*cos[y]:0;
+    const shade=Math.tanh((dx+dy)*width/(1536*44));
+    const grain=texture(u,v)-.5, macro=broad(u,v)-.5;
+    const shore=Math.exp(z/260);
+    let color;
+    if (relief) {
+      color=byHeight(z<0?depth:elevation,z).map(c=>c*(1+(z<0?.12:.23)*shade));
+    } else {
+      const source=baseCover[plate[k]];
+      const rock=Math.max(0,Math.min(1,(z-350)/1800));
+      color=z<0?[20+27*shore,48+61*shore,75+57*shore]:
+        source.map((c,j)=>mix(c,[147,129,120][j],.7*rock)*(1+.3*shade+.24*grain+.3*macro));
+      if(key==='space') {
+        const warp=cloud0(u,v)-.5;
+        const field=.55*cloud1(u+warp*.13+.04*Math.sin(v*28),v+warp*.07)+
+          .3*cloud0(u+.04*Math.sin(v*14),v)+.15*cloud2(u,v);
+        const alpha=Math.max(0,Math.min(.92,(field-.48)*4));
+        color=color.map((c,j)=>mix(c+[2,5,11][j],[239,235,229][j]+14*grain,alpha));
+      }
+      if(key==='night') color=color.map((c,j)=>c*.14+[2,3,7][j]);
+    }
+    pixels[i]=color[0];pixels[i+1]=color[1];pixels[i+2]=color[2];pixels[i+3]=255;
+  }
+  painter.putImageData(image,0,0);
+  return {canvas,pixels};
+}
 function background(key) {
   if (images.has(key)) return images.get(key);
+  if (key==='relief'||opticalKeys.has(key)) {
+    const {canvas,pixels}=renderDetail(key,view.textureWidth);
+    images.set(key,canvas);
+    textures.set(key,pixels);
+    return canvas;
+  }
   const raster = document.createElement('canvas');
   raster.width=model.width; raster.height=model.height;
   const painter=raster.getContext('2d');
@@ -189,6 +315,7 @@ function background(key) {
   const householdPalette=censusScales.basinWater.map(([color])=>rgb(color));
   const lakeColor=rgb('#86b8ca');
   const coverPalette=coverTypes.map(([color])=>rgb(color));
+  const foodPalette=foodClasses.map(([color])=>rgb(color));
   const heatPalette=temperatureStops.map(([limit,color])=>[limit*10,rgb(color)]);
   for (let row=0; row<model.height; row++) {
     for (let col=0; col<model.width; col++) {
@@ -200,6 +327,8 @@ function background(key) {
         color=heatPalette.find(([limit])=>celsiusTenths<=limit)[1];
       } else if (key==='cover') {
         color=coverPalette[data.cover[index]];
+      } else if (key==='food') {
+        color=foodPalette[data.food[index]];
       } else if (height<0) {
         if (key==='relief') color=byHeight(palettes.reliefDepth,height);
         else if (key==='marine') color=gradient(palettes.depth,-height/850);
@@ -294,21 +423,25 @@ function flatTexture(key) {
   const texture=background(key), target=document.createElement('canvas');
   target.width=texture.width;target.height=texture.height;
   const painter=target.getContext('2d');
+  const image=painter.createImageData(target.width,target.height), pixels=image.data;
+  const source=textures.get(key), stride=target.width*4;
   for(let row=0;row<target.height;row++){
     const sourceRow=Math.floor((1-Math.cos((row+.5)*Math.PI/target.height))*target.height/2);
-    painter.drawImage(texture,0,sourceRow,target.width,1,0,row,target.width,1);
+    pixels.set(source.subarray(sourceRow*stride,(sourceRow+1)*stride),row*stride);
   }
+  painter.putImageData(image,0,0);
   flatTextures.set(key,target);
   return target;
 }
 function drawGlobe(w,h) {
-  const scale=Math.min(1,570/Math.max(w,h));
+  const scale=Math.min(1,780/Math.max(w,h));
   const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
   if (sphere.width!==width||sphere.height!==height) {
     sphere.width=width;sphere.height=height;
   }
   const image=sphereContext.createImageData(width,height);
   const pixels=image.data, source=textures.get(view.layer);
+  const texture=images.get(view.layer);
   const radius=frame.radius*scale,cx=frame.cx*scale,cy=frame.cy*scale;
   const startX=Math.max(0,Math.floor(cx-radius)),endX=Math.min(width,Math.ceil(cx+radius));
   const startY=Math.max(0,Math.floor(cy-radius)),endY=Math.min(height,Math.ceil(cy+radius));
@@ -320,16 +453,43 @@ function drawGlobe(w,h) {
       const z=Math.sqrt(front), sinLatitude=v*frame.cos+z*frame.sin;
       const longitude=view.longitude+Math.atan2(u,z*frame.cos-v*frame.sin);
       const fraction=longitude/fullTurn+.5;
-      const sourceX=Math.floor((fraction-Math.floor(fraction))*model.width);
-      const sourceY=Math.max(0,Math.min(model.height-1,Math.floor((1-sinLatitude)*model.height/2)));
-      const from=(sourceY*model.width+sourceX)*4,to=(y*width+x)*4;
-      pixels[to]=source[from];pixels[to+1]=source[from+1];
-      pixels[to+2]=source[from+2];pixels[to+3]=255;
+      const sourceX=Math.floor((fraction-Math.floor(fraction))*texture.width);
+      const sourceY=Math.max(0,Math.min(texture.height-1,Math.floor((1-sinLatitude)*texture.height/2)));
+      const from=(sourceY*texture.width+sourceX)*4,to=(y*width+x)*4;
+      const atmospheric=view.layer==='space';
+      const edge=atmospheric?(1-z)**2:0;
+      const light=atmospheric?Math.max(.22,Math.min(1,.42+.75*(-.46*u+.34*v+.82*z))):1;
+      pixels[to]=source[from]*light*(1-.25*edge)+20*edge;
+      pixels[to+1]=source[from+1]*light*(1-.25*edge)+43*edge;
+      pixels[to+2]=source[from+2]*light*(1-.25*edge)+74*edge;
+      pixels[to+3]=255;
     }
   }
   sphereContext.putImageData(image,0,0);
   globeContext.imageSmoothingEnabled=true;
+  const {cx:cxScreen,cy:cyScreen,radius:radiusScreen}=frame;
+  function rings(front) {
+    const tilt=Math.sin(view.latitude), a=tilt>=0?0:Math.PI;
+    for(const [ratio,alpha,weight] of [[1.38,.19,1],[1.47,.34,4],[1.57,.22,6],[1.69,.13,2]]){
+      const size=radiusScreen*ratio;
+      globeContext.strokeStyle='rgba(195,177,150,'+alpha+')';
+      globeContext.lineWidth=Math.max(.5,radiusScreen*weight/280);
+      globeContext.beginPath();
+      globeContext.ellipse(cxScreen,cyScreen,size,Math.max(1,size*Math.abs(tilt)),0,
+        front?a:0,front?a+Math.PI:fullTurn);
+      globeContext.stroke();
+    }
+  }
+  if(view.layer==='space'){
+    rings(false);
+    const {cx,cy,radius}=frame;
+    const halo=globeContext.createRadialGradient(cx,cy,radius*.98,cx,cy,radius*1.065);
+    halo.addColorStop(0,'#527ba8b5');halo.addColorStop(.42,'#456da052');halo.addColorStop(1,'#456da000');
+    globeContext.fillStyle=halo;
+    globeContext.fillRect(cx-radius*1.07,cy-radius*1.07,radius*2.14,radius*2.14);
+  }
   globeContext.drawImage(sphere,0,0,w,h);
+  if(view.layer==='space') rings(true);
 }
 function drawLayer(ctx, project, subdivision, showSelection) {
   function line(points,color,width=1,dash=[],closed=false) {
@@ -366,6 +526,32 @@ function drawLayer(ctx, project, subdivision, showSelection) {
     const width=ctx.measureText(text).width;
     ctx.fillStyle='#102630';ctx.fillRect(px+6,py-18,width+8,17);
     ctx.fillStyle='#f0eee2';ctx.textBaseline='middle';ctx.fillText(text,px+10,py-9);
+  }
+  if (opticalKeys.has(view.layer)) {
+    if(view.layer==='day'||view.layer==='night'){
+      const night=view.layer==='night', color=night?'#a8783a62':'#8c8980b0';
+      for(const route of [...model.trunkRoutes.roads,...model.majorCities.map(city=>city.primary)]) {
+        line(route.points,color,night?.85:1.15);
+      }
+      for(const site of [...model.smallSettlements,...model.mediumCities,...model.majorCities,...model.agglomerations]){
+        const [px,py,visible]=project(site.x,site.y);
+        if(!visible) continue;
+        const size=Math.max(.35,Math.min(5,.35+(site.population/170000)**.32*.54));
+        ctx.beginPath();
+        if(night){
+          ctx.shadowColor='#ffad57';
+          ctx.shadowBlur=site.population>=200000?size*2:0;
+          ctx.fillStyle=site.population>=200000?'#ffd18c':'#d3995b9c';
+          ctx.arc(px,py,size*.64,0,fullTurn);
+        } else {
+          ctx.fillStyle=site.population>=200000?'#adb0a7':'#9d968080';
+          ctx.ellipse(px,py,size*1.25,size*.76,-.22,0,fullTurn);
+        }
+        ctx.fill();
+      }
+      ctx.shadowBlur=0;
+    }
+    return;
   }
   if (grid.checked) {
     for(let degrees=-60;degrees<=60;degrees+=30){
@@ -437,6 +623,12 @@ function drawLayer(ctx, project, subdivision, showSelection) {
       const port=ports.includes(site.id);
       mark(site.x,site.y,trunkStyles[port?'port':'hub'][0],port?'diamond':'circle',port?5:3.5);
       if (port||site===active) tag(site.id,site.x,site.y);
+    }
+  }
+  if (view.layer==='food') {
+    for (const site of model.resources.anchors.filter(site=>site.kind==='food')) {
+      mark(site.x,site.y,resourceSymbols.food[0],'circle',4);
+      tag(site.id,site.x,site.y);
     }
   }
   if (view.layer==='resources') {
@@ -524,7 +716,7 @@ function draw() {
   background(view.layer);
   ctx.save();
   if (view.projection==='globe') {
-    frame={cx:w/2,cy:h/2,radius:Math.min(w,h)*.46*view.zoom,
+    frame={cx:w/2,cy:h/2,radius:Math.min(w,h)*.46*view.zoom*(view.layer==='space'?.63:1),
            cos:Math.cos(view.latitude),sin:Math.sin(view.latitude)};
     drawGlobe(w,h);
     ctx.beginPath();ctx.arc(frame.cx,frame.cy,frame.radius,0,fullTurn);ctx.clip();
@@ -547,6 +739,22 @@ function draw() {
   byId('zoomOut').disabled=view.zoom<=(view.projection==='globe'?.65:1);
   byId('zoomIn').disabled=view.zoom>=8;
 }
+async function mapPng(blob, description) {
+  // Put a UTF-8 map description in iTXt before the first image data.
+  // This preserves the 2:1 raster for use as a texture.
+  const text=new TextEncoder().encode('Description\0\0\0\0\0'+description);
+  const bytes=new Uint8Array(text.length+12), chunk=new DataView(bytes.buffer);
+  chunk.setUint32(0,text.length);
+  bytes.set([105,84,88,116],4);
+  bytes.set(text,8);
+  let crc=-1;
+  for (const byte of bytes.subarray(4,-4)) {
+    crc^=byte;
+    for(let i=0;i<8;i++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  chunk.setUint32(bytes.length-4,(crc^-1)>>>0);
+  return new Blob([blob.slice(0,33),bytes,blob.slice(33)],{type:'image/png'});
+}
 function downloadMap() {
   if (!model) return;
   const width=Number(byId('resolution').value);
@@ -561,9 +769,15 @@ function downloadMap() {
   drawLayer(painter,(x,y)=>flatProjection(exportFrame,x,y),.75,false);
   const layer=view.layer;
   const slice=layer==='history'?historyEra.value:'3290';
-  out.toBlob(blob=>{
+  const units={relief:'метры',marine:'метры',temperature:'°C',rain:'% от среднего по суше',
+    dry:'% от типового стока',density:'жителей на км² ячейки',basinWater:'мм за местный год',
+    localAccess:'км эквивалента',trunk:'километры'};
+  const description=[layers[layer][0],byId('stats').textContent,byId('note').textContent,
+    units[layer]||'',...Array.from(byId('legend').querySelectorAll('.key'),el=>el.textContent)]
+    .filter(Boolean).join(' · ');
+  out.toBlob(async blob=>{
     if (!blob) return;
-    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    const url=URL.createObjectURL(await mapPng(blob,description)),link=document.createElement('a');
     link.href=url;link.download='tsremin-'+layer+'-'+slice+'-'+width+'.png';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   },'image/png');
@@ -581,6 +795,7 @@ function setPoint(x,y) {
     view.layer==='mediumCities'?model.mediumCities:
     view.layer==='history'?historicalSlice().sites:
     view.layer==='resources'?[...model.fields,...model.resources.anchors]:
+    view.layer==='food'?model.resources.anchors.filter(site=>site.kind==='food'):
     ['smallSettlements','localSupply'].includes(view.layer)?model.smallSettlements:[];
   const [px,py]=projected(x,y);
   let nearestDistance=10, p;
@@ -594,7 +809,10 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if (view.layer==='cover') {
+  if (view.layer==='food') {
+    title=p?p.id+' · '+p.name:foodClasses[data.food[i]][1];
+    note=p?p.description:note+' Пригодность по рабочей модели.';
+  } else if (view.layer==='cover') {
     title=coverTypes[data.cover[i]][1];
     note+=' Потенциальный покров по рабочей модели.';
   } else if (p && view.layer==='trunk') {
@@ -727,6 +945,9 @@ function changeLayer(key) {
     : key==='basinWater'?'Водосборов в модели: '+format.format(model.basinWater.basins.length-1)
     : era?era.label+' · '+era.period
     : name;
+  const detail=key==='relief'||opticalKeys.has(key);
+  byId('grid').disabled=opticalKeys.has(key);
+  byId('resolution').options[1].textContent=detail?'3072 × 1536 · HD':'3072 × 1536 · масштаб экспорта';
   byId('note').textContent=era?era.description:description;
   byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{
     const item=document.createElement('span'),chip=document.createElement('i');
@@ -786,6 +1007,18 @@ fullscreenButton.addEventListener('click',async ()=>{
 });
 grid.addEventListener('change',draw);
 byId('downloadTexture').addEventListener('click',downloadMap);
+function changeResolution() {
+  const width=Number(byId('resolution').value);
+  if(width===view.textureWidth) return;
+  view.textureWidth=width;
+  for(const key of ['relief',...opticalKeys]){
+    images.delete(key);
+    textures.delete(key);
+    flatTextures.delete(key);
+  }
+  draw();
+}
+byId('resolution').addEventListener('change',changeResolution);
 canvas.addEventListener('wheel',event=>{
   if (!model) return;
   event.preventDefault();
@@ -862,6 +1095,7 @@ async function start() {
   const metres=decodeBytes(model.surface);
   data={surface:new DataView(metres.buffer),
     cover:decodeBytes(model.cover),
+    food:decodeBytes(model.food),
     temperature:new DataView(decodeBytes(model.temperature).buffer), resourceLowlands:decodeBytes(model.resources.lowlands),
     people:new DataView(decodeBytes(model.density.people).buffer),
     basinWater:new DataView(decodeBytes(model.basinWater.index).buffer), localAccess:new DataView(decodeBytes(model.localAccess.cost).buffer), basins:decodeBytes(model.basins),
@@ -874,7 +1108,10 @@ async function start() {
   for (const [key,era] of eras) historyEra.append(new Option(era.label,key));
   const slice=search.get('slice');
   historyEra.value=Object.hasOwn(model.history.eras,slice)?slice:eras[0][0];
-  if (search.get('resolution')==='high') byId('resolution').value='3072';
+  if (search.get('resolution')==='high') {
+    byId('resolution').value='3072';
+    view.textureWidth=3072;
+  }
   const showExample=requested==='localSupply' && search.get('focus')==='example';
   if (showExample && view.projection==='globe') {
     const [x,y]=model.supplyExample.port;
