@@ -68,6 +68,8 @@ const layers = {
   majorCities: ['Крупные города и связи', 'Выберите крупный город. Карта покажет основной сухопутный коридор до агломерации и обход через другую агломерацию. Длины округлены до 10 км.', [['#327383','Крупный город','dot'],['#813d29','Ядро агломерации','dot'],['#216b81','Основной коридор','line'],['#98552c','Обходной коридор','dash']]],
   mediumCities: ['Средние города', 'Выберите средний город, чтобы увидеть рабочую сухопутную связь с ближайшим по модели крупным городом или агломерацией.', [['#695386','Средний город','dot'],['#327383','Крупный город','dot'],['#813d29','Ядро агломерации','dot'],['#695386','Подъезд к старшему узлу','line']]],
   localAccess: ['Доступ к городской сети', 'Условная стоимость пути по сухопутной сетке. Километры эквивалента учитывают расстояние и перепад высот. Морские и воздушные связи открыты для дальнейшей проверки.', [[accessColors[0],'До 250 км экв.'],[accessColors[1],'250–600 км экв.'],[accessColors[2],'Дальше 600 км экв.'],[accessColors[3],'Сухопутного пути нет'],[accessColors[4],'Озёрная котловина'],['#223c4a','Море']]],
+  smallSettlements: ['Малые города и поселения', 'Малые города, посёлки и малые постоянные поселения. Метка открывает население и расчётную связь с узлом снабжения.', [['#865742','Малый город и посёлок','dot'],['#638052','Малое постоянное поселение','dot']]],
+  localSupply: ['Снабжение малых поселений', 'Сухопутные связи и кандидаты на морское или воздушное снабжение. Нажмите на поселение, чтобы увидеть принимающий узел и длину плеча.', [['#638052','Сухопутный подвоз','dot'],['#247787','Морское плечо','dot'],['#b15338','Воздушный кандидат','dot']]],
   inland: ['Речные и внутренние площадки', 'Индекс учитывает доступ к водотокам в сухой период, расчленённость рельефа и высоту. Сравнение на планетарной сетке.', []],
   coastal: ['Прибрежные площадки', 'Индекс учитывает близость берега, воду и рельеф. Глубина у причала и защищённость гавани проверяются отдельно.', []],
   thermal: ['Геотермальные площадки', 'Индекс учитывает расстояние до предполагаемых выходов, доступ к воде и рельеф. Запасы и мощность источника остаются открытыми.', []]
@@ -105,7 +107,7 @@ let model, data, frame;
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Природа и физическая география': ['geography', 'relief', 'tectonic', 'drainage', 'rain', 'dry', 'lakes', 'marine'],
-  'Регионы и расселение': ['regions', 'agglomerations', 'majorCities', 'mediumCities', 'localAccess', 'inland', 'coastal', 'thermal']
+  'Регионы и расселение': ['regions', 'agglomerations', 'majorCities', 'mediumCities', 'localAccess', 'smallSettlements', 'localSupply', 'inland', 'coastal', 'thermal']
 };
 
 function decodeBytes(encoded) {
@@ -347,6 +349,24 @@ function drawLayer(ctx, project, subdivision, showSelection) {
     for (const city of model.mediumCities) mark(city.x,city.y,'#695386','circle',2.4);
     if (active) tag(active.id,active.x,active.y);
   }
+  if (['smallSettlements','localSupply'].includes(view.layer)) {
+    const supply=view.layer==='localSupply';
+    const active=showSelection && view.selection
+      && model.smallSettlements.find(site=>site.x===view.selection[0]&&site.y===view.selection[1]);
+    for (const site of model.smallSettlements) {
+      const color=supply?{land:'#638052',sea:'#247787',air:'#b15338'}[site.access]
+        : site.tier==='small'?'#865742':'#638052';
+      const size=supply && site.access!=='land'?3.5:site.tier==='small'?2.4:1.35;
+      mark(site.x,site.y,color,'circle',size);
+    }
+    if (active) {
+      if (supply && active.port) {
+        mark(...active.port,'#247787','diamond',4.5);
+        tag('Принимающий береговой узел',...active.port);
+      }
+      tag(active.id,active.x,active.y);
+    }
+  }
   if (view.layer==='agglomerations') {
     for (const site of model.agglomerations) {
       mark(site.x,site.y,'#813d29','circle',5);
@@ -444,7 +464,8 @@ function setPoint(x,y) {
     view.layer==='marine'?[...model.passages,...model.mouths]:
     view.layer==='agglomerations'?model.agglomerations:
     view.layer==='majorCities'?model.majorCities:
-    view.layer==='mediumCities'?model.mediumCities:[];
+    view.layer==='mediumCities'?model.mediumCities:
+    ['smallSettlements','localSupply'].includes(view.layer)?model.smallSettlements:[];
   const [px,py]=projected(x,y);
   let nearestDistance=10, p;
   for (const item of features) {
@@ -457,7 +478,13 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if (p && ['majorCities','mediumCities'].includes(view.layer)) {
+  if (p && ['smallSettlements','localSupply'].includes(view.layer)) {
+    view.selection=[p.x,p.y];
+    title=p.id+' · '+(p.tier==='small'?'Малый город или посёлок':'Малое постоянное поселение');
+    const transport={land:'Сухопутная связь',sea:'Морское плечо и сухопутный подвоз',air:'Воздушный кандидат'};
+    note=format.format(p.population)+' жителей · '+p.region+'. '+transport[p.access]+' до '+p.hub+
+      ' · около '+format.format(p.km)+' км.';
+  } else if (p && ['majorCities','mediumCities'].includes(view.layer)) {
     view.selection=[p.x,p.y];
     title=p.id+' · '+p.name;
     const distance=route=>route.hub+' ('+format.format(route.km)+' км)';
@@ -510,6 +537,7 @@ function changeLayer(key) {
     : key in data.suitability?suitabilityLegend:defaultLegend;
   const sites=model.agglomerations;
   const coverage=model.localAccess.coverage.planet.after;
+  const supplyCount=mode=>Object.values(model.localSupply).reduce((sum,tier)=>sum+(tier[mode]||0),0);
   byId('stats').textContent=key==='agglomerations'
     ? 'Ядра агломераций: '+sites.length+' · '+format.format(sites.reduce((sum,site)=>sum+site.population,0))+' жителей'
     : key==='majorCities'?'Крупные города: '+model.majorCities.length+' · '+
@@ -518,6 +546,10 @@ function changeLayer(key) {
       format.format(model.mediumCities.reduce((sum,city)=>sum+city.population,0))+' жителей'
     : key==='localAccess'?(100*coverage.within600/coverage.dryCells).toFixed(1).replace('.',',')+
       '% суши до 600 км экв. · '+format.format(coverage.disconnected)+' ячеек без пути'
+    : key==='smallSettlements'?format.format(model.smallSettlements.length)+' малых поселений · '+
+      format.format(model.smallSettlements.reduce((sum,site)=>sum+site.population,0))+' жителей'
+    : key==='localSupply'?'Сухопутный подвоз: '+format.format(supplyCount('land'))+
+      ' · морские кандидаты: '+supplyCount('sea')+' · воздушные кандидаты: '+supplyCount('air')
     : name;
   byId('note').textContent=description;
   byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{

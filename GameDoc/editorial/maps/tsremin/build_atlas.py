@@ -12,6 +12,7 @@ import numpy as np
 
 from major_cities import major_cities
 from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
+from small_settlements import local_settlements
 from regional_model import REGIONS, regional_layers
 
 
@@ -126,6 +127,7 @@ diagnostics = {
 hubs = agglomerations(proposal, region_grid, suitability)
 cities = major_cities(proposal, model, region_grid, suitability, hubs)
 medium, local_access, coverage = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
+settlements, local_supply = local_settlements(proposal, model, region_grid, suitability, hubs + cities + medium)
 payload = {
     'width': width, 'height': height, 'surface': pack(surface), 'basins': pack(basins),
     'regions': pack(region_grid),
@@ -134,6 +136,8 @@ payload = {
     'agglomerations': hubs,
     'majorCities': cities,
     'mediumCities': medium,
+    'smallSettlements': settlements,
+    'localSupply': local_supply,
     'localAccess': {
         'cost': pack(local_access), 'unitKm': COST_UNIT_KM, 'limits': ACCESS_LIMITS,
         'noConnection': NO_CONNECTION, 'coverage': coverage,
