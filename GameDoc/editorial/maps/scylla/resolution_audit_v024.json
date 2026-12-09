@@ -1,0 +1,527 @@
+{
+  "resolution": [
+    3072,
+    1536
+  ],
+  "reference": [
+    1536,
+    768
+  ],
+  "checksum": "4dbae755",
+  "counts": {
+    "open": 55077,
+    "all_open": 53970,
+    "landMismatch": 587,
+    "mixedLandWater": 1857,
+    "landAllLand": 89640,
+    "landMixed": 4120,
+    "landSettlementNowWater": 1802,
+    "isolated": 1295,
+    "previousIsolatedStillIsolated": 1295,
+    "oldIsolated_mixedLandWater": 254,
+    "all_isolated": 1132,
+    "oldIsolated_all_isolated": 1132,
+    "previousIsolatedNowLand": 91,
+    "landAllWater": 5
+  },
+  "population": {
+    "open": 577015359,
+    "all_open": 571953044,
+    "landMismatch": 2940318,
+    "mixedLandWater": 10494403,
+    "landAllLand": 815461596,
+    "landMixed": 84515528,
+    "landSettlementNowWater": 49937816,
+    "isolated": 20044323,
+    "previousIsolatedStillIsolated": 20044323,
+    "oldIsolated_mixedLandWater": 2891025,
+    "all_isolated": 17552553,
+    "oldIsolated_all_isolated": 17552553,
+    "previousIsolatedNowLand": 399255,
+    "landAllWater": 22876
+  },
+  "regions": [
+    {
+      "region": 1,
+      "counts": {
+        "landMixed": 1068,
+        "landAllLand": 15531,
+        "landSettlementNowWater": 460,
+        "open": 17905,
+        "all_open": 17703,
+        "mixedLandWater": 291,
+        "landMismatch": 83,
+        "isolated": 28,
+        "previousIsolatedStillIsolated": 28,
+        "oldIsolated_mixedLandWater": 7,
+        "all_isolated": 22,
+        "oldIsolated_all_isolated": 22,
+        "previousIsolatedNowLand": 1
+      },
+      "population": {
+        "landMixed": 22453157,
+        "landAllLand": 155046843,
+        "landSettlementNowWater": 13695755,
+        "open": 231546349,
+        "all_open": 230521869,
+        "mixedLandWater": 1424027,
+        "landMismatch": 373351,
+        "isolated": 580300,
+        "previousIsolatedStillIsolated": 580300,
+        "oldIsolated_mixedLandWater": 26983,
+        "all_isolated": 554104,
+        "oldIsolated_all_isolated": 554104,
+        "previousIsolatedNowLand": 787
+      }
+    },
+    {
+      "region": 2,
+      "counts": {
+        "open": 7040,
+        "all_open": 6891,
+        "landAllLand": 21549,
+        "landMixed": 1070,
+        "landSettlementNowWater": 557,
+        "mixedLandWater": 338,
+        "isolated": 1181,
+        "previousIsolatedStillIsolated": 1181,
+        "oldIsolated_mixedLandWater": 174,
+        "all_isolated": 1052,
+        "oldIsolated_all_isolated": 1052,
+        "landMismatch": 60,
+        "previousIsolatedNowLand": 45
+      },
+      "population": {
+        "open": 83108058,
+        "all_open": 82508360,
+        "landAllLand": 209046248,
+        "landMixed": 35953752,
+        "landSettlementNowWater": 26952058,
+        "mixedLandWater": 3214619,
+        "isolated": 16558538,
+        "previousIsolatedStillIsolated": 16558538,
+        "oldIsolated_mixedLandWater": 2475895,
+        "all_isolated": 14277021,
+        "oldIsolated_all_isolated": 14277021,
+        "landMismatch": 333404,
+        "previousIsolatedNowLand": 194378
+      }
+    },
+    {
+      "region": 3,
+      "counts": {
+        "landAllLand": 26681,
+        "landSettlementNowWater": 4,
+        "landMixed": 6
+      },
+      "population": {
+        "landAllLand": 169918969,
+        "landSettlementNowWater": 77669,
+        "landMixed": 81031
+      }
+    },
+    {
+      "region": 4,
+      "counts": {
+        "landAllLand": 12705,
+        "landMixed": 1027,
+        "open": 12205,
+        "all_open": 11933,
+        "landMismatch": 278,
+        "mixedLandWater": 578,
+        "landSettlementNowWater": 403,
+        "isolated": 86,
+        "previousIsolatedStillIsolated": 86,
+        "oldIsolated_mixedLandWater": 54,
+        "all_isolated": 58,
+        "oldIsolated_all_isolated": 58,
+        "previousIsolatedNowLand": 26
+      },
+      "population": {
+        "landAllLand": 141592103,
+        "landMixed": 10907897,
+        "open": 130968979,
+        "all_open": 129401604,
+        "landMismatch": 1125536,
+        "mixedLandWater": 2876968,
+        "landSettlementNowWater": 2354303,
+        "isolated": 2905485,
+        "previousIsolatedStillIsolated": 2905485,
+        "oldIsolated_mixedLandWater": 345039,
+        "all_isolated": 2721428,
+        "oldIsolated_all_isolated": 2721428,
+        "previousIsolatedNowLand": 160982
+      }
+    },
+    {
+      "region": 5,
+      "counts": {
+        "open": 2802,
+        "all_open": 2753,
+        "landMixed": 279,
+        "landAllLand": 4006,
+        "landSettlementNowWater": 85,
+        "mixedLandWater": 85,
+        "landMismatch": 36,
+        "landAllWater": 5,
+        "previousIsolatedNowLand": 1,
+        "oldIsolated_mixedLandWater": 1
+      },
+      "population": {
+        "open": 37043018,
+        "all_open": 36851034,
+        "landMixed": 3658033,
+        "landAllLand": 43819091,
+        "landSettlementNowWater": 2101142,
+        "mixedLandWater": 648966,
+        "landMismatch": 456982,
+        "landAllWater": 22876,
+        "previousIsolatedNowLand": 2640,
+        "oldIsolated_mixedLandWater": 2640
+      }
+    },
+    {
+      "region": 6,
+      "counts": {
+        "open": 5948,
+        "all_open": 5749,
+        "landMismatch": 107,
+        "mixedLandWater": 306,
+        "landAllLand": 5941,
+        "landMixed": 512,
+        "landSettlementNowWater": 239,
+        "previousIsolatedNowLand": 18,
+        "oldIsolated_mixedLandWater": 18
+      },
+      "population": {
+        "open": 54490390,
+        "all_open": 53703762,
+        "landMismatch": 509610,
+        "mixedLandWater": 1296238,
+        "landAllLand": 67717789,
+        "landMixed": 4782211,
+        "landSettlementNowWater": 2175320,
+        "previousIsolatedNowLand": 40468,
+        "oldIsolated_mixedLandWater": 40468
+      }
+    },
+    {
+      "region": 7,
+      "counts": {
+        "open": 3271,
+        "all_open": 3035,
+        "landAllLand": 3227,
+        "mixedLandWater": 259,
+        "landMixed": 158,
+        "landSettlementNowWater": 54,
+        "landMismatch": 23
+      },
+      "population": {
+        "open": 27358565,
+        "all_open": 26466415,
+        "landAllLand": 28320553,
+        "mixedLandWater": 1033585,
+        "landMixed": 6679447,
+        "landSettlementNowWater": 2581569,
+        "landMismatch": 141435
+      }
+    },
+    {
+      "region": 8,
+      "counts": {
+        "open": 5906,
+        "all_open": 5906
+      },
+      "population": {
+        "open": 12500000,
+        "all_open": 12500000
+      }
+    }
+  ],
+  "waterComponents": 64,
+  "occupiedComponents": [
+    {
+      "id": 44,
+      "count": 1148,
+      "population": 16307915,
+      "areaKm2": 88658.15484387989
+    },
+    {
+      "id": 52,
+      "count": 45,
+      "population": 2630895,
+      "areaKm2": 5609.8228107347595
+    },
+    {
+      "id": 23,
+      "count": 28,
+      "population": 580300,
+      "areaKm2": 3837.8241372959105
+    },
+    {
+      "id": 51,
+      "count": 41,
+      "population": 274590,
+      "areaKm2": 6522.2391145226875
+    },
+    {
+      "id": 43,
+      "count": 25,
+      "population": 210904,
+      "areaKm2": 3111.8104375305475
+    },
+    {
+      "id": 46,
+      "count": 4,
+      "population": 29885,
+      "areaKm2": 500.0045816380415
+    },
+    {
+      "id": 50,
+      "count": 4,
+      "population": 9834,
+      "areaKm2": 760.0236907112949
+    }
+  ],
+  "mismatchSamples": [
+    {
+      "lo": -17.9296875,
+      "la": 68.0859375,
+      "count": 2,
+      "population": 1428,
+      "region": 6,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "open",
+        "land"
+      ]
+    },
+    {
+      "lo": -18.8671875,
+      "la": 67.8515625,
+      "count": 1,
+      "population": 2464,
+      "region": 6,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "open",
+        "land"
+      ]
+    },
+    {
+      "lo": -18.6328125,
+      "la": 67.8515625,
+      "count": 1,
+      "population": 2579,
+      "region": 6,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": -21.2109375,
+      "la": 67.6171875,
+      "count": 1,
+      "population": 1968,
+      "region": 6,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": -16.2890625,
+      "la": 67.6171875,
+      "count": 1,
+      "population": 662,
+      "region": 6,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": 132.5390625,
+      "la": 39.7265625,
+      "count": 3,
+      "population": 19569,
+      "region": 1,
+      "environment": 3,
+      "neighbors": [
+        "open",
+        "land",
+        "open",
+        "land"
+      ]
+    },
+    {
+      "lo": 132.5390625,
+      "la": 39.4921875,
+      "count": 6,
+      "population": 34341,
+      "region": 1,
+      "environment": 3,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": 132.0703125,
+      "la": 39.0234375,
+      "count": 4,
+      "population": 73834,
+      "region": 1,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "open",
+        "land"
+      ]
+    },
+    {
+      "lo": 43.7109375,
+      "la": 38.5546875,
+      "count": 4,
+      "population": 8504,
+      "region": 1,
+      "environment": 3,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": 44.8828125,
+      "la": 38.5546875,
+      "count": 5,
+      "population": 101491,
+      "region": 1,
+      "environment": 3,
+      "neighbors": [
+        "open",
+        "open",
+        "open",
+        "land"
+      ]
+    },
+    {
+      "lo": 45.1171875,
+      "la": 38.5546875,
+      "count": 3,
+      "population": 15281,
+      "region": 1,
+      "environment": 3,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": 45.3515625,
+      "la": 38.5546875,
+      "count": 1,
+      "population": 693,
+      "region": 1,
+      "environment": 3,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    },
+    {
+      "lo": 130.8984375,
+      "la": 38.3203125,
+      "count": 1,
+      "population": 2339,
+      "region": 1,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "open",
+        "land"
+      ]
+    },
+    {
+      "lo": 41.1328125,
+      "la": 34.8046875,
+      "count": 1,
+      "population": 787,
+      "region": 1,
+      "environment": 4,
+      "neighbors": [
+        "isolated",
+        "land",
+        "isolated",
+        "land"
+      ]
+    },
+    {
+      "lo": -39.4921875,
+      "la": 33.8671875,
+      "count": 8,
+      "population": 27582,
+      "region": 6,
+      "environment": 4,
+      "neighbors": [
+        "open",
+        "open",
+        "land",
+        "land"
+      ]
+    }
+  ],
+  "landFraction": 0.1200872069276633,
+  "shelfFraction": 0.3500891503550898,
+  "meanDepth": 3576.619364378012,
+  "baseline": {
+    "thresholds": [
+      0.47933333333333294,
+      -0.12333333333333307,
+      -0.1633333333333331,
+      -0.20333333333333314,
+      -0.28066666666666684,
+      -0.5393333333333334,
+      -1.8820000000000001,
+      -4.999333333333333
+    ],
+    "stats": {
+      "count": 150724,
+      "population": 1500000000,
+      "invalid": 0,
+      "discrepancies": 0,
+      "anchors": 136,
+      "majorOverlap": 0,
+      "checksum": "4dbae755"
+    },
+    "landFraction": 0.12015062403873626,
+    "shelfFraction": 0.35010442756366705,
+    "meanDepth": 3576.874382715458,
+    "waterComponents": 59
+  },
+  "method": "Fixed census cell-centre; direct sampled HD cell plus four subcells of each original cell. All counts are census units, not unique cells. Mixed classes are diagnostics, not relocation."
+}
