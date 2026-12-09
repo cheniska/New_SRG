@@ -34,7 +34,7 @@ let md=part.replace(/^<a id="[^"]+"><\/a>\s*/,'').replace(/<!-- section-status: 
 const tech=isTop&&((d.race&&['biology','architecture','homeworld','technology'].includes(id))||['reference_gipersfera.md','reference_spravochnik_sistem.md'].includes(d.file));
 if(d.file==='race_grondary.md'&&id==='homeworld'){body+=boreaAtlas;toc+='<a href="#borea-atlas">Атлас Бореи</a>';}
 if(d.file==='race_sinapty.md'&&id==='homeworld'){
-  body+='<section id="tsremin-atlas" class="article-section"><h2>Атлас Црэмина</h2><p>Рабочий срез 3290 года. Физические карты, макрорегионы и пригодность территорий.</p><p><a href="tsremin-atlas.html">Открыть атлас</a> · <a href="tsremin-atlas.html?view=regions">Макрорегионы и демографические бюджеты</a> · <a href="tsremin-atlas.html?view=agglomerations">Крупнейшие агломерации</a></p></section>';
+  body+='<section id="tsremin-atlas" class="article-section"><h2>Атлас Црэмина</h2><p>Рабочий срез 3290 года. Физические карты, макрорегионы и пригодность территорий.</p><p><a href="tsremin-atlas.html">Открыть атлас</a> · <a href="tsremin-atlas.html?view=regions">Макрорегионы и демографические бюджеты</a> · <a href="tsremin-atlas.html?view=agglomerations">Крупнейшие агломерации</a> · <a href="tsremin-atlas.html?view=majorCities">Крупные города и связи</a></p></section>';
   toc+='<a href="#tsremin-atlas">Атлас Црэмина</a>';
 }
 
