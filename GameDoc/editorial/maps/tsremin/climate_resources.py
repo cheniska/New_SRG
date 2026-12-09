@@ -3,6 +3,8 @@
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 
+from major_cities import globe_positions, separation
+
 
 def climate_resources(model, sites):
     land = model['land']
@@ -34,3 +36,26 @@ def climate_resources(model, sites):
         anchors.append({**{key: site[key] for key in ('id', 'name', 'x', 'y')},
                         'kind': kind, 'description': description})
     return np.rint(temperature * 10).astype('<i2'), lowlands.astype('u1'), anchors
+
+
+def natural_cover(model, temperature):
+    """Classify potential habitat by model climate, terrain, and hot springs."""
+    land = model['land']
+    height = model['elevation']
+    rain = model['precipitation']
+    warm_lowland = land & (height <= 650) & (temperature >= 180)
+    wet_lowland = land & (height <= 450) & (rain >= 1.10) & (temperature >= 165)
+    cover = np.zeros(land.shape, dtype='u1')
+    cover[land] = 4
+    cover[warm_lowland & (rain >= .85)] = 1
+    cover[wet_lowland] = 2
+    positions = globe_positions(model)
+    for _, point in model['fields'].values():
+        row, col = model['raster_cell'](point)
+        origin = positions[row * model['width'] + col]
+        near = separation(np.linalg.norm(positions - origin, axis=1)).reshape(land.shape) <= 100
+        cover[land & near] = 3
+    cover[land & (model['lake_classes'] > 0)] = 5
+    assert np.array_equal(cover > 0, land)
+    assert np.isin(cover, [1, 2])[warm_lowland].mean() > .5
+    return cover
