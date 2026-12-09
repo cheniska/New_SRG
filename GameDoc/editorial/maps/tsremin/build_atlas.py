@@ -116,6 +116,24 @@ def agglomerations(proposal, region_grid, suitability):
     return sites
 
 
+def historical_geography(fields, urban, region_grid):
+    source = json.loads((directory / 'historical_geography.json').read_text(encoding='utf-8'))
+    assert set(source['regions']) == {values[0] for values in REGIONS.values()}
+    points = {site['id']: (site['name'], site['x'], site['y']) for site in urban}
+    points.update({field['name']: (field['name'], field['x'], field['y']) for field in fields})
+    for era in source['eras'].values():
+        sites = {}
+        for ref, kind, description in era['sites']:
+            name, x, y = points[ref]
+            cell = model['raster_cell']((x, y))
+            assert land[cell] and ref not in sites and kind in ('port', 'valley', 'school', 'industry'), ref
+            sites[ref] = dict(id=ref, name=name, x=x, y=y, kind=kind, description=description,
+                              region=REGIONS[region_grid[cell]][0])
+        era['sites'] = list(sites.values())
+        era['links'] = [[[sites[ref]['x'], sites[ref]['y']] for ref in pair] for pair in era['links']]
+    return source
+
+
 proposal = json.loads((directory / 'population_budget_3290.json').read_text(encoding='utf-8'))
 budgets = population_budgets(proposal)
 region_grid, suitability, counts = regional_layers(model)
@@ -141,6 +159,7 @@ payload = {
     'mediumCities': medium,
     'smallSettlements': settlements,
     'localSupply': local_supply,
+    'history': historical_geography(fields, hubs + cities, region_grid),
     'density': {'people': pack(people), 'cellAreaKm2': cell_area},
     'basinWater': {**water, 'index': pack(water_grid)},
     'localAccess': {

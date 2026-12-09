@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Атлас Црэмина · New SRG</title>
 <link rel="stylesheet" href="../../../../wiki-site/borea-globe.css">
+<style>#historyFilter[hidden]{display:none}</style>
 </head>
 <body>
 <main class="atlas">
@@ -15,6 +16,7 @@
   <p class="intro">Вращайте планету и исследуйте физические карты, макрорегионы и пригодность территорий для расселения.</p>
   <div class="controls">
     <label>Карта<select id="layer" disabled></select></label>
+    <label id="historyFilter" hidden>Исторический срез<select id="historyEra"></select></label>
     <label>Экспорт PNG<select id="resolution">
       <option value="1536">1536 × 768</option>
       <option value="3072">3072 × 1536 (масштабирование)</option>
@@ -60,6 +62,12 @@ const censusScales = {
   basinWater: [['#e3dfd1','0'],['#e1f1f7','До 0,25'],['#bbdeeb','0,25–1'],['#81bedc','1–5'],
     ['#4c91c5','5–20'],['#275c9f','Свыше 20']],
 };
+const historySymbols = {
+  valley:['#926535','Речной и внутренний очаг','dot'],
+  port:['#287482','Береговой узел','dot'],
+  school:['#845789','Кандидат храмовой общины или школы','diamond'],
+  industry:['#a34b2c','Производственный или перевалочный центр','diamond'],
+};
 const layers = {
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
   relief: ['Физическая карта высот и глубин', 'Высоты суши и глубины моря по общей шкале уровня моря.', [['#59a8d1','Глубины около 1200 м'],['#a6d4eb','Мелководье около 200 м'],['#9cc17c','Низменности около 250 м'],['#ded29a','Возвышенности около 750 м'],['#d1b07b','Плато около 1500 м']]],
@@ -78,6 +86,7 @@ const layers = {
   localSupply: ['Снабжение малых поселений', 'Сухопутные связи и кандидаты на морское или воздушное снабжение. Нажмите на поселение, чтобы увидеть принимающий узел и длину плеча.', [['#638052','Сухопутный подвоз','dot'],['#247787','Морское плечо','dot'],['#b15338','Воздушный кандидат','dot']]],
   density: ['Абсолютная плотность населения', 'Жителей на км² всей равновеликой ячейки. Население агломераций распределено по условным ареалам.', [...censusScales.density,['#86b8ca','Озёрная котловина'],['#223c4a','Море']]],
   basinWater: ['Бытовой водоспрос по бассейнам', 'Бытовая подача, мм в пересчёте на площадь водосбора за 365 суток. Расчёт при 120 л на жителя в сутки. Нажмите на бассейн, чтобы увидеть население, межень и сценарий трёх суток без подачи.', [...censusScales.basinWater,['#223c4a','Море']]],
+  history: ['Исторические очаги', '', []],
   inland: ['Речные и внутренние площадки', 'Индекс учитывает доступ к водотокам в сухой период, расчленённость рельефа и высоту. Сравнение на планетарной сетке.', []],
   coastal: ['Прибрежные площадки', 'Индекс учитывает близость берега, воду и рельеф. Глубина у причала и защищённость гавани проверяются отдельно.', []],
   thermal: ['Геотермальные площадки', 'Индекс учитывает расстояние до предполагаемых выходов, доступ к воде и рельеф. Запасы и мощность источника остаются открытыми.', []]
@@ -102,6 +111,7 @@ const layerSelect = byId('layer');
 const globeCanvas = byId('globe');
 const globeContext = globeCanvas.getContext('2d');
 const grid = byId('grid');
+const historyEra = byId('historyEra');
 const ctx = canvas.getContext('2d');
 const initialRotation = {longitude:-Math.PI/2, latitude:.16};
 const view = {projection:'globe', ...initialRotation, layer:'geography', zoom:1, x:0, y:0, selection:null};
@@ -115,6 +125,7 @@ let model, data, frame;
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Природа и физическая география': ['geography', 'relief', 'tectonic', 'drainage', 'rain', 'dry', 'lakes', 'marine'],
+  'История': ['history'],
   'Регионы и расселение': ['regions', 'agglomerations', 'majorCities', 'mediumCities', 'localAccess', 'smallSettlements', 'localSupply', 'density', 'basinWater', 'inland', 'coastal', 'thermal']
 };
 
@@ -156,9 +167,9 @@ function background(key) {
       if (height<0) {
         if (key==='relief') color=byHeight(palettes.reliefDepth,height);
         else if (key==='marine') color=gradient(palettes.depth,-height/850);
-        else if (key==='geography') color=geographyOcean;
+        else if (key==='geography'||key==='history') color=geographyOcean;
         else color=[34,60,74];
-      } else if (key==='geography') {
+      } else if (key==='geography'||key==='history') {
         color=geographyLand;
       } else if (key==='density') {
         const population=data.people.getUint32(index*4,true)/model.density.cellAreaKm2;
@@ -210,6 +221,9 @@ function accessCost(index) {
 }
 function basinAt(index) {
   return model.basinWater.basins[data.basinWater.getUint16(index*2,true)];
+}
+function historicalSlice() {
+  return model.history.eras[historyEra.value];
 }
 function projected(x,y) {
   if (view.projection==='flat') {
@@ -389,6 +403,15 @@ function drawLayer(ctx, project, subdivision, showSelection) {
       tag(active.id,active.x,active.y);
     }
   }
+  if (view.layer==='history') {
+    const era=historicalSlice();
+    for (const link of era.links) line(link,'#687482',1.3,[5,3]);
+    for (const site of era.sites) {
+      const [color,,shape]=historySymbols[site.kind];
+      mark(site.x,site.y,color,shape==='diamond'?'diamond':'circle',4.5);
+      tag(site.id,site.x,site.y);
+    }
+  }
   if (view.layer==='agglomerations') {
     for (const site of model.agglomerations) {
       mark(site.x,site.y,'#813d29','circle',5);
@@ -470,10 +493,11 @@ function downloadMap() {
   const exportFrame={left:0,top:0,scale:1536/100};
   drawLayer(painter,(x,y)=>flatProjection(exportFrame,x,y),.75,false);
   const layer=view.layer;
+  const slice=layer==='history'?historyEra.value:'3290';
   out.toBlob(blob=>{
     if (!blob) return;
     const url=URL.createObjectURL(blob),link=document.createElement('a');
-    link.href=url;link.download='tsremin-'+layer+'-3290-'+width+'.png';link.click();
+    link.href=url;link.download='tsremin-'+layer+'-'+slice+'-'+width+'.png';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   },'image/png');
 }
@@ -487,6 +511,7 @@ function setPoint(x,y) {
     view.layer==='agglomerations'?model.agglomerations:
     view.layer==='majorCities'?model.majorCities:
     view.layer==='mediumCities'?model.mediumCities:
+    view.layer==='history'?historicalSlice().sites:
     ['smallSettlements','localSupply'].includes(view.layer)?model.smallSettlements:[];
   const [px,py]=projected(x,y);
   let nearestDistance=10, p;
@@ -500,7 +525,11 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if (p && ['smallSettlements','localSupply'].includes(view.layer)) {
+  if (p && view.layer==='history') {
+    view.selection=[p.x,p.y];
+    title=p.id+' · '+p.name;
+    note=p.description+' Современный макрорегион: '+p.region+'.';
+  } else if (p && ['smallSettlements','localSupply'].includes(view.layer)) {
     view.selection=[p.x,p.y];
     title=p.id+' · '+(p.tier==='small'?'Малый город или посёлок':'Малое постоянное поселение');
     const transport={land:'Сухопутная связь',sea:'Морское плечо и сухопутный подвоз',air:'Воздушный кандидат'};
@@ -554,7 +583,8 @@ function setPoint(x,y) {
     const budget=model.populationBudgets[code];
     title=name;
     note=code+' · рабочая квота на 3290 год: '+format.format(budget.people)+
-      ' жителей и '+format.format(budget.units)+' единиц расселения. Координаты уточняются.';
+      ' жителей и '+format.format(budget.units)+' единиц расселения. '+
+      model.history.regions[code].economy+' '+model.history.regions[code].continuity;
   } else if (altitude>0 && view.layer in data.suitability) {
     const score=data.suitability[view.layer][i];
     note=score?'Рабочая пригодность: '+score+' из 100.':'Точка за пределами области оценки.';
@@ -573,9 +603,13 @@ function setPoint(x,y) {
 function changeLayer(key) {
   view.layer=key;
   layerSelect.value=key;
+  const era=key==='history'?historicalSlice():null;
+  byId('historyFilter').hidden=!era;
   const [name,description,defaultLegend]=layers[key];
   const legend=key==='regions'
     ? Object.values(model.regionNames).map(([code,label,color])=>[color,code+' · '+label])
+    : era?[...new Set(era.sites.map(site=>site.kind))].map(kind=>historySymbols[kind])
+        .concat(era.links.length?[['#687482','Схематическая связь','dash']]:[])
     : key in data.suitability?suitabilityLegend:defaultLegend;
   const sites=model.agglomerations;
   const coverage=model.localAccess.coverage.planet.after;
@@ -595,8 +629,9 @@ function changeLayer(key) {
       ' · морские кандидаты: '+supplyCount('sea')+' · воздушные кандидаты: '+supplyCount('air')
     : key==='density'?format.format(totalPopulation)+' жителей · '+format.format(Math.round(model.density.cellAreaKm2))+' км² на ячейку'
     : key==='basinWater'?'Водосборов в модели: '+format.format(model.basinWater.basins.length-1)
+    : era?era.label+' · '+era.period
     : name;
-  byId('note').textContent=description;
+  byId('note').textContent=era?era.description:description;
   byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{
     const item=document.createElement('span'),chip=document.createElement('i');
     item.className='key';
@@ -635,6 +670,11 @@ for (const [label,keys] of Object.entries(layerGroups)) {
   layerSelect.append(group);
 }
 layerSelect.addEventListener('change',()=>changeLayer(layerSelect.value));
+historyEra.addEventListener('change',()=>{
+  view.selection=null;
+  byId('selection').hidden=true;
+  changeLayer('history');
+});
 byId('zoomIn').addEventListener('click',()=>zoomBy(1.2));
 byId('zoomOut').addEventListener('click',()=>zoomBy(1/1.2));
 function reset() {
@@ -730,6 +770,10 @@ async function start() {
     suitability:Object.fromEntries(Object.entries(model.suitability).map(([key,value])=>[key,decodeBytes(value)]))};
   const search=new URLSearchParams(location.search),requested=search.get('view');
   view.projection=search.get('projection')==='map'?'flat':'globe';
+  const eras=Object.entries(model.history.eras);
+  for (const [key,era] of eras) historyEra.append(new Option(era.label,key));
+  const slice=search.get('slice');
+  historyEra.value=Object.hasOwn(model.history.eras,slice)?slice:eras[0][0];
   if (search.get('resolution')==='high') byId('resolution').value='3072';
   changeLayer(Object.hasOwn(layers,requested)?requested:'geography');
   layerSelect.disabled=false;
