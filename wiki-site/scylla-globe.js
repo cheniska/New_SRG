@@ -588,7 +588,7 @@ function selectResolution(mode){if(mode==='high'&&!HD)HD=detailedTerrain(3072);v
 
 /* HD land drainage; area-weighted runoff, independent of legacy coastal salinity. */
 function detailedHydrology(d){
- const {w,h,z,noiseField,water}=d,n=w*h,step=360/w,scale=(720/w)**2;
+ const {w,h,z,noiseField,water}=d,n=w*h,step=360/w,scale=(720/w)**2;if(w!==2*h||z.length!==n||noiseField.length!==n||water.labels.length!==n)throw Error('Drainage requires a 2:1 global raster');
  const filled=new Float32Array(z),parent=new Int32Array(n).fill(-1),basin=new Int32Array(n).fill(-1),flow=new Float64Array(n),wet=new Float32Array(n),lake=new Uint8Array(n),seen=new Uint8Array(n);
  const order=new Int32Array(n),heap=new Int32Array(n);let size=0,used=0,landCells=0,sourceRunoff=0;
  const coord=k=>[-180+(k%w+.5)*step,90-(Math.floor(k/w)+.5)*step];
@@ -611,7 +611,7 @@ function detailedHydrology(d){
  if(z[p]<0){outlets.set(p,(outlets.get(p)||0)+flow[k]);let id=water.labels[p];receiver.set(id,(receiver.get(id)||0)+flow[k])}
  }
  const outletRunoff=[...outlets.values()].reduce((a,b)=>a+b,0),error=Math.abs(sourceRunoff-outletRunoff),oceanRunoff=receiver.get(water.main)||0,closedRunoff=outletRunoff-oceanRunoff;
- if(invalid||error>Math.max(1e-8,sourceRunoff*1e-10)||receiver.has(0))throw Error('HD drainage conservation or outlet failure');
+ if(invalid||error>Math.max(1e-8,sourceRunoff*1e-10)||receiver.has(0)||[...receiver.values()].some(v=>!Number.isFinite(v)||v<0))throw Error('HD drainage conservation or outlet failure');
  return {w,h,z,filled,parent,basin,flow,wet,lake,coord,index,riverCount,lakeCount,stats:{resolution:[w,h],landCells,routedLandCells:used,sourceRunoff,outletRunoff,conservationError:error,invalid,riverSegments:riverCount,lakeCandidateCells:lakeCount,lakeCandidateAreaKm2:lakeArea,maxFillM:maxFill,maxFlow,outletCount:outlets.size,receivingComponents:receiver.size,oceanRunoff,closedRunoff,receivers:[...receiver].map(([id,runoff])=>({id,open:id===water.main,runoff})).sort((a,b)=>b.runoff-a.runoff),units:'Equivalent 0.5 degree equatorial cells weighted by relative precipitation; not m3/s'}};
 }
 let HDHY=null;
