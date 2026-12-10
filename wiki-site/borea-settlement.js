@@ -19,7 +19,7 @@ globalThis.BoreaSettlement = (() => {
     ...Object.entries(roadStyles).map(([kind, [color]]) => [kind + 'Road', color]),
     ...densityColors.map((color, i) => ['density' + i, color]),
     ['selectedRoad', '#f4c643'], ['dayRoad', '#403f3c'], ['dayTown', '#55535c'],
-    ['nightRoad', '#b2824b'], ['nightTown', '#ffda94']
+    ['nightRoad', '#f4af62'], ['nightTown', '#ffda94']
   ]);
   const legends = {
     cities: types.map((kind, i) => [kind, kinds[kind], 'dot', 4 + i * 1.6]),
@@ -106,14 +106,9 @@ globalThis.BoreaSettlement = (() => {
     const candidatePaths=Object.fromEntries(['air','ice'].map(kind=>
       [kind,links[kind].map(({from,to})=>arc(byId.get(from),byId.get(to)))]
     ));
-    let litLandRoads;
-    function drawRoads(ctx,view,ratio,scale,mode,season,filter,selected,radius,coverage) {
-      const night=mode==='night', map=mode==='transport';
+    function drawRoads(ctx,view,ratio,scale,mode,season,filter,selected,radius) {
+      const night=mode==='night', map=mode==='transport',cover=mode==='cover';
       const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/radius;
-      if(night&&pixelsPerKm>=.16)litLandRoads??=Object.fromEntries(
-        Object.entries(landRoads).filter(([kind])=>kind==='trunk'||kind==='regional')
-          .map(([kind,paths])=>[kind,AtlasGeography.litRoads(radius,paths,coverage)])
-      );
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -121,7 +116,7 @@ globalThis.BoreaSettlement = (() => {
         AtlasGeography.strokeBatch(ctx,paths,view,{color,width:width*scale,dash:dash.map(d=>d*scale)},ratio);
       }
       if (!map || filter === 'all' || filter === 'land') {
-        for (const [kind, path] of Object.entries(night?litLandRoads??{}:landRoads)) {
+        for (const [kind, path] of Object.entries(landRoads)) {
           const [color, width, opacity] = roadStyles[kind];
           if (map) {
             ctx.globalAlpha = opacity;
@@ -129,8 +124,8 @@ globalThis.BoreaSettlement = (() => {
             ctx.globalAlpha = 1;
           }
           else {
-            const style=AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
-            if(style)stroke(path,style.color,style.width);
+            const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
+            if(style)AtlasGeography.strokeBatch(ctx,path,view,style,ratio);
           }
         }
       }

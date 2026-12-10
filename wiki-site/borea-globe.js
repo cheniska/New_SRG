@@ -8,7 +8,7 @@ const layer=$('layer'), season=$('season'), grid=$('grid');
 const transportMode=$('transportMode'), densityMode=$('densityMode');
 const riverContext=mode=>['geography','transport','cities'].includes(mode)||isPolitical(mode)||isHistorical(mode);
 let urbanFabric;
-const isSettlementMode=mode=>['transport','cities','population','space','day','night'].includes(mode);
+const isSettlementMode=mode=>isOptical(mode)||['transport','cities','population','cover'].includes(mode);
 const canSelectSettlement=mode=>mode==='transport'||mode==='cities';
 const fmt=value=>BoreaSettlement.format.format(value);
 const PI=Math.PI, RAD=PI/180, TAU=2*PI, W=planet.geography.modelWidth,H=W/2;
@@ -56,6 +56,7 @@ for(let j=0;j<H;j++){let lat=90-(j+.5)*180/H;lats[j]=lat;weights[j]=Math.cos(lat
  best=Math.min(best,d/(ir*ir))}
  scores[k]=best;if(best<=1)potentialWeight+=weights[j];
  }}
+const surfaceUse=AtlasGeography.surfaceUse;
 const C={
  land:'#f1ebd7', earth:'#f5f2e9', sea:'#badaed', north:'#deedf7',
  mild:'#f0bd73', cold:'#e4dfaa', tundra:'#bbced5', polar:'#e9eef4',
@@ -67,6 +68,7 @@ const C={
  plate:'#625d59', glacier:'#a4cae5', landSnow:'#f9faf7', dryLand:'#f1ebd7',
  seaPerennial:'#dae9f6', seaSeason:'#b8d7ee', waterOpen:'#6fb1d6',
  riverOpen:'#236a9c', riverFrozen:'#507eab', lakeOpen:'#3e94c3', lakeIce:'#bfdef4',
+ coverUrban:surfaceUse.urban[0], coverManaged:surfaceUse.managed[0], coverCorridor:surfaceUse.corridor[0],
  coverOasis:'#78a371', coverIce:'#a4cae5', coverSnow:'#f9faf7', coverRock:'#89848a', coverMoss:'#98637c',
  oasisNatural:'#537b55', nightDark:'#141a28', regionalUnknown:'#e4e0d9',
  majorCity:'#421f36', regionalCity:'#663954', smallCity:'#8b6177',
@@ -102,9 +104,10 @@ const oasisKey=['oasis','Кандидат естественного оазис�
 const peakKey=['summit','Редкая вершина выше 8,85 км','peak'];
 const reliefKey=AtlasScales.reliefLegend.map(([,label],i)=>['height'+i,label]);
 const coverTypes=[['sea','Море'],['coverOasis','Окрестность теплового оазиса'],['coverIce','Расчётный ледник'],['coverSnow','Сезонный снег'],['coverRock','Скалы и холодные высокоширотные поверхности'],['coverMoss','Потенциальная тундра кровяного мха']];
+const coverUseKeys=[['coverUrban',surfaceUse.urban[1]],['coverManaged',surfaceUse.managed[1]]];
 const naturalLegend=[['rock','Грунт, скалы и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Естественные оазисы']];
 const legends={
- cover:coverTypes,
+ cover:[...coverTypes,...coverUseKeys,['coverCorridor',surfaceUse.corridor[1],'line']],
  geography:[ground,ocean,northIce,['continentLabel','Номер материка','dot',14]],
  tectonics:[ground,ocean,northIce,['stable','Устойчивый массив'],['low','Низменность'],['mount','Горный пояс','line',3],
   ['converge','Сближение плит','line',2],['rift','Океанический рифт','line',2],['riftLand','Континентальный рифт','line',2],
@@ -120,7 +123,7 @@ const legends={
   ['riverOpen','Река','line',3],['riverOpen','Приток','line'],['riverFrozen','Замёрзшее русло','dash'],
   ['lakeOpen','Озёрный бассейн','oval'],['lakeIce','Замёрзший озёрный бассейн','oval'],['warmPatch','Оазис']],
  transport:[ground,ocean,northIce,...BoreaSettlement.legends.transport],
- surface:naturalLegend,
+ surface:[...naturalLegend,...coverUseKeys,['dayRoad','Дорога','line']],
  space:[...naturalLegend,['dayTown','Застройка'],['dayRoad','Дорога','line'],['cloud','Облака']],
  day:[...naturalLegend,['dayTown','Застройка'],['dayRoad','Дорога','line']],
  night:[['nightDark','Ночная поверхность'],['nightTown','Огни поселений','dot',7],['nightRoad','Дорожные коридоры','line']]
@@ -284,6 +287,8 @@ function textureFor(){
    ice:fmt(ice)+' ледовых осей потребности'
   })[transportMode.value],
   population:pop?fmt(settlement.populationTotals[densityMode.value])+' жителей · плотность в жителях на км²':'',
+  cover:'Покров и освоение · '+(overview?'лето на севере':season.options[season.selectedIndex].text),
+  surface:'Поверхность · без облаков и атмосферы',
   day:'Дневная поверхность · '+fmt(cities+rural)+' поселений и наземная сеть',
   night:'Ночная поверхность · огни '+fmt(cities+rural)+' поселений'
  };
@@ -292,10 +297,12 @@ function textureFor(){
   transport:'Подъезды показаны по ячейкам модели. Нажмите на карту или введите код посёлка или деревни, чтобы выделить подъезд к городу. Межматериковые кандидаты: '+air+' воздушных, '+sea+' сезонных морских и '+ice+' ледовых осей потребности.',
   population:'Плотность рассчитана по полной площади ячейки, включая воду в береговых ячейках.',
   day:'Ширина дорог и размеры поселений увеличены для читаемости.',
-  night:'Условный ночной вид всей поверхности. Яркость и размеры огней подобраны для читаемости.'
+  night:'Условный ночной вид сети. Межгородские дороги видны на обзорных масштабах, местные дороги и подъезды появляются при приближении.',
+  surface:'Сезонный покров, застройка и наземная сеть по модели 3290 года.',
+  cover:'Застройка и освоенные окрестности выделены по модели расселения. На ближних масштабах видны полосы сухопутной инфраструктуры.'
  };
- $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':mode==='cover'?'Потенциальный покров · '+(overview?'лето на севере':season.options[season.selectedIndex].text):'8 основных материков · 40% суши / 60% океана';
- $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?planet.tectonicLabel+' · '+planet.tectonics.summary+' Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':mode==='cover'?'Карта различает сезонный снег, ледники, модельную тундру и окрестности оазисов. Границы покрова предварительны.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
+ $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
+ $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?planet.tectonicLabel+' · '+planet.tectonics.summary+' Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
  $('downloadTexture').hidden=false;$('downloadView').hidden=false;if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
  requestDraw()
 }
@@ -303,29 +310,29 @@ canvas.style.visibility='hidden';
 function size(){return stage.getBoundingClientRect()}
 function radius(w,h){return Math.min(w,h)*.445*zoom}
 function syncSize(c,w,h){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
-function urbanCoverage(lon,lat){
- return onLand(lon,lat)?urbanFabric(lon,lat,heightAt):0;
-}
 function makeFrameSample(mode,phase){
  const optical=isOptical(mode),clouds=atmosphere.enabled()&&mode!=='night',overview=phase==='overview';
  const regional=isRegional(mode)?regionalSampler(mode):null;
  const population=mode==='population'?settlement.densitySampler(densityMode.value):null;
  const terrain=optical||['relief','hydrology','cover','heat'].includes(mode)?getNatural():null;
- const night=mode==='night',built=mode==='space'||mode==='day'||night;
+ const night=mode==='night',coverMap=mode==='cover';
  const settlementMap=mode==='cities'||mode==='transport';
- if(built||settlementMap)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
+ if(optical||coverMap||settlementMap)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
  const landCover=coverTypes.map(([key])=>rgba[key]),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
  return (lon,lat,pixel,offset,depth)=>{
   const x=Math.floor((lon+180)*W/360),y=clamp(Math.floor((90-lat)*H/180),0,H-1),k=y*W+x;
   const land=onLand(lon,lat),north=isNorth[k],a=Math.abs(lat);
   let color;
   if(optical){
-   const coverage=built&&land?urbanFabric(lon,lat,heightAt):0;
-   color=terrain.optical(k,lat,clouds,phase,land,night?0:coverage);
-   if(night)color=AtlasGeography.urbanNight(color,coverage);
+   const use=land?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
+   color=terrain.optical(k,lat,clouds,phase,land,night?0:use);
+   if(night)color=AtlasGeography.urbanNight(color,use);
   }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
-  else if(mode==='cover')color=terrain.cover(k,lat,phase,landCover,land);
+  else if(coverMap){
+   const use=land?AtlasGeography.landUseClass(urbanFabric.landUse(lon,lat,heightAt)):null;
+   color=use==='urban'?rgba.coverUrban:use==='managed'?rgba.coverManaged:terrain.cover(k,lat,phase,landCover,land);
+  }
   else if(population)color=population(lon,lat,land,north);
   else if(regional)color=regional(lon,lat,land,north);
   else{
@@ -433,9 +440,9 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
   for(const {points,properties} of getWorld().courses)line(points,C.riverOpen,properties.category==='river'?1.2:.75);
  }
  if(settlement){
-  if(['day','space','night','transport'].includes(mode))
+  if(optical||mode==='cover'||mode==='transport')
    settlement.drawRoads(ctx,view,ratio,scale,mode==='space'?'day':mode,season.value,transportMode.value,
-    screen?null:selectedSettlement,planet.radiusKm,urbanCoverage);
+    screen?null:selectedSettlement,planet.radiusKm);
   if(['cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
  }
  ctx.restore();
