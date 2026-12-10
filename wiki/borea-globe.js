@@ -213,7 +213,7 @@ const isOptical=m=>m==='day'||m==='night';
 let frameSample=null, yaw=-112,pitch=10,zoom=1, pending=false,natural=null,settlement=null,world=null,settlementLoad=null,selectedSettlement=null,visibleMarkers=[],prevMode=layer.value,mapGrid=grid.checked,options=null;
 if(typeof location!=='undefined'){options=new URLSearchParams(location.search);const view=AtlasGeography.opticalView(options.get('view')),p=options.get('season');if(view&&Object.hasOwn(legends,view)){layer.value=view;prevMode=view;if(isOptical(view))grid.checked=false;}if(p&&['overview',...Object.keys(phases)].includes(p))season.value=p;const focus=options.get('focus');if(focus==='deradan'){yaw=54;pitch=4}else if(focus==='bunker'){yaw=-104;pitch=-13}}
 const atmosphere=AtlasGeography.atmosphere($('atmosphere'),()=>layer.value,()=>isOptical(layer.value)?textureFor():requestDraw());
-function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights});return natural}
+function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,radiusKm:planet.radiusKm});return natural}
 function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,heightAt,onLand,planet});return world}
 function textureFor(){
  const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), overview=phase==='overview';
@@ -269,7 +269,7 @@ function textureFor(){
  }));
  if(pop||relief){
   const unit=document.createElement('p');unit.className='legend-unit';
-  unit.textContent=pop?'Плотность · жителей на км² ячейки':'Высота / глубина · опорные значения, м';
+  unit.textContent=pop?'Плотность · жителей на км²':'Высота / глубина · опорные значения, м';
   legend.prepend(unit);
  }
  const rate=(100*(overview&&!optical?potentialWeight:openWeight)/oceanWeight);
@@ -292,7 +292,7 @@ function textureFor(){
  const modernNotes={
   cities:'Нажмите на точку или введите код поселения. Точки внутри одной ячейки могут сливаться при общем обзоре.',
   transport:'Подъезды показаны по ячейкам модели. Нажмите на карту или введите код посёлка или деревни, чтобы выделить подъезд к городу. Межматериковые кандидаты: '+air+' воздушных, '+sea+' сезонных морских и '+ice+' ледовых осей потребности.',
-  population:'Плотность рассчитана по полной площади ячейки, включая воду в береговых ячейках.',
+  population:'Цветовые области показывают диапазоны плотности по интерполяции переписи. Итоги считаются по исходным ячейкам.',
   day:'Ширина дорог и размеры поселений увеличены для читаемости.',
   night:'Ночной вид из космоса. Основной свет дают поселения. Тусклые межгородские коридоры и местные подъезды проявляются по мере приближения.',
   cover:'Застройка и освоенные окрестности выделены по модели расселения. На ближних масштабах видны полосы сухопутной инфраструктуры.'
@@ -322,7 +322,7 @@ function makeFrameSample(mode,phase){
   let color;
   if(optical){
    const use=land?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
-   color=terrain.optical(k,lat,clouds,phase,land,night?0:use);
+   color=terrain.optical(k,lon,lat,clouds,phase,land,night?0:use);
    if(night)color=AtlasGeography.urbanNight(color,use);
   }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
@@ -565,15 +565,15 @@ $('zoomIn').onclick=()=>setZoom(zoom*1.2);$('zoomOut').onclick=()=>setZoom(zoom/
 $('fullscreen').onclick=()=>{if(document.fullscreenElement){document.exitFullscreen();return}const a=document.querySelector('.atlas');if(a.requestFullscreen)a.requestFullscreen().catch(()=>{});else window.open(location.href,'_blank','noopener')};
 layer.addEventListener('change',()=>{const optical=isOptical(layer.value),was=isOptical(prevMode);if(optical&&!was){mapGrid=grid.checked;grid.checked=false;}else if(!optical&&was)grid.checked=mapGrid;prevMode=layer.value;selectedSettlement=null;setZoom(zoom);textureFor()});
 for(const el of [season,transportMode,densityMode])el.addEventListener('change',textureFor);grid.addEventListener('change',requestDraw);if($('oasisMarks'))$('oasisMarks').addEventListener('change',requestDraw);
-$('resolution').value=options?.get('resolution')==='high'?'high':'standard';
+if(['high','ultra'].includes(options?.get('resolution')))$('resolution').value=options.get('resolution');
 function exportMap(viewport){
  if(!frameSample)return;
  const mode=layer.value;
  const phase=season.value;
  const variation=mode==='population'?densityMode.value:mode==='transport'?transportMode.value+'-'+phase:
   isHistorical(mode)?'working':isRegional(mode)||season.disabled?'annual':phase==='overview'&&isOptical(mode)?'summer':phase;
- const out=document.createElement('canvas'),high=$('resolution').value==='high',width=high?3072:1536;
- const ratio=viewport&&high?2:1,scale=viewport?1:width/1536;
+ const out=document.createElement('canvas'),{width,viewportRatio}=AtlasGeography.exportSize($('resolution').value);
+ const ratio=viewport?viewportRatio:1,scale=viewport?1:width/1536;
  const {width:w,height:h}=size();
  out.width=viewport?Math.round(w*ratio):width;
  out.height=viewport?Math.round(h*ratio):width/2;

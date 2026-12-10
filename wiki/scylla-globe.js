@@ -131,7 +131,7 @@ function prepareMode(mode){
  if(hydrologyViews.has(mode)){prepareWater();prepareMarine();return;}
  prepareSociety();
  if(urbanViews.has(mode))prepareUrban();
- if(mode==='localAccess')ACCESS??=accessModel();
+ if(['localAccess','transport','landTransport'].includes(mode))ACCESS??=accessModel();
 }
 
 const regionNames=['Северные шельфовые архипелаги','Побережья полуконтинента','Внутренние районы полуконтинента','Экваториальные лагуны','Южные геотермальные архипелаги','Транспортные узлы','Периферийные архипелаги','Океаническая периферия'];
@@ -852,7 +852,7 @@ const clanHistory=[{"code":"clanEarly","year":"около −14 000","name":"Р�
 const rootColors=['#edb75d','#bdcc85','#64c7b1','#c4a0df','#f18e78','#94b9ee','#d7d1a5'];
 const densityLegend=scaleKeys(AtlasScales.density.legend);
 keys.censusDensity=[...densityLegend,'#b8d8e6 Ненаселённое море','#38292e Крупнейшее поселение','#38292e Крупное поселение'];
-notes.censusDensity='3290 · жители на км² полной сферической ячейки. Включено население всех четырёх сред. Подводные поселения проецируются на поверхность. Размер знака показывает класс поселения.';
+notes.censusDensity='3290 · цветовые области плотности по переписи. Значения рассчитаны на км² полной сферической ячейки. Включено население всех четырёх сред. Подводные поселения проецируются на поверхность. Размер знака показывает класс поселения.';
 keys.historyRegions=rootPoints.slice(0,6).map((p,i)=>rootColors[i]+' '+p[0]+' · исторический ориентир');
 keys.clanRoots=rootPoints.map((p,i)=>rootColors[i]+' '+p[0]+' · ориентир');
 notes.historyRegions='Исторические очаги, без установленной даты и территориальных границ; рабочие ориентиры. Не ареалы биологических видов.';
@@ -869,7 +869,7 @@ const aliases={cities:'settlements',historyRegions:'clanRoots',resources:'orePot
 const hiddenModes=new Set(Object.keys(aliases));
 const mapFamilies={"tectonics":["tectonics","kinematics","seismic"],"crust":["crust","geologicalHeritage"],"seafloor":["seafloor","seafloorGenesis"],"hydrology":["hydrology","basins"],"waterSupply":["waterSupply","freshwater"],"heat":["heat","hydrothermal"],"agriculture":["agriculture","aquaculture"],"censusHierarchy":["censusHierarchy","settlements","rural"],"species":["species","tassarites","shelahs","nirhs"],"transport":["transport","landTransport","seaTransport","underTransport","airTransport","siteAudit","localAccess"],"coastalExposure":["coastalExposure","tidalLoad"],"marineCoasts":["marineCoasts","marineBasins"],"clanRoots":["clanRoots","clanEarly","clanCopper","clanCouncil","clanIndustrial","clanPresence"]};
 const familyNames={"tectonics":"Тектоника и сейсмичность","crust":"Геология коры","seafloor":"Океаническое дно","hydrology":"Гидрография","waterSupply":"Водоснабжение","heat":"Геотермальные районы","agriculture":"Сельское хозяйство и аквакультура","censusHierarchy":"Расселение","censusDensity":"Плотность населения","species":"Видовой состав","transport":"Транспорт и доступность","coastalExposure":"Условия побережий","marineCoasts":"Моря и океанические бассейны","clanRoots":"История и присутствие кланов"};
-const variantNames={"tectonics":"Границы плит","kinematics":"Векторы движения","seismic":"Сейсмический потенциал","crust":"Типы коры","geologicalHeritage":"Геологическое наследие","seafloor":"Морфология","seafloorGenesis":"Предполагаемый генезис","hydrology":"Реки и прибрежные зоны","basins":"Водосборы","waterSupply":"Питьевое водоснабжение","freshwater":"Пресноводные ресурсы","heat":"Геотермальные ядра","hydrothermal":"Гидротермальный потенциал","agriculture":"Аграрная пригодность","aquaculture":"Зоны аквакультуры","censusHierarchy":"Полный реестр · классы","settlements":"Опорные городские центры","rural":"Опорные хозяйственные центры","censusDensity":"Всё население","censusLand":"Прибрежная суша","censusInland":"Внутренняя суша","censusUnder":"Подводное","censusSurface":"Надводное","species":"Смешанный состав","tassarites":"Тассариты","shelahs":"Шелахи","nirhs":"Нирхи","transport":"Все магистральные кандидаты","landTransport":"Наземные","seaTransport":"Морские","underTransport":"Подводные","airTransport":"Воздушные и космопорты","siteAudit":"Диагностика опорных узлов","localAccess":"Доступ всех поселений","coastalExposure":"Открытость и защищённость","tidalLoad":"Приливная нагрузка","marineCoasts":"Моря, заливы и проливы","marineBasins":"Океанические бассейны","clanRoots":"Корни нынешней семёрки","clanEarly":"Около −14 000 · оседлость","clanCopper":"Около −5000 · обмен","clanCouncil":"Около −850 · Совет","clanIndustrial":"1700–2150 · индустриализация","clanPresence":"3290 · присутствие и связи"};
+const variantNames={"tectonics":"Границы плит","kinematics":"Векторы движения","seismic":"Сейсмический потенциал","crust":"Типы коры","geologicalHeritage":"Геологическое наследие","seafloor":"Морфология","seafloorGenesis":"Предполагаемый генезис","hydrology":"Реки и прибрежные зоны","basins":"Водосборы","waterSupply":"Питьевое водоснабжение","freshwater":"Пресноводные ресурсы","heat":"Геотермальные ядра","hydrothermal":"Гидротермальный потенциал","agriculture":"Аграрная пригодность","aquaculture":"Зоны аквакультуры","censusHierarchy":"Полный реестр · классы","settlements":"Опорные городские центры","rural":"Опорные хозяйственные центры","censusDensity":"Всё население","censusLand":"Прибрежная суша","censusInland":"Внутренняя суша","censusUnder":"Подводное","censusSurface":"Надводное","species":"Смешанный состав","tassarites":"Тассариты","shelahs":"Шелахи","nirhs":"Нирхи","transport":"Все дороги и связи","landTransport":"Наземные","seaTransport":"Морские","underTransport":"Подводные","airTransport":"Воздушные и космопорты","siteAudit":"Диагностика опорных узлов","localAccess":"Доступ всех поселений","coastalExposure":"Открытость и защищённость","tidalLoad":"Приливная нагрузка","marineCoasts":"Моря, заливы и проливы","marineBasins":"Океанические бассейны","clanRoots":"Корни нынешней семёрки","clanEarly":"Около −14 000 · оседлость","clanCopper":"Около −5000 · обмен","clanCouncil":"Около −850 · Совет","clanIndustrial":"1700–2150 · индустриализация","clanPresence":"3290 · присутствие и связи"};
 const parentMode=Object.fromEntries(Object.entries(mapFamilies).flatMap(([k,vs])=>vs.map(v=>[v,k])));
 const mainModes=Object.keys(modes).filter(k=>!hiddenModes.has(k)&&(!parentMode[k]||parentMode[k]===k));
 const mainSet=new Set(mainModes);
@@ -880,7 +880,7 @@ for(let [group,codes] of Object.entries(groupsGuide)){
 }
 function activeMode(){let k=$('layer').value,v=$('variant').value;return (mapFamilies[k]||[k]).includes(v)?v:k}
 function updateVariants(requested){let k=$('layer').value,vs=mapFamilies[k]||[k];$('variant').replaceChildren();for(let v of vs)$('variant').add(new Option(variantNames[v]||modes[v],v));$('variant').value=vs.includes(requested)?requested:vs[0];$('variantControl').hidden=vs.length===1;}
-function syncView(){try{let u=new URL(location.href);u.searchParams.set('view',$('layer').value);if($('resolution').value==='high')u.searchParams.set('resolution','high');else u.searchParams.delete('resolution');if(activeMode()!==$('layer').value)u.searchParams.set('slice',activeMode());else u.searchParams.delete('slice');history.replaceState(null,'',u)}catch{}}
+function syncView(){try{let u=new URL(location.href);u.searchParams.set('view',$('layer').value);if($('resolution').value==='standard')u.searchParams.delete('resolution');else u.searchParams.set('resolution',$('resolution').value);if(activeMode()!==$('layer').value)u.searchParams.set('slice',activeMode());else u.searchParams.delete('slice');history.replaceState(null,'',u)}catch{}}
 const rgb=v=>'#'+v.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
 const indexLegend=(a,b,lo='0',hi='1')=>[a+' '+lo,b+' '+hi];
 function scaleKeys(scale){return scale.map(([color,label])=>color+' '+label)}
@@ -930,11 +930,15 @@ keys.marineBasins=['#4291ad Разделение на связные бассе�
 keys.marineCoasts.push('#91996e Суша');
 keys.settlements=['capital','metro','regional','inland','under','offshore'].map(k=>siteTypes[k][1]+' '+siteTypes[k][0]);
 const routeModes=['transport','landTransport','seaTransport','underTransport','airTransport'];
-for(let m of routeModes)notes[m]+=' Все линии — кандидаты; штриховая линия обозначает воздушную ось, не проверенную трассу.';
+for(let m of routeModes)notes[m]+=' Все линии показывают рабочие коридоры.';
+for(const m of ['transport','landTransport']){
+ keys[m].push('#849e77 Расчётные местные подъезды');
+ notes[m]+=' Зелёный пунктир показывает сухопутные подъезды из расчёта доступности.';
+}
 notes.origins='Рабочая реконструкция природных очагов происхождения, не карта современных видов. Периферия отдельно; границы условные.';
 notes.clanRoots='Исторические ориентиры K01–K07, не владения. Даты и историческая геометрия не установлены; карта не является реконструкцией одной эпохи.';
 notes.censusHierarchy+=' Верхние два класса дополнительно обозначены кругами разного размера.';
-function legendKind(m,i){if(m==='censusDensity'&&i>densityLegend.length)return 'dot';if(referenceRiverViews.has(m)&&i===(keys[m]?.length??0))return 'line';if(clanHistory.some(h=>h.code===m))return i===0?'dot':'dash';if(m==='clanPresence')return 'dot';if(m==='localAccess')return 'area';if(m==='hydrology'&&i===5||m==='basins'&&i===2||m==='freshwater'&&i===3)return 'line';if(m==='transport')return i===3?'dash':'line';if(m==='airTransport')return i===0?'dash':'dot';if(m==='censusHierarchy')return i<2?'dot':'area';return oldLegendKind(m,i)}
+function legendKind(m,i){if(m==='censusDensity'&&i>densityLegend.length)return 'dot';if(referenceRiverViews.has(m)&&i===(keys[m]?.length??0))return 'line';if(clanHistory.some(h=>h.code===m))return i===0?'dot':'dash';if(m==='clanPresence')return 'dot';if(m==='localAccess')return 'area';if(m==='hydrology'&&i===5||m==='basins'&&i===2||m==='freshwater'&&i===3)return 'line';if(m==='transport')return i===3||i===keys[m].length-1?'dash':'line';if(m==='landTransport')return i===keys[m].length-1?'dash':'line';if(m==='airTransport')return i===0?'dash':'dot';if(m==='censusHierarchy')return i<2?'dot':'area';return oldLegendKind(m,i)}
 function setView(m,slice){m=AtlasGeography.opticalView(aliases[m]||m);if(!Object.hasOwn(modes,m)||hiddenModes.has(m))m='geography';let main=parentMode[m]||m;$('layer').value=main;updateVariants((mapFamilies[main]||[main]).includes(slice)?slice:m)}
 
 keys.localAccess=['#6abf91 В пределах рабочего радиуса','#e4b45c Дальний доступ','#d66a70 Нет маршрута на сетке','#91a3dd Океаническая периферия · автономность','#82b8c5 Морские подходы','#d9c4a0 Наземные подходы'];notes.localAccess='Два уровня: местный центр C1–C5 из реестра и опорная сеть столицы. Порог местного пути 150/150/250/350 км. Береговые переходы — кандидаты терминалов, подводный подход — судно и пересадка. Дальние и недоступные связи отмечены; мощности и фактические терминалы не подтверждены.';
@@ -1053,6 +1057,15 @@ function deltas(hydro){
  }
  return deltaCache.get(hydro);
 }
+let densityLand,densityShelf,opticalMoisture,opticalReef,opticalElevation,opticalTexture;
+function prepareDensity(){
+ if(densityLand)return;
+ const area=Float64Array.from({length:H},(_,j)=>cellAreaAt(j));
+ const density=(value,k,land)=>(Z[k]>=0)===land?value/area[Math.floor(k/W)]:0;
+ densityLand=AtlasGeography.densityAreas(Float32Array.from(CENSUS.popCell,(v,k)=>density(v,k,true)),W,H);
+ densityShelf=AtlasGeography.densityAreas(Float32Array.from(CENSUS.popCell,(v,k)=>density(v,k,false)),W,H);
+}
+
 function fieldSampler(m,clouds,phase,globe){
  if(m==='relief'||m==='geography'){
   const relief=m==='relief',land=[192,201,155],shelf=[112,190,195],ocean=[64,128,169];
@@ -1064,9 +1077,16 @@ function fieldSampler(m,clouds,phase,globe){
   };
  }
  const hydro=HY,water=terrain.water,step=360/modelWidth,optical=opticalModes.includes(m);
+ if(m==='censusDensity')prepareDensity();
+ if(optical){
+  opticalMoisture??=AtlasGeography.gridField(terrain.noiseField,terrain.w,terrain.h);
+  opticalReef??=AtlasGeography.gridField(Uint8Array.from(terrain.zone,z=>Number(z===2)),terrain.w,terrain.h);
+  opticalElevation??=AtlasGeography.gridField(terrain.z,terrain.w,terrain.h);
+  opticalTexture??=AtlasGeography.groundTexture(radiusKm);
+ }
  return (lo,la,pixel,offset,depth)=>{
   const ab=Math.abs(la),k=index(lo,la),z=geography.height(lo,la),wk=terrain.cell(lo,la,geography.baseHeight(lo,la));
-  const a=terrain.zone[wk],rawNoise=terrain.noiseField[wk],n=rawNoise*.24;
+  const a=terrain.zone[wk],rawNoise=optical?opticalMoisture(lo,la):terrain.noiseField[wk],n=rawNoise*.24;
   let c=color(z);
   if(m==='development')c=z>=0?blend(color(z),[123,145,108],.5):z<-200?[18,36,58]:[[18,36,58],[198,200,202],[191,148,101],[76,174,147],[120,169,173],[34,72,103]][DF[k]];
   if(m==='residence')c=CENSUS.popCell[k]>0?[[165,197,125],[200,170,114],[77,159,202],[226,188,123]][RF[k]]:[53,73,87];
@@ -1088,8 +1108,8 @@ function fieldSampler(m,clouds,phase,globe){
   if(m==='coastalExposure'||m==='tidalLoad'){let q=MAR.index(lo,la),valid=MAR.kind[q]!==5&&(z<0||COAST.coastal[q]);c=valid?blend([49,86,111],m==='coastalExposure'?[209,172,118]:[229,176,92],m==='coastalExposure'?COAST.exposure[q]:COAST.load[q]):[96,112,96]}
   if(m==='censusHierarchy'){let l=CENSUS.levelCell[k];c=l?[[180,155,200],[103,149,205],[104,180,177],[156,200,140],[215,231,165],[242,215,148],[255,184,104]][l-1]:[53,73,87]}
   if(m==='censusDensity'){
-   const density=CENSUS.popCell[k]/cellAreaAt(Math.floor(k/W));
-   c=z<0&&density===0?[184,216,230]:densityColors[AtlasScales.density.index(density)];
+   const category=(z>=0?densityLand:densityShelf)(lo,la);
+   c=z<0&&category===0?[184,216,230]:densityColors[category];
   }
   if(m==='localAccess'){c=blend(color(z),[39,57,70],.7);let v=ACCESS.mode[k];if(v)c=[[0,0,0],[106,191,145],[228,180,92],[214,106,112],[145,163,221]][v];else if(ACCESS.used[k]||ACCESS.localUsed[k])c=z>=0?[217,196,160]:[130,184,197]}
   if(m==='climate')c=AtlasScales.temperature.color(climate(lo,la,z,rawNoise));
@@ -1124,11 +1144,12 @@ function fieldSampler(m,clouds,phase,globe){
     c=blend(c,z>=0?[115,92,75]:[126,187,190],use*.69);
   }
   if(showSurface){
-   const [sx,sy,sz]=sphere(lo,la),fine=noise(sx*190,sy*190,sz*190),mid=noise(sx*57,sy*57,sz*57);
-   const dx=at(lo+step,la)-at(lo-step,la),dy=at(lo,la-step)-at(lo,la+step);
-   const shade=clamp((-dx+dy)*modelWidth/1536/420,-.30,.30);
+   const [sx,sy,sz]=sphere(lo,la),fine=opticalTexture(lo,la),mid=noise(sx*57,sy*57,sz*57);
+   const dx=opticalElevation(lo+step,la)-opticalElevation(lo-step,la);
+   const dy=opticalElevation(lo,la-step)-opticalElevation(lo,la+step);
+   const shade=clamp((-dx+dy)*modelWidth/1536/485,-.21,.21);
    if(z>=0){
-    const vegetation=blend([69,91,61],[119,145,89],clamp(.55+NF[k]+mid*.22,0,1));
+    const vegetation=blend([69,91,61],[119,145,89],clamp(.55+rawNoise+mid*.22+fine*.27,0,1));
     c=blend(vegetation,[151,130,104],clamp((z-350)/1900,0,.85));
     if(z<22)c=blend(c,[192,178,135],.6);
     if(use>0)c=blend(c,[164+fine*28,149+fine*28,136+fine*28],AtlasGeography.urbanOpacity(use));
@@ -1137,8 +1158,9 @@ function fieldSampler(m,clouds,phase,globe){
    }else{
     const shallow=clamp(1+z/155,0,1);
     c=blend([12,39,69],[48,151,153],Math.pow(shallow,1.5));
-    if(z>-65&&a===2)c=blend(c,[89,184,159],.48);
-    if(z>-45&&a!==2)c=blend(c,[116,65,92],.24*clamp(mid+.5,0,1));
+    const reef=opticalReef(lo,la),forest=clamp(mid+.5+fine*.34,0,1);
+    if(z>-65)c=blend(c,[89,184,159],.48*reef*clamp((z+65)/16,0,1));
+    if(z>-45)c=blend(c,[116,65,92],.24*(1-reef)*forest*clamp((z+45)/12,0,1));
     c=blend(c,[137,155,157],AtlasGeography.urbanOpacity(use)*Math.exp(z/85)*.65);
     c=c.map(v=>v*(1+mid*.06+fine*.025));
    }
@@ -1152,6 +1174,27 @@ function fieldSampler(m,clouds,phase,globe){
   for(let t=0;t<3;t++)pixel[offset+t]=c[t]*factor;
   return z>=0;
  };
+}
+
+let accessRoads;
+function accessRoadLines(){
+ if(accessRoads)return accessRoads;
+ const points=k=>[-180+(k%W+.5)*360/W,90-(Math.floor(k/W)+.5)*180/H];
+ const unique=new Set();
+ accessRoads=[];
+ for(const [parents,used] of [[ACCESS.prev,ACCESS.used],[ACCESS.localPrev,ACCESS.localUsed]]){
+  for(let k=0;k<used.length;k++){
+   const next=parents[k];
+   if(!used[k]||next<0||Z[k]<0||Z[next]<0)continue;
+   const key=Math.min(k,next)*used.length+Math.max(k,next);
+   if(unique.has(key))continue;
+   unique.add(key);
+   const a=points(k),b=points(next),delta=wrap(b[0]-a[0]);
+   if([0,.25,.5,.75,1].some(t=>at(wrap(a[0]+delta*t),a[1]+(b[1]-a[1])*t)<0))continue;
+   accessRoads.push([a,b]);
+  }
+ }
+ return accessRoads;
 }
 
 const transportModes={landTransport:'land',seaTransport:'sea',underTransport:'under',airTransport:'air'};
@@ -1173,6 +1216,10 @@ function otherVectors(ctx,view,m,ratio,scale){
  const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/radiusKm;
  if(transportViews.has(m)){
   const optical=opticalModes.includes(m),cover=m==='biomes';
+  if(m==='transport'||m==='landTransport'){
+   AtlasGeography.strokeBatch(ctx,accessRoadLines(),view,
+    {color:'#849e7788',width:.63*scale,dash:[2*scale,2.2*scale]},ratio);
+  }
   if(m!=='siteAudit')for(const e of NET.edges){
    if(transportModes[m]&&e.mode!==transportModes[m])continue;
    if((optical||cover)&&e.mode!=='land')continue;
@@ -1384,11 +1431,11 @@ function download(data,name){
 function exportMap(viewport){
  if(!geom)return;
  const out=document.createElement('canvas'),painter=out.getContext('2d');
- const high=$('resolution').value==='high';
+ const {width,viewportRatio}=AtlasGeography.exportSize($('resolution').value);
  const view=viewport
   ? AtlasGeography.globe(geom.cx,geom.cy,geom.r,lon,lat)
-  : AtlasGeography.flat(0,0,high?3072:1536,high?1536:768);
- const ratio=viewport&&high?2:1;
+  : AtlasGeography.flat(0,0,width,width/2);
+ const ratio=viewport?viewportRatio:1;
  out.width=viewport?canvas.clientWidth*ratio:view.width;
  out.height=viewport?canvas.clientHeight*ratio:view.width/2;
  renderMap(painter,view,{ratio,scale:viewport?1:view.width/1536});
@@ -1421,7 +1468,7 @@ $('downloadCensus').onclick=()=>{
 updateVariants();
 const params=new URLSearchParams(location.search);
 if(params.has('view'))setView(params.get('view'),params.get('slice'));
-$('resolution').value=params.get('resolution')==='high'?'high':'standard';
+if(['high','ultra'].includes(params.get('resolution')))$('resolution').value=params.get('resolution');
 new ResizeObserver(requestDraw).observe($('stage'));
 startTerrain();
 })();

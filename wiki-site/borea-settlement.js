@@ -190,13 +190,13 @@ globalThis.BoreaSettlement = (() => {
         for (const point of city) urban[cell(point)] += point.population;
         const grid = filter === 'urban' ? urban : filter === 'rural' ? pop.map((v, k) => v - urban[k]) : pop;
         populationTotals[filter] = grid.reduce((sum, value) => sum + value, 0);
-        density[filter] = grid.map((v, k) => AtlasScales.density.index(v / data.population.area_km2_by_latitude_row[Math.floor(k / cols)]));
+        density[filter] = AtlasGeography.densityAreas(Float32Array.from(grid,(v,k)=>
+          v/data.population.area_km2_by_latitude_row[Math.floor(k/cols)]),cols,rows);
       }
       const palette = densityColors.map(hex => hex.match(/\w{2}/g).map(pair => parseInt(pair, 16)));
       const grid = density[filter];
       return (lon,lat,land,north)=>{
-        const category=grid[cell({lon,lat})];
-        return land||category?palette[category]:north?[222,237,247]:[186,218,237];
+        return land?palette[grid(lon,lat)]:north?[222,237,247]:[186,218,237];
       };
     }
 

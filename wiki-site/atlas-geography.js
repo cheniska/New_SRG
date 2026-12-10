@@ -276,13 +276,27 @@ globalThis.AtlasGeography=(()=>{
   }
 
   function equalAreaElevation(values,width,height){
+    return gridField(values,width,height,true);
+  }
+
+  function gridField(values,width,height,equalArea=false){
     return (lon,lat)=>{
       const x=(wrap(lon)+180)*width/360-.5;
-      const y=clamp((.5+.5*Math.sin(lat*radians))*height-.5,0,height-1);
-      const col=Math.floor(x),row=Math.floor(y),t=x-col,f=y-row;
-      const a=(col+width)%width,b=(a+1)%width,next=Math.min(height-1,row+1);
-      return (values[row*width+a]*(1-t)+values[row*width+b]*t)*(1-f)+
-        (values[next*width+a]*(1-t)+values[next*width+b]*t)*f;
+      const latitude=equalArea?.5+.5*Math.sin(lat*radians):(90-lat)/180;
+      const y=clamp(latitude*height-.5,0,height-1);
+      const col=Math.floor(x),row=Math.floor(y),u=x-col,v=y-row;
+      const a=(col+width)%width,b=(a+1)%width,c=row*width,d=Math.min(height-1,row+1)*width;
+      return (values[c+a]*(1-u)+values[c+b]*u)*(1-v)+(values[d+a]*(1-u)+values[d+b]*u)*v;
+    };
+  }
+
+  // A continuous scalar surface defines the boundaries of the filled density bands.
+  function densityAreas(values,width,height,equalArea=false){
+    const field=gridField(values,width,height,equalArea);
+    const settled=gridField(Uint8Array.from(values,n=>Number(n>0)),width,height,equalArea);
+    return (lon,lat)=>{
+      const t=clamp((settled(lon,lat)-.22)/.24,0,1);
+      return t>0?AtlasScales.density.index(field(lon,lat)*t*t*(3-2*t)):0;
     };
   }
 
@@ -461,6 +475,62 @@ globalThis.AtlasGeography=(()=>{
     const south=hash(i,j)*(1-a)+hash(i+1,j)*a;
     const north=hash(i,j+1)*(1-a)+hash(i+1,j+1)*a;
     return south*(1-b)+north*b;
+  }
+
+  function groundTexture(radiusKm){
+    // Periodic longitude and a compact continuous noise field at ground scales.
+    const columns=Math.round(2*Math.PI*radiusKm/3.2),rows=Math.round(columns/2);
+    return (lon,lat)=>{
+      const u=(wrap(lon)+180)/360,v=(lat+90)/180;
+      const x=u*columns,y=v*rows;
+      const slope=Math.max(.08,Math.cos(lat*radians));
+      const blend=clamp((1-Math.abs(lat)/90)*6,0,1);
+      const a=urbanNoise(x,y,61513),b=urbanNoise(x*.34+y*.11,y*.42,92831);
+      const seam=Math.min(u,1-u)*columns*slope;
+      const edge=clamp(seam*.25,0,1)*blend;
+      return (.57*a+.43*b-.5)*edge;
+    };
+  }
+
+  function roadClearance(radiusKm,groups){
+    const degree=radiusKm*radians,bands=1440,step=360/bands,tiles=new Map();
+    const halfWidth={trunk:.42,regional:.27,local:.145,rural:.08};
+    for(const [kind,lines] of Object.entries(groups)){
+      const width=halfWidth[kind];
+      for(const line of lines)for(let i=1;i<line.length;i++){
+        const [lon,lat]=line[i-1],[next,endLat]=line[i],delta=wrap(next-lon);
+        const longitudeKm=degree*Math.max(.04,Math.cos((lat+endLat)*radians/2));
+        const dx=delta*longitudeKm,dy=(endLat-lat)*degree,length2=dx*dx+dy*dy;
+        if(length2===0)continue;
+        const road={lon,lat,longitudeKm,dx,dy,length2,width};
+        const x=(wrap(lon)+180)/step,y=(lat+90)/step;
+        const shift=delta/step,rise=(endLat-lat)/step;
+        const ex=width/(longitudeKm*step),ey=width/(degree*step);
+        for(let j=Math.max(0,Math.floor(y+Math.min(0,rise)-ey));j<=Math.min(bands/2-1,Math.floor(y+Math.max(0,rise)+ey));j++){
+          for(let col=Math.floor(x+Math.min(0,shift)-ex);col<=Math.floor(x+Math.max(0,shift)+ex);col++){
+            const key=j*bands+(col%bands+bands)%bands;
+            if(!tiles.has(key))tiles.set(key,[]);
+            tiles.get(key).push(road);
+          }
+        }
+      }
+    }
+    return (lon,lat)=>{
+      const key=clamp(Math.floor((lat+90)/step),0,bands/2-1)*bands+Math.floor((wrap(lon)+180)/step);
+      const roads=tiles.get(key);
+      if(!roads)return 0;
+      let open=0;
+      for(const road of roads){
+        const x=wrap(lon-road.lon)*road.longitudeKm,y=(lat-road.lat)*degree;
+        const t=clamp((x*road.dx+y*road.dy)/road.length2,0,1);
+        const ex=x-road.dx*t,ey=y-road.dy*t;
+        const distance2=ex*ex+ey*ey;
+        if(distance2>=road.width*road.width)continue;
+        const amount=1-Math.sqrt(distance2)/road.width;
+        open=Math.max(open,clamp(amount*2.30,0,1));
+      }
+      return open;
+    };
   }
 
   // Compile fixed polygonal district boundaries in each site's local kilometre frame.
@@ -762,6 +832,12 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
+  function exportSize(value){
+    if(value==='ultra'||value==='6144')return {width:6144,viewportRatio:3};
+    if(value==='high'||value==='3072')return {width:3072,viewportRatio:2};
+    return {width:1536,viewportRatio:1};
+  }
+
   function opticalView(mode){
     return mode==='space'||mode==='surface'?'day':mode;
   }
@@ -796,5 +872,5 @@ globalThis.AtlasGeography=(()=>{
     ctx.fillRect(cx-radius*1.065,cy-radius*1.065,radius*2.13,radius*2.13);
   }
 
-  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,surfaceCell,roadHeadings,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,opticalView,atmosphere,air};
+  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
 })();

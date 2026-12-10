@@ -12,7 +12,7 @@ function noiseGrid(nx,ny,seed){
  for(let j of [0,ny]){let c=p[j*nx];for(let i=1;i<nx;i++)p[j*nx+i]=c}
  return (u,v)=>{u=((u%1)+1)%1*nx;v=clamp(v)*ny;const ax=Math.floor(u),ay=Math.min(ny-1,Math.floor(v)),bx=(ax+1)%nx,tx=u-ax,ty=v-ay,fx=tx*tx*(3-2*tx),fy=ty*ty*(3-2*ty);return mix(mix(p[ay*nx+ax],p[ay*nx+bx],fx),mix(p[(ay+1)*nx+ax],p[(ay+1)*nx+bx],fx),fy)};
 }
-function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights}){
+function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,radiusKm}){
  const N=W*H,S=W/1152,dat=new Float32Array(N),hazard=new Float32Array(N),shade=new Float32Array(N),warm=new Float32Array(N),glaciers=new Uint8Array(N),macro=new Float32Array(N),detail=new Float32Array(N),filament=new Float32Array(N);
  const n1=noiseGrid(12,6,487127),n2=noiseGrid(30,15,492483),n3=noiseGrid(67,34,82191),n4=noiseGrid(142,71,33489),n5=noiseGrid(310,155,78194),n6=noiseGrid(650,325,941377);
  const c1=noiseGrid(9,5,13515),c2=noiseGrid(23,12,82731),c3=noiseGrid(59,30,88327),c4=noiseGrid(138,69,79161),c5=noiseGrid(330,165,62192);
@@ -148,21 +148,27 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
    const thresh=.49+.018*smooth(55,88,Math.abs(lat))+(isLand[k]?.025:0)-(!isLand[k]&&scores[k]<=limit?.025:0);
    return .87*smooth(thresh,thresh+.16,cloudField[k]);
  }
- function optical(k,lat,cloudMode,phase,land,use=0){
+ const [optMacro,optDetail,optHeight,optShade,optWarm,optFilament,optIce]=
+  [macro,detail,dat,shade,warm,filament,glaciers].map(field=>AtlasGeography.gridField(field,W,H));
+ const texture=AtlasGeography.groundTexture(radiusKm);
+ function optical(k,lon,lat,cloudMode,phase,land,use=0){
   const p=phase==='overview'?'summer':phase,limit=iceLimit(lat,p),ab=Math.abs(lat);
-  const m=macro[k],d=detail[k],z=land?Math.max(0,dat[k]):Math.min(0,dat[k]),sh=shade[k];
+  const m=optMacro(lon,lat),d=optDetail(lon,lat)+texture(lon,lat)*.18,sh=optShade(lon,lat);
+  const height=optHeight(lon,lat),z=land?Math.max(0,height):Math.min(0,height);
   let R,G,B;
    if(land){
-    const snow=seasonSnow(k,lat,p);
+    const warmth=optWarm(lon,lat),oasis=clamp(warmth*1.24),glaciation=optIce(lon,lat);
+    const seasonal=hems[p]*Math.sin(lat*Math.PI/180);
+    const snow=Math.max(.93*glaciation,smooth(.11,.85,(ab-13)/48+z/5300-.32*seasonal+.5*(m-.48)+.36*(d-.48)))*(1-.94*warmth);
     const rock=smooth(.25,.85,z/3200),wet=smooth(0,1,(m-.3)*2.2),earth=[mix(118,105,rock)-12*wet,mix(86,99,rock)-7*wet,mix(84,102,rock)-2*wet];
     let speck=1+(d-.5)*.66+.22*sh;
     // Red-brown/purplish cold flora on exposed ground, not Earth-green forests.
     const tundra=smooth(9,30,ab)*(1-smooth(54,72,ab))*(1-rock)*wet;
     earth[0]+=12*tundra;earth[1]-=13*tundra;earth[2]-=3*tundra;
-    const oasis=clamp(warm[k]*1.24);earth[0]=mix(earth[0],46+25*d,oasis);earth[1]=mix(earth[1],79+20*m,oasis);earth[2]=mix(earth[2],48+18*d,oasis);
+    earth[0]=mix(earth[0],46+25*d,oasis);earth[1]=mix(earth[1],79+20*m,oasis);earth[2]=mix(earth[2],48+18*d,oasis);
     if(ab>70)speck*=.92+.18*d;
-    let snowTone=[211+28*d,218+26*d,224+23*d],glacier=.12*smooth(.75,1,snow)*smooth(.35,.8,filament[k]);
-    snowTone[0]-=25*glacier;snowTone[1]-=13*glacier;if(glaciers[k]){snowTone[0]-=12;snowTone[1]-=4;snowTone[2]+=5}
+    let snowTone=[211+28*d,218+26*d,224+23*d],glacier=.12*smooth(.75,1,snow)*smooth(.35,.8,optFilament(lon,lat));
+    snowTone[0]-=25*glacier;snowTone[1]-=13*glacier;snowTone[0]-=12*glaciation;snowTone[1]-=4*glaciation;snowTone[2]+=5*glaciation;
     R=mix(earth[0]*speck,snowTone[0]*(1+.20*sh),snow);G=mix(earth[1]*speck,snowTone[1]*(1+.16*sh),snow);B=mix(earth[2]*speck,snowTone[2]*(1+.11*sh),snow);
    }else{
     const open=!isNorth[k]&&scores[k]<=limit;
