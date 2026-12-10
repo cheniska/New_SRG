@@ -2,7 +2,7 @@
 
 import numpy as np
 from matplotlib.path import Path
-from scipy.ndimage import distance_transform_edt, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
@@ -11,14 +11,17 @@ from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION
 from regional_model import REGIONS, regional_layers
 
 
-def detail_model(base, base_regions, width=800):
+def detail_model(base, base_regions, coasts=None, width=800):
     height = width // 2
     step = width / 100
     x, y = np.meshgrid((np.arange(width) + .5) / step, (np.arange(height) + .5) / step)
     points = np.column_stack((x.ravel(), y.ravel()))
+    lands, islands = coasts or (base['lands'], base['islands'])
     masks = [Path(np.vstack((p, p[0]))).contains_points(points).reshape(x.shape)
-             for p in base['lands'] + base['islands']]
+             for p in lands + islands]
     land = np.logical_or.reduce(masks)
+    assert sum(mask.sum() for mask in masks) == land.sum()
+    assert abs(100*land.mean()-45) < .12
     uv = [y * base['height'] / 50 - .5, x * base['width'] / 100 - .5]
     coarse_land = base['land']
     nearest = distance_transform_edt(~coarse_land, return_distances=False, return_indices=True)
@@ -39,8 +42,17 @@ def detail_model(base, base_regions, width=800):
                        where=coarse_land)
     elev = np.where(land, np.maximum(1, interpolate(inland, coarse_land) * fine_taper), 0)
     sea = ~land
-    sea_distance = distance_transform_edt(np.tile(sea, (1, 3)))[:, width:2*width] / step
-    shape = np.clip(sea_distance / 12, 0, 1.8)**1.35
+    tiled_sea = np.tile(sea, (1, 3))
+    sea_distance, nearest_shore = distance_transform_edt(tiled_sea, return_indices=True)
+    coast_rows = nearest_shore[0, :, width:2*width]
+    coast_cols = nearest_shore[1, :, width:2*width] % width
+    sea_distance = sea_distance[:, width:2*width] / step
+    # The adjacent elevation field gives a broad shelf near lowlands and
+    # a shorter shelf alongside the steeper face of an old massif.
+    inland_relief = gaussian_filter(elev, sigma=(step, step), mode=('nearest', 'wrap'))
+    shelf_width = 12 * np.clip(1.14-inland_relief[coast_rows, coast_cols]/1600, .76, 1.14)
+    shelf_width = gaussian_filter(shelf_width, sigma=(step/2, step/2), mode=('nearest', 'wrap'))
+    shape = np.clip(sea_distance / shelf_width, 0, 1.8)**1.35
     lo, hi = 0., 3000.
     for _ in range(32):
         scale = (lo + hi) / 2
@@ -54,6 +66,12 @@ def detail_model(base, base_regions, width=800):
     uplift = np.clip(elev / 2000, 0, 1)
     maritime = np.exp(-coast / 4.5)
     rain = (.72 + .48*maritime + .36*uplift) * (1 - .15*np.abs(2*y/50-1)**2)
+    # Illustrative easterly (low latitude) and westerly (temperate)
+    # circulation. The uplift term samples both sides of the smoothed relief.
+    lee = max(1, round(.7*step))
+    wind = np.tanh((np.abs(2*y/50-1)-.50)/.13)
+    exposure = wind * (np.roll(inland_relief,-lee,axis=1)-np.roll(inland_relief,lee,axis=1))
+    rain *= 1 + .14*np.tanh(exposure/300)
     rain /= rain[land].mean()
     rain[sea] = 0
     slope = np.hypot(*np.gradient(elev)) * (width / base['width'])
@@ -77,6 +95,8 @@ def detail_model(base, base_regions, width=800):
     dry_low = accumulate(quick*dry_quick + delayed*.32)
     dry_high = accumulate(quick*dry_quick + delayed*.82)
     dry_pct = np.divide(100*dry_high, annual, out=np.zeros_like(annual), where=annual>0)
+    weak_pct = np.divide(100*dry_low, annual, out=np.zeros_like(annual), where=annual>0)
+    assert np.all(dry_low <= dry_high) and np.all(dry_high <= annual)
     lakes = category(base['lake_classes']).astype('u1')
     regions = category(base_regions).astype('u1')
     assert np.array_equal(regions > 0, land)
@@ -94,13 +114,17 @@ def detail_model(base, base_regions, width=800):
         fine_mouths[name] = (x.flat[k], y.flat[k])
 
     detailed = {**base, 'width':width, 'height':height, 'X':x, 'Y':y,
-                'masks':masks, 'land':land, 'elevation':elev, 'depth':depth,
+                'lands':lands, 'islands':islands, 'masks':masks, 'land':land, 'elevation':elev, 'depth':depth,
                 'coast_distance':coast, 'precipitation':rain, 'parent':parent,
                 'outlet':outlet, 'annual_flow':annual, 'dry_low_flow':dry_low,
-                'dry_high_flow':dry_high, 'dry_high_percent':dry_pct,
+                'dry_high_flow':dry_high, 'dry_high_percent':dry_pct, 'dry_low_percent':weak_pct,
                 'lake_classes':lakes, 'large_outlets':largest,
                 'basin_num':np.where(land, lookup[outlet], 0), 'estuaries':fine_mouths,
                 'raster_cell':lambda point:(int(point[1]*step),int(point[0]*step))}
+    detailed['passages'] = {
+        name:base['exchange_passage'](*spec, grid=detailed)
+        for name,spec in base['passage_specs'].items()
+    }
     _, suitability, _ = regional_layers(detailed)
     return detailed, regions, suitability
 

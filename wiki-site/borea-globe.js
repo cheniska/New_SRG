@@ -53,7 +53,7 @@ const mapPalettes={
  states2100:[C.sea,'#a8cbe4','#edac79','#b9ce89','#c7b1db','#eed176','#dc9f9e','#90c9bd'],
  regions3290:[C.sea,'#a8cbe4','#edac79','#b9ce89','#c7b1db','#eed176','#dc9f9e','#90c9bd']
 };
-for(const [height,color] of BoreaNatural.reliefStops)C['height'+height]=color;
+for(const [i,[color]] of AtlasScales.reliefLegend.entries())C['height'+i]=color;
 const history=data.history??{}, historyFeatures=history.features??[], histModes=['ancestry','refugia','historyRegions','modernHeritage'];
 const isHistorical=m=>histModes.includes(m)&&historyFeatures.length>0;
 const politics=data.politics, isPolitical=mode=>Object.hasOwn(politics.layers,mode);
@@ -72,10 +72,7 @@ const ground=['land','Суша'], ocean=['sea','Океан'], northIce=['north',
 const fieldKey=['geo','Промышленное тепловое поле','square'];
 const oasisKey=['oasis','Кандидат естественного оазиса','diamond'];
 const peakKey=['summit','Редкая вершина выше 8,85 км','peak'];
-const reliefKey=BoreaNatural.reliefStops.map(([height])=>{
- const kilometres=(height/1000).toLocaleString('ru-RU');
- return ['height'+height,kilometres.replace('-','−')];
-});
+const reliefKey=AtlasScales.reliefLegend.map(([,label],i)=>['height'+i,label]);
 const naturalLegend=[['rock','Грунт, скалы и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Естественные оазисы']];
 const legends={
  geography:[ground,ocean,northIce,['continentLabel','Номер материка','dot',14]],
@@ -304,7 +301,7 @@ function textureFor(){
  }));
  if(pop||relief){
   const unit=document.createElement('p');unit.className='legend-unit';
-  unit.textContent=pop?'Плотность · жителей на км² ячейки':'Высота / глубина · опорные значения, км';
+  unit.textContent=pop?'Плотность · жителей на км² ячейки':'Высота / глубина · опорные значения, м';
   legend.prepend(unit);
  }
  const rate=(100*(overview&&!optical?potentialWeight:openWeight)/oceanWeight);

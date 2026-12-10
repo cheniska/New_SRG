@@ -6,12 +6,27 @@ from scipy.sparse.csgraph import dijkstra, minimum_spanning_tree
 from major_cities import globe_positions, land_graph, separation, trace
 
 
-def trunk_routes(model, hubs, cities):
+def water_graph(model, positions):
+    land = model['land']
+    # The wet graph is limited to neighboring water cells. A shallow-water
+    # penalty prefers deeper approaches without assuming a vessel draft.
+    ocean = ~land
+    depth = model['depth'].ravel()
+    wet = land_graph({**model, 'land': ocean, 'lake_classes': np.zeros_like(land),
+                      'elevation': np.zeros_like(model['elevation'])}, positions)
+    starts = np.repeat(np.arange(wet.shape[0]), np.diff(wet.indptr))
+    edge_depth = np.minimum(depth[starts], depth[wet.indices])
+    wet.data *= 1 + 35 / np.maximum(5, edge_depth)
+
+    return wet
+
+
+def trunk_routes(model, hubs, cities, site_cells):
     positions = globe_positions(model)
     width = model['width']
     sites = hubs + [next(site for site in cities if site['id'] == 'B4')]
     names = [site['id'] for site in sites]
-    terminals = [int(site['y'] * 4) * width + int(site['x'] * 4) for site in sites]
+    terminals = [site_cells[site['id']] for site in sites]
     land = model['land']
     dry = land & (model['lake_classes'] == 0)
     land_network = land_graph(model, positions)
@@ -28,7 +43,7 @@ def trunk_routes(model, hubs, cities):
 
     def xy(cell):
         row, col = divmod(int(cell), width)
-        return [(col + .5) / 4, (row + .5) / 4]
+        return [(col + .5) / (width / 100), (row + .5) / (width / 100)]
 
     def distance(path):
         legs = separation(np.linalg.norm(np.diff(positions[path], axis=0), axis=1))
@@ -42,15 +57,9 @@ def trunk_routes(model, hubs, cities):
         assert dry.ravel()[path].all()
         roads.append({'ends': [first, last], 'km': distance(path), 'points': [xy(cell) for cell in path]})
 
-    # The wet graph is limited to neighboring water cells. A shallow-water
-    # penalty prefers deeper approaches without assuming a vessel draft.
     ocean = ~land
     depth = model['depth'].ravel()
-    wet = land_graph({**model, 'land': ocean, 'lake_classes': np.zeros_like(land),
-                      'elevation': np.zeros_like(model['elevation'])}, positions)
-    starts = np.repeat(np.arange(wet.shape[0]), np.diff(wet.indptr))
-    edge_depth = np.minimum(depth[starts], depth[wet.indices])
-    wet.data *= 1 + 35 / np.maximum(5, edge_depth)
+    wet = water_graph(model, positions)
 
     def approach(name, sea_costs, sea_previous, gate):
         i = names.index(name)
@@ -83,7 +92,7 @@ def trunk_routes(model, hubs, cities):
         assert len(set(sea)) == len(sea), passage
         crossings.append({
             'ends': [first, last], 'passage': passage, 'km': distance(sea),
-            'minCellDepth': round(float(depth[sea[1:-1]].min())),
+            'minCellDepth': max(1, round(float(depth[sea[1:-1]].min()))),
             'points': [xy(cell) for cell in sea],
             'approaches': [{'km': distance(leg), 'points': [xy(cell) for cell in leg]}
                            for leg in (left_land, right_land)],

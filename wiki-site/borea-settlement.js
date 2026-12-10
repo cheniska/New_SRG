@@ -13,9 +13,7 @@ globalThis.BoreaSettlement = (() => {
     rural: ['#7b716a', .50, .40], local: ['#9a735c', .65, .63], regional: ['#d17d22', 1.12, .9],
     trunk: ['#ab2f2c', 1.65, 1], sea: ['#0477a8', 1.8, 1], air: ['#7148a0', 1.5, 1], ice: ['#387982', 1.75, 1]
   };
-  const densityColors = ['#e9e9e6', '#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#bd0026', '#800026'];
-  const bounds = [0, .1, .5, 2, 5, 15, 50, 150, 500];
-  const densityLabels = ['0', '0–<0,1', '0,1–<0,5', '0,5–<2', '2–<5', '5–<15', '15–<50', '50–<150', '150–<500', '≥500'];
+  const densityColors = AtlasScales.density.legend.map(([color]) => color);
   const colors = Object.fromEntries([
     ...types.map((kind, i) => [kind, cityColors[i]]),
     ...Object.entries(roadStyles).map(([kind, [color]]) => [kind + 'Road', color]),
@@ -25,7 +23,7 @@ globalThis.BoreaSettlement = (() => {
   ]);
   const legends = {
     cities: types.map((kind, i) => [kind, kinds[kind], 'dot', 4 + i * 1.6]),
-    population: densityLabels.map((label, i) => ['density' + i, label]),
+    population: AtlasScales.density.legend.map(([, label], i) => ['density' + i, label]),
     transport: [
       ['trunkRoad', 'Магистраль', 'line', 3], ['regionalRoad', 'Региональная дорога', 'line', 2],
       ['localRoad', 'Местная дорога', 'line'], ['ruralRoad', 'Сельский подъезд', 'line'],
@@ -201,8 +199,7 @@ globalThis.BoreaSettlement = (() => {
         for (const point of city) urban[cell(point)] += point.population;
         const grid = filter === 'urban' ? urban : filter === 'rural' ? pop.map((v, k) => v - urban[k]) : pop;
         populationTotals[filter] = grid.reduce((sum, value) => sum + value, 0);
-        density[filter] = grid.map((v, k) => v === 0 ? 0 :
-          bounds.filter(limit => v / data.population.area_km2_by_latitude_row[Math.floor(k / cols)] >= limit).length);
+        density[filter] = grid.map((v, k) => AtlasScales.density.index(v / data.population.area_km2_by_latitude_row[Math.floor(k / cols)]));
       }
       const palette = densityColors.map(hex => hex.match(/\w{2}/g).map(pair => parseInt(pair, 16)));
       const grid = density[filter];

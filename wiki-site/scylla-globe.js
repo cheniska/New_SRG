@@ -643,12 +643,12 @@ Object.assign(keys,{transport:Object.entries(routeColors).map(([k,c])=>c+' '+({l
 Object.assign(keys,{censusHierarchy:censusClasses.map(v=>v[5]+' '+v[1]),censusDensity:['#263e53 Нет населения','#719cac Низкая плотность','#f3d084 Высокая плотность (лог. шкала)']});Object.assign(notes,{censusHierarchy:'Семь размерных классов; цвет — старший класс в ячейке. Мелкие поселения агрегированы. Числа являются рабочей гипотезой.',censusDensity:'Абсолютная численность реестра, делённая на площадь ячейки. Это средняя плотность площади, не плотность застройки.'});
 const opticalModes=['surface','space','day','night'];
 const densityModes=['censusDensity','censusLand','censusInland','censusUnder','censusSurface'];
-const densityColors=[[255,239,172],[253,197,103],[244,139,63],[211,72,48],[137,24,44]];
+const densityColors=AtlasScales.density.legend.map(([hex])=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
 function cellAreaAt(j){return 2*Math.PI*5606*5606/W*(Math.sin((90-j*180/H)*R)-Math.sin((90-(j+1)*180/H)*R))}
 const rootPoints=[['K01',53,37],['K02',-112,36],['K03',-53,-17],['K04',88,-62],['K05',-45,40],['K06',-100,-12],['K07',110,22]];
 const clanHistory=[{"code":"clanEarly","year":"около −14 000","name":"Ранняя оседлость","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62]],"links":[],"note":"Природные очаги оседлости; протокланы не отождествляются с нынешними K01–K07."},{"code":"clanCopper","year":"около −5000","name":"Медный век и обмен","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62],["H06",-100,-12]],"links":[[0,2],[1,2],[2,3],[2,4],[1,4]],"note":"Условные направления межрегионального обмена, не реконструированные древние морские трассы."},{"code":"clanCouncil","year":"около −850","name":"Становление Совета","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62],["H05",-45,40],["H06",-100,-12]],"links":[[0,5],[1,5],[2,5],[3,5],[4,5]],"note":"Рабочий ориентир становления Совета; связи представительства и договоров, не границы."},{"code":"clanIndustrial","year":"1700–2150","name":"Индустриализация","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62],["H05",-45,40],["H06",-100,-12],["H07",110,22]],"links":[[0,3],[0,4],[1,4],[2,4],[2,5],[0,6],[4,6]],"note":"Рабочие направления промышленного обмена. H07 — поздний очаг, не дата вступления K07 в Совет."}], regionalClanRoles=[[0,6,3,4],[1,4,0,2],[1,5],[2,5,1,4],[3,0,4,6],[4,2,5,0],[4,1,3],[4,3,6]];
 const rootColors=['#edb75d','#bdcc85','#64c7b1','#c4a0df','#f18e78','#94b9ee','#d7d1a5'];
-const densityLegend=['#c1cdba Ноль · суша','#2d4d69 Ноль · вода','#687076 Вне выбранной среды','#ffefac 0–<1','#fdc567 1–<10','#f48b3f 10–<100','#d34830 100–<1000','#89182c ≥1000'];
+const densityLegend=[...scaleKeys(AtlasScales.density.legend),'#687076 Вне выбранной среды'];
 for(let m of densityModes){keys[m]=densityLegend;notes[m]='3290 · жители / км² полной сферической ячейки. Среды взаимоисключающие; сумма четырёх срезов равна общему населению. Подводная плотность — проекция на поверхность, не объём.'}
 keys.population=['#193141 0 · низкая пригодность','#f9c76e 1 · высокая пригодность'];notes.population='Условный индекс UF (0–1), не численность и не плотность.';
 keys.historyRegions=rootPoints.slice(0,6).map((p,i)=>rootColors[i]+' '+p[0]+' · исторический ориентир');
@@ -680,8 +680,9 @@ function updateVariants(requested){let k=$('layer').value,vs=mapFamilies[k]||[k]
 function syncView(){try{let u=new URL(location.href);u.searchParams.set('view',$('layer').value);if($('resolution').value==='high')u.searchParams.set('resolution','high');else u.searchParams.delete('resolution');if(activeMode()!==$('layer').value)u.searchParams.set('slice',activeMode());else u.searchParams.delete('slice');history.replaceState(null,'',u)}catch{}}
 const rgb=v=>'#'+v.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
 const indexLegend=(a,b,lo='0',hi='1')=>[a+' '+lo,b+' '+hi];
-const bandColors=[[40,72,111],[64,128,169],[112,190,195],[218,205,151],[177,132,88],[230,226,209]];
-keys.relief=['#28486f −8000…−4000 м','#4080a9 −4000…−200 м','#70bec3 −200…0 м','#dacd97 0…500 м','#b18458 500…2000 м','#e6e2d1 ≥2000 м'];
+function scaleKeys(scale){return scale.map(([color,label])=>color+' '+label)}
+keys.relief=scaleKeys(AtlasScales.reliefLegend);
+keys.climate=scaleKeys(AtlasScales.temperature.legend);
 keys.geography=['#c0c99b Суша','#70bec3 Шельф 0–200 м','#4080a9 Океан глубже 200 м'];
 keys.biomes=['#789963 Наземная растительность','#69caad Рифы','#a64967 Багровые леса','#67746e Глубокий шельф','#142c50 Глубоководный фон'];
 keys.hydrology=['#9d9e74 Суша','#77d4ce Мелководье','#398aa9 Шельф','#193958 Глубокая вода','#254d93 Кандидат озера','#45b9e8 Русло'];
@@ -738,11 +739,11 @@ if(m==='marineBasins'){let q=MAR.index(lo,la);c=z>=0?coastColors[0]:water.labels
 if(m==='marineCoasts')c=z>=0?coastColors[0]:coastColors[water.labels[wk]!==water.main?5:([0,5].includes(MAR.kind[MAR.index(lo,la)])?1:MAR.kind[MAR.index(lo,la)])];
 if(m==='coastalExposure'||m==='tidalLoad'){let q=MAR.index(lo,la),valid=MAR.kind[q]!==5&&(z<0||COAST.coastal[q]);c=valid?blend([49,86,111],m==='coastalExposure'?[209,172,118]:[229,176,92],m==='coastalExposure'?COAST.exposure[q]:COAST.load[q]):[96,112,96]}
 if(m==='censusHierarchy'){let l=CENSUS.levelCell[k];c=l?[[180,155,200],[103,149,205],[104,180,177],[156,200,140],[215,231,165],[242,215,148],[255,184,104]][l-1]:[53,73,87]}
-if(densityModes.includes(m)){let g=densityModes.indexOf(m)-1,d=CENSUS.popCell[k]/cellAreaAt(Math.floor(k/W)),eligible=g<0||RF[k]===g&&((g<2)===(Z[k]>=0));c=!eligible?[104,112,118]:d===0?(z>=0?[193,205,186]:[45,77,105]):densityColors[d<1?0:d<10?1:d<100?2:d<1000?3:4]}
+if(densityModes.includes(m)){let g=densityModes.indexOf(m)-1,d=CENSUS.popCell[k]/cellAreaAt(Math.floor(k/W)),eligible=g<0||RF[k]===g&&((g<2)===(Z[k]>=0));c=!eligible?[104,112,118]:densityColors[AtlasScales.density.index(d)]}
 if(m==='localAccess'){c=blend(color(z),[39,57,70],.7);let v=ACCESS.mode[k];if(v)c=[[0,0,0],[106,191,145],[228,180,92],[214,106,112],[145,163,221]][v];else if(ACCESS.used[k]||ACCESS.localUsed[k])c=z>=0?[217,196,160]:[130,184,197]}
 if(m==='geography')c=z>=0?[192,201,155]:z>=-200?[112,190,195]:[64,128,169];
-if(m==='relief')c=bandColors[z<-4000?0:z<-200?1:z<0?2:z<500?3:z<2000?4:5];
-if(m==='climate')c=blend([66,92,170],[223,128,80],(temp-8)/20);
+if(m==='relief')c=AtlasScales.heightColor(z);
+if(m==='climate')c=AtlasScales.temperature.color(temp);
 if(m==='tectonics'){const pc=[[132,155,130],[155,139,104],[105,152,161],[162,130,149],[122,135,170],[159,161,111],[122,161,144],[165,141,111],[139,137,164]];c=blend(color(z),pc[PF[k]],.72);if(EF[k]<1.15)c=[242,205,130];if(HF[k]>.68)c=blend(c,pal.heat,.85)}
 if(m==='currents')c=blend(c,[45,86,113],.45);
 if(m==='hydrology'){c=z>=0?[157,158,116]:z>=-30?[119,212,206]:z>=-200?[57,138,169]:blend([37,87,119],[16,35,65],-z/8000);if(z>=0&&hydro.lake[hydro.index(lo,la)])c=[37,77,147]}
@@ -776,7 +777,53 @@ if(historic){tc.strokeStyle='#8ebacb';tc.lineWidth=Math.max(.7,W/1200);tc.setLin
 if(m==='clanPresence'){for(let r=0;r<8;r++){let p=SITES.find(p=>p.r===r&&['capital','metro','regional','inland','under','offshore'].includes(p.type))||SITES.find(p=>p.r===r);if(!p)continue;let [x,y]=xy(p.lo,p.la),roles=regionalClanRoles[r];tc.fillStyle='#dde3e8';tc.beginPath();tc.arc(x,y,W/420,0,Math.PI*2);tc.fill();for(let j=0;j<roles.length;j++){let a=2*Math.PI*j/roles.length;tc.fillStyle=rootColors[roles[j]];tc.beginPath();tc.arc(x+Math.cos(a)*W/130,y+Math.sin(a)*W/130,W/300,0,Math.PI*2);tc.fill()}}}
 tc.restore();pixels=tc.getImageData(0,0,rw,rh).data;$('legend').replaceChildren(...(keys[m]||['#8e9964 Суша','#4ca7b7 Мелководье','#142c50 Океан']).map((s,i)=>{let e=document.createElement('span');e.className='key';let sw=document.createElement('i');sw.className='swatch swatch-'+legendKind(m,i);sw.style.setProperty('--swatch',s.slice(0,7));e.append(sw,s.slice(8));return e}));$('stats').textContent='Суша '+(100*area).toFixed(2)+'% · шельф '+(100*counts).toFixed(2)+'% океана · средняя глубина '+(mean/1000).toFixed(2)+' км';if(m==='censusHierarchy'||densityModes.includes(m)){let g=densityModes.indexOf(m)-1,v=g>=0?CENSUS.budget.environments[g]:CENSUS.stats;$('stats').textContent+=' · '+v.count.toLocaleString('ru-RU')+' учётных единиц · '+v.population.toLocaleString('ru-RU')+' жителей'}if(m==='localAccess'){let a=ACCESS.stats;$('stats').textContent=a.within.count.toLocaleString('ru-RU')+' в радиусе · '+a.long.count.toLocaleString('ru-RU')+' далеко · '+a.remote.count.toLocaleString('ru-RU')+' океанических · '+a.unreachable.count.toLocaleString('ru-RU')+' без пути · '+a.serviceCentres.toLocaleString('ru-RU')+' обслуживающих центров';}let meta=layerMeta(m);$('layerMeta').textContent=meta.time+' · '+meta.status+' · '+meta.unit+' · '+meta.resolution+' · '+meta.source;$('note').textContent=(notes[m]||'Единая процедурная сетка; рабочая география.')+' · Рельеф/связность '+rw+'×'+rh+'; реестр и транспорт '+W+'×'+H+'; остальные исходные слои — по паспорту карты.';$('phase').disabled=m!=='tides';$('phaseControl').hidden=m!=='tides';draw()}
 let lon=-75,lat=22,zoom=1,canvas=$('globe'),ctx=canvas.getContext('2d'),geom,drag=null;
-function draw(){if(!pixels)return;let w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w;canvas.height=h;let r=Math.min(w,h)*.46*zoom,cx=w/2,cy=h/2,im=ctx.createImageData(w,h),p=im.data,sl=Math.sin(lat*R),cl=Math.cos(lat*R);geom={r,cx,cy};for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=(x-cx)/r,b=(cy-y)/r,d=a*a+b*b;if(d>1)continue;let c=Math.sqrt(1-d),la=Math.asin(clamp(b*cl+c*sl,-1,1))/R,lo=wrap(lon+Math.atan2(a,c*cl-b*sl)/R),idx=detailedIndex(lo,la)*4,k=(y*w+x)*4,shade=opticalModes.includes(activeMode())?.75+.25*c:1;if(activeMode()==='space')shade=.65+.35*c;let grid=$('grid').checked&&(Math.abs(((lo+195)%30)-15)<.45||Math.abs(((la+105)%30)-15)<.45);let optical=['surface','space','day','night'].includes(activeMode()),fx=(wrap(lo)+180)*viewW/360-.5,fy=clamp((90-la)*viewH/180-.5,0,viewH-1),ix0=Math.floor(fx),iy0=Math.floor(fy),tx=fx-ix0,ty=fy-iy0,ix1=(ix0+1+viewW)%viewW,iy1=Math.min(viewH-1,iy0+1);ix0=(ix0+viewW)%viewW;for(let t=0;t<3;t++){let value=optical?mix(mix(pixels[(iy0*viewW+ix0)*4+t],pixels[(iy0*viewW+ix1)*4+t],tx),mix(pixels[(iy1*viewW+ix0)*4+t],pixels[(iy1*viewW+ix1)*4+t],tx),ty):pixels[idx+t];p[k+t]=grid?mix(value,220,.32):value*shade;}p[k+3]=255}ctx.putImageData(im,0,0);if(activeMode()==='space'){ctx.strokeStyle='#9fdff688';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke()}$('coords').textContent='Центр: '+lat.toFixed(1)+'°, '+lon.toFixed(1)+'°'}
+function draw(){
+ if(!pixels)return;
+ const cw=canvas.clientWidth,ch=canvas.clientHeight;
+ if(cw<2||ch<2)return;
+ const ratio=Math.min(devicePixelRatio||1,1.5), w=Math.round(cw*ratio), h=Math.round(ch*ratio);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const r=Math.min(cw,ch)*.46*zoom,cx=cw/2,cy=ch/2;
+ geom={r,cx,cy};
+ const radius=r*ratio, centerX=w/2, centerY=h/2, im=ctx.createImageData(w,h),p=im.data;
+ const sl=Math.sin(lat*R),cl=Math.cos(lat*R), mode=activeMode(), space=mode==='space';
+ const optical=opticalModes.includes(mode), smooth=optical||['relief','climate'].includes(mode);
+ const showGrid=$('grid').checked;
+ const startY=Math.max(0,Math.floor(centerY-radius)),endY=Math.min(h,Math.ceil(centerY+radius));
+ const startX=Math.max(0,Math.floor(centerX-radius)),endX=Math.min(w,Math.ceil(centerX+radius));
+ for(let y=startY;y<endY;y++){
+  const b=(centerY-y-.5)/radius;
+  for(let x=startX;x<endX;x++){
+   const a=(x+.5-centerX)/radius,d=a*a+b*b;
+   if(d>1)continue;
+   const c=Math.sqrt(1-d),la=Math.asin(clamp(b*cl+c*sl,-1,1))/R;
+   const lo=wrap(lon+Math.atan2(a,c*cl-b*sl)/R),k=(y*w+x)*4;
+   const shade=space?.65+.35*c:optical?.75+.25*c:1;
+   const grid=showGrid&&(Math.abs(((lo+195)%30)-15)<.45||Math.abs(((la+105)%30)-15)<.45);
+   if(smooth){
+    const fx=(lo+180)*viewW/360-.5,fy=clamp((90-la)*viewH/180-.5,0,viewH-1);
+    const ix=Math.floor(fx), iy=Math.floor(fy), tx=fx-ix,ty=fy-iy;
+    const left=(ix+viewW)%viewW,right=(ix+1)%viewW,down=Math.min(viewH-1,iy+1);
+    for(let t=0;t<3;t++){
+     const top=mix(pixels[(iy*viewW+left)*4+t],pixels[(iy*viewW+right)*4+t],tx);
+     const bottom=mix(pixels[(down*viewW+left)*4+t],pixels[(down*viewW+right)*4+t],tx);
+     const value=mix(top,bottom,ty);
+     p[k+t]=grid?mix(value,220,.32):value*shade;
+    }
+   }else{
+    const index=detailedIndex(lo,la)*4;
+    for(let t=0;t<3;t++)p[k+t]=grid?mix(pixels[index+t],220,.32):pixels[index+t]*shade;
+   }
+   p[k+3]=255;
+  }
+ }
+ ctx.putImageData(im,0,0);
+ if(space){
+  ctx.strokeStyle='#9fdff688';ctx.lineWidth=3*ratio;ctx.beginPath();
+  ctx.arc(centerX,centerY,radius,0,2*Math.PI);ctx.stroke();
+ }
+ $('coords').textContent='Центр: '+lat.toFixed(1)+'°, '+lon.toFixed(1)+'°';
+}
 function setZoom(z){zoom=clamp(z,.6,viewW>W?5:3);draw()}canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,lon,lat];canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;lon=wrap(drag[2]-(e.clientX-drag[0])*.35/zoom);lat=clamp(drag[3]+(e.clientY-drag[1])*.35/zoom,-89,89);draw()};canvas.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){let rect=canvas.getBoundingClientRect(),a=(e.clientX-rect.left-geom.cx)/geom.r,b=(geom.cy-e.clientY+rect.top)/geom.r,d=a*a+b*b;if(d<=1){let c=Math.sqrt(1-d),sl=Math.sin(lat*R),cl=Math.cos(lat*R),la=Math.asin(clamp(b*cl+c*sl,-1,1))/R,lo=wrap(lon+Math.atan2(a,c*cl-b*sl)/R);$('selection').textContent=la.toFixed(2)+'°, '+lo.toFixed(2)+'° · отметка '+Math.round(terrainHeight(lo,la))+' м · '+(CENSUS.popCell[index(lo,la)]/cellAreaAt(Math.floor(index(lo,la)/W))).toFixed(1)+' жит./км² по реестру · '+CENSUS.unitCell[index(lo,la)]+' учётных единиц'+(POP[index(lo,la)]>0?' · R0'+(REG[index(lo,la)]+1)+' '+regionNames[REG[index(lo,la)]]+' · виды '+speciesShares[REG[index(lo,la)]].join('/')+'%':'')+(at(lo,la)<0?' · солёность '+HY.salt[HY.index(lo,la)].toFixed(1)+' г/кг (модель) · '+floorNames[MORPH.kind[MORPH.index(lo,la)]||7]:'')+(()=>{let p=nearbySite(lo,la);return p?' · рядом '+p.id+' '+siteTypes[p.type][0]+(p.clan?' '+p.clan:''):''})()}}drag=null};canvas.onpointercancel=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.001))};canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key)){e.preventDefault();if(e.key==='ArrowLeft')lon=wrap(lon-10);if(e.key==='ArrowRight')lon=wrap(lon+10);if(e.key==='ArrowUp')lat=clamp(lat+10,-89,89);if(e.key==='ArrowDown')lat=clamp(lat-10,-89,89);if(e.key==='+')zoom=clamp(zoom*1.2,.6,3);if(e.key==='-')zoom=clamp(zoom/1.2,.6,3);draw()}};
 $('plus').onclick=()=>setZoom(zoom*1.2);$('minus').onclick=()=>setZoom(zoom/1.2);$('reset').onclick=()=>{lon=-75;lat=22;zoom=1;draw()};$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('.atlas').requestFullscreen?.();$('layer').onchange=()=>{updateVariants();syncView();paint()};$('variant').onchange=()=>{syncView();paint()};$('phase').onchange=()=>{if(activeMode()==='tides')paint()};$('resolution').onchange=()=>{selectResolution($('resolution').value);syncView();paint()};$('grid').onchange=draw;$('downloadTexture').onclick=()=>{let a=document.createElement('a');a.download='scylla-'+activeMode()+'-3290-'+viewW+'.png';a.href=tex.toDataURL('image/png');a.click()};$('downloadSupplyAudit').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({...supplyDetails(),hd:HD?compareDetailed(HD):null,hdHydrology:HDHY?HDHY.stats:null},null,2)],{type:'application/json'}));a.download='scylla-supply-audit-3290.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('downloadAccess').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF',accessCsv()],{type:'text/csv;charset=utf-8'}));a.download='scylla-access-3290-km.csv';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('downloadCensus').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF',censusCsv()],{type:'text/csv;charset=utf-8'}));a.download='scylla-census-3290.csv';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};updateVariants();try{let p=new URLSearchParams(location.search);if(p.has('view'))setView(p.get('view'),p.get('slice'));$('resolution').value=p.get('resolution')==='high'?'high':'standard'}catch{}new ResizeObserver(draw).observe($('stage'));make();
 })();
