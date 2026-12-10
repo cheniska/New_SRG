@@ -554,11 +554,11 @@ globalThis.AtlasGeography=(()=>{
   }
 
   function urbanNight(ground,coverage){
-    const light=Math.pow(clamp(coverage,0,1),1.35);
+    const light=Math.pow(clamp(coverage,0,1),.92);
     return [
-      ground[0]*.105+4+247*light,
-      ground[1]*.115+5+186*light,
-      ground[2]*.135+9+113*light
+      ground[0]*.072+3+250*light,
+      ground[1]*.084+4+193*light+31*light*light,
+      ground[2]*.115+8+129*light+52*light*light
     ];
   }
 
@@ -587,12 +587,11 @@ globalThis.AtlasGeography=(()=>{
     const road=roadOptics[kind],threshold=night?road.night:road.day;
     const fade=clamp((pixelsPerKm/threshold-1)/(night?1:1.8),0,1);
     if(!fade)return null;
-    const alpha=Math.round(fade*road.importance*(night?208:145));
+    const alpha=Math.round(fade*road.importance*(night?44:145));
     return {
-      color:(night?'#f4af62':'#64584f')+alpha.toString(16).padStart(2,'0'),
-      width:night?(1.10+.48*Math.min(1,pixelsPerKm))*road.importance:
-        Math.min(1.05,.34+pixelsPerKm*.50)*road.importance,
-      casing:night?'#211516a8':undefined
+      color:(night?'#efc097':'#64584f')+alpha.toString(16).padStart(2,'0'),
+      width:night?(.56+.36*Math.min(1,pixelsPerKm))*road.importance:
+        Math.min(1.05,.34+pixelsPerKm*.50)*road.importance
     };
   }
   function coverRoad(pixelsPerKm,kind){
@@ -634,11 +633,6 @@ globalThis.AtlasGeography=(()=>{
     const path=new Path2D();
     for(const points of lines)trace(points,view,ratio,path,style.closed);
     ctx.setLineDash(style.dash??[]);
-    if(style.casing){
-      ctx.strokeStyle=style.casing;
-      ctx.lineWidth=style.width+.9;
-      ctx.stroke(path);
-    }
     ctx.strokeStyle=style.color;
     ctx.lineWidth=style.width;
     ctx.stroke(path);
@@ -648,8 +642,29 @@ globalThis.AtlasGeography=(()=>{
     strokeBatch(ctx,[points],view,style,ratio);
   }
 
-  const frames=new WeakMap(), previews=new WeakMap(), coastMasks=new WeakMap();
-  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false) {
+  const frames=new WeakMap(), previews=new WeakMap(), coastMasks=new WeakMap(), emissions=new WeakMap();
+  function diffuseCityLight(ctx,pixels,width,height,left,right,top,bottom){
+    let light=emissions.get(ctx);
+    if(light?.length!==width*height){light=new Uint8Array(width*height);emissions.set(ctx,light);}
+    for(let y=top;y<bottom;y++){
+      for(let x=left;x<right;x++){
+        const i=y*width+x,k=i*4;
+        light[i]=pixels[k+3]?Math.max(0,pixels[k]-62):0;
+      }
+    }
+    for(let y=top+1;y<bottom-1;y++){
+      for(let x=left+1;x<right-1;x++){
+        const i=y*width+x,k=i*4;
+        if(!pixels[k+3])continue;
+        const glow=(light[i-1]+light[i+1]+light[i-width]+light[i+width])*.034;
+        pixels[k]+=glow;
+        pixels[k+1]+=glow*.76;
+        pixels[k+2]+=glow*.46;
+      }
+    }
+  }
+
+  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false,night=false) {
     let image=frames.get(ctx);
     if(!image||image.width!==width||image.height!==height){
       image=ctx.createImageData(width,height);
@@ -705,10 +720,11 @@ globalThis.AtlasGeography=(()=>{
         pixels.fill(0,start+right*4,start+width*4);
       }
     }
+    if(night)diffuseCityLight(ctx,pixels,width,height,left,right,top,bottom);
     ctx.putImageData(image,0,0);
   }
 
-  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false}){
+  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false,night=false}){
     const {width,height}=ctx.canvas;
     viewport(view,width/ratio,height/ratio);
     if(preview){
@@ -725,7 +741,7 @@ globalThis.AtlasGeography=(()=>{
       ctx.clearRect(0,0,width,height);
       ctx.drawImage(small.canvas,0,0,width,height);
       ctx.restore();
-    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast);
+    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast,night);
     if(!overlay)return;
     ctx.save();
     ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -746,10 +762,15 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
+  function opticalView(mode){
+    return mode==='space'||mode==='surface'?'day':mode;
+  }
+
   function atmosphere(button,mode,changed) {
-    const parameter=new URLSearchParams(location.search).get('atmosphere');
+    const query=new URLSearchParams(location.search);
+    const parameter=query.get('atmosphere'),legacyAtmosphere=query.get('view')==='space';
     let override=parameter===null?null:parameter==='on';
-    function enabled(){return override??mode()==='space';}
+    function enabled(){return override??(mode()==='day'&&legacyAtmosphere);}
     function sync(){button.setAttribute('aria-pressed',String(enabled()));}
     button.addEventListener('click',()=>{
       override=!enabled();
@@ -775,5 +796,5 @@ globalThis.AtlasGeography=(()=>{
     ctx.fillRect(cx-radius*1.065,cy-radius*1.065,radius*2.13,radius*2.13);
   }
 
-  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,surfaceCell,roadHeadings,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,atmosphere,air};
+  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,surfaceCell,roadHeadings,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,opticalView,atmosphere,air};
 })();

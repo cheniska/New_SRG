@@ -18,8 +18,8 @@ globalThis.BoreaSettlement = (() => {
     ...types.map((kind, i) => [kind, cityColors[i]]),
     ...Object.entries(roadStyles).map(([kind, [color]]) => [kind + 'Road', color]),
     ...densityColors.map((color, i) => ['density' + i, color]),
-    ['selectedRoad', '#f4c643'], ['dayRoad', '#403f3c'], ['dayTown', '#55535c'],
-    ['nightRoad', '#f4af62'], ['nightTown', '#ffda94']
+    ['selectedRoad', '#f4c643'], ['dayRoad', '#403f3c'],
+    ['nightRoad', '#86654b'], ['nightTown', '#ffda94']
   ]);
   const legends = {
     cities: types.map((kind, i) => [kind, kinds[kind], 'dot', 4 + i * 1.6]),

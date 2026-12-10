@@ -8,7 +8,7 @@ const layer=$('layer'), season=$('season'), grid=$('grid');
 const transportMode=$('transportMode'), densityMode=$('densityMode');
 const riverContext=mode=>['geography','transport','cities'].includes(mode)||isPolitical(mode)||isHistorical(mode);
 let urbanFabric;
-const isSettlementMode=mode=>isOptical(mode)||['transport','cities','population','cover'].includes(mode);
+const isSettlementMode=mode=>isOptical(mode)||['transport','cities','population','cover','agriculture','regions3290'].includes(mode);
 const canSelectSettlement=mode=>mode==='transport'||mode==='cities';
 const fmt=value=>BoreaSettlement.format.format(value);
 const PI=Math.PI, RAD=PI/180, TAU=2*PI, W=planet.geography.modelWidth,H=W/2;
@@ -123,9 +123,7 @@ const legends={
   ['riverOpen','Река','line',3],['riverOpen','Приток','line'],['riverFrozen','Замёрзшее русло','dash'],
   ['lakeOpen','Озёрный бассейн','oval'],['lakeIce','Замёрзший озёрный бассейн','oval'],['warmPatch','Оазис']],
  transport:[ground,ocean,northIce,...BoreaSettlement.legends.transport],
- surface:[...naturalLegend,...coverUseKeys,['dayRoad','Дорога','line']],
- space:[...naturalLegend,['dayTown','Застройка'],['dayRoad','Дорога','line'],['cloud','Облака']],
- day:[...naturalLegend,['dayTown','Застройка'],['dayRoad','Дорога','line']],
+ day:[...naturalLegend,...coverUseKeys,['dayRoad','Дорога','line']],
  night:[['nightDark','Ночная поверхность'],['nightTown','Огни поселений','dot',7],['nightRoad','Дорожные коридоры','line']]
 };
 for(const [mode,layer] of Object.entries(regional)){
@@ -133,10 +131,10 @@ for(const [mode,layer] of Object.entries(regional)){
  legends[mode].push(['regionalUnknown','Участок без класса']);
  if(mode==='ancestry')legends[mode].push(['bunker','Поздний очаг B01','diamond']);
  if(mode==='waterResources'||mode==='agriculture')legends[mode].push(['riverOpen','Рабочая речная сеть','line'],oasisKey,fieldKey);
- if(mode==='agriculture')legends[mode].push(['majorCity','Главный опорный узел','dot',13],['regionalCity','Региональный опорный узел','dot',10],['smallCity','Специализированный узел','dot',8]);
+ if(mode==='agriculture')legends[mode].push(['coverUrban','Застроенные земли'],['majorCity','Главный опорный узел','dot',13],['regionalCity','Региональный опорный узел','dot',10],['smallCity','Специализированный узел','dot',8]);
  if(mode==='mineralResources')legends[mode].push(['plate','Тектонический пояс','dash']);
  if(isPolitical(mode))legends[mode].push(northIce);
- if(mode==='regions3290')legends[mode].push(['plate','Граница государств около 2100 года','line']);
+ if(mode==='regions3290')legends[mode].push(['plate','Граница государств около 2100 года','line'],['coverUrban','Застройка 3290 · затемнение']);
 }
 legends.refugia=[ground,ocean,northIce,['surface','Кандидат поверхностного очага RF','dot',9],['bunker','Подземный очаг B01','diamond']];
 legends.historyRegions=[ground,ocean,northIce,['region','Историко-хозяйственное ядро HR','dot',9],['deradan','Исторический центр Дерадана','star'],['deradanArea','Дераданская низменность','dash'],['bunker','Исторический очаг B01','diamond']];
@@ -211,9 +209,9 @@ const regionalNotes={
 // North summer/late summer expands northern openings; south counterpart expands southern ones.
 // The phase and thermal lag are editorial choices, not inferred meteorology.
 const phases=cl.seasonal_preview_parameters;
-const isOptical=m=>['space','surface','day','night'].includes(m);
+const isOptical=m=>m==='day'||m==='night';
 let frameSample=null, yaw=-112,pitch=10,zoom=1, pending=false,natural=null,settlement=null,world=null,settlementLoad=null,selectedSettlement=null,visibleMarkers=[],prevMode=layer.value,mapGrid=grid.checked,options=null;
-if(typeof location!=='undefined'){options=new URLSearchParams(location.search);const view=options.get('view'),p=options.get('season');if(view&&Object.hasOwn(legends,view)){layer.value=view;prevMode=view;if(isOptical(view))grid.checked=false;}if(p&&['overview',...Object.keys(phases)].includes(p))season.value=p;const focus=options.get('focus');if(focus==='deradan'){yaw=54;pitch=4}else if(focus==='bunker'){yaw=-104;pitch=-13}}
+if(typeof location!=='undefined'){options=new URLSearchParams(location.search);const view=AtlasGeography.opticalView(options.get('view')),p=options.get('season');if(view&&Object.hasOwn(legends,view)){layer.value=view;prevMode=view;if(isOptical(view))grid.checked=false;}if(p&&['overview',...Object.keys(phases)].includes(p))season.value=p;const focus=options.get('focus');if(focus==='deradan'){yaw=54;pitch=4}else if(focus==='bunker'){yaw=-104;pitch=-13}}
 const atmosphere=AtlasGeography.atmosphere($('atmosphere'),()=>layer.value,()=>isOptical(layer.value)?textureFor():requestDraw());
 function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights});return natural}
 function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,heightAt,onLand,planet});return world}
@@ -257,7 +255,7 @@ function textureFor(){
  const openWeight=optical||mode==='ice'?getNatural().cryosphereStats(optical&&overview?'summer':phase).open:0;
  frameSample=makeFrameSample(mode,phase);
  const routes={land:['trunkRoad','regionalRoad','localRoad','ruralRoad'],air:['airRoad'],sea:['seaRoad'],ice:['iceRoad']};
- const items=(optical&&atmosphere.enabled()&&mode!=='space'&&mode!=='night'?[...legends[mode],['cloud','Облака']]:legends[mode]).filter(([key])=>(key!=='cloud'||atmosphere.enabled())&&!(overview&&(key==='seasonal'||key==='seaSeason'))&&
+ const items=(optical&&atmosphere.enabled()&&mode!=='night'?[...legends[mode],['cloud','Облака']]:legends[mode]).filter(([key])=>(key!=='cloud'||atmosphere.enabled())&&!(overview&&(key==='seasonal'||key==='seaSeason'))&&
   (key!=='selectedRoad'||selectedSettlement?.city)&&
   (!transport||transportMode.value==='all'||['land','sea','north','small','selectedRoad'].includes(key)||routes[transportMode.value].includes(key)));
  if(riverContext(mode))items.push(['riverOpen','Реки','line']);
@@ -288,7 +286,6 @@ function textureFor(){
   })[transportMode.value],
   population:pop?fmt(settlement.populationTotals[densityMode.value])+' жителей · плотность в жителях на км²':'',
   cover:'Покров и освоение · '+(overview?'лето на севере':season.options[season.selectedIndex].text),
-  surface:'Поверхность · без облаков и атмосферы',
   day:'Дневная поверхность · '+fmt(cities+rural)+' поселений и наземная сеть',
   night:'Ночная поверхность · огни '+fmt(cities+rural)+' поселений'
  };
@@ -297,8 +294,7 @@ function textureFor(){
   transport:'Подъезды показаны по ячейкам модели. Нажмите на карту или введите код посёлка или деревни, чтобы выделить подъезд к городу. Межматериковые кандидаты: '+air+' воздушных, '+sea+' сезонных морских и '+ice+' ледовых осей потребности.',
   population:'Плотность рассчитана по полной площади ячейки, включая воду в береговых ячейках.',
   day:'Ширина дорог и размеры поселений увеличены для читаемости.',
-  night:'Условный ночной вид сети. Межгородские дороги видны на обзорных масштабах, местные дороги и подъезды появляются при приближении.',
-  surface:'Сезонный покров, застройка и наземная сеть по модели 3290 года.',
+  night:'Ночной вид из космоса. Основной свет дают поселения. Тусклые межгородские коридоры и местные подъезды проявляются по мере приближения.',
   cover:'Застройка и освоенные окрестности выделены по модели расселения. На ближних масштабах видны полосы сухопутной инфраструктуры.'
  };
  $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
@@ -316,8 +312,9 @@ function makeFrameSample(mode,phase){
  const population=mode==='population'?settlement.densitySampler(densityMode.value):null;
  const terrain=optical||['relief','hydrology','cover','heat'].includes(mode)?getNatural():null;
  const night=mode==='night',coverMap=mode==='cover';
- const settlementMap=mode==='cities'||mode==='transport';
- if(optical||coverMap||settlementMap)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
+ const settlementMap=mode==='cities'||mode==='transport'||mode==='regions3290';
+ const farmMap=mode==='agriculture';
+ if(optical||coverMap||settlementMap||farmMap)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
  const landCover=coverTypes.map(([key])=>rgba[key]),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
  return (lon,lat,pixel,offset,depth)=>{
   const x=Math.floor((lon+180)*W/360),y=clamp(Math.floor((90-lat)*H/180),0,H-1),k=y*W+x;
@@ -347,9 +344,13 @@ function makeFrameSample(mode,phase){
    }else name=north&&mode!=='climate'?'north':'sea';
    color=rgba[name];
   }
-  if(settlementMap&&land){
-   const cover=urbanFabric(lon,lat,heightAt)*.64;
-   if(cover)color=color.map((value,i)=>value*(1-cover)+[120,102,92][i]*cover);
+  if(land&&(settlementMap||farmMap)){
+   const built=urbanFabric(lon,lat,heightAt);
+   if(farmMap&&AtlasGeography.landUseClass(built)==='urban')color=rgba.coverUrban;
+   if(settlementMap&&built){
+    const tint=built*(mode==='regions3290'?.44:.64);
+    color=color.map((value,i)=>value*(1-tint)+[97,80,74][i]*tint);
+   }
   }
   const light=optical&&mode!=='night'?.4+.6*depth:1;
   for(let i=0;i<3;i++)pixel[offset+i]=color[i]*light;
@@ -399,7 +400,7 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
   }
   for(let lo=-150;lo<180;lo+=30)line([[lo,-90],[lo,90]],'#58778765',.65);
  }
- if(['hydrology','surface','day'].includes(mode))getWorld().water(season.value,mode,{line,lake(points,color){
+ if(['hydrology','day'].includes(mode))getWorld().water(season.value,mode,{line,lake(points,color){
   ctx.fillStyle=color;
   ctx.fill(AtlasGeography.polygonFill([points],view,ratio));
   if(mode==='hydrology')line(points,'#36566c',.7,[],true);
@@ -441,7 +442,7 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
  }
  if(settlement){
   if(optical||mode==='cover'||mode==='transport')
-   settlement.drawRoads(ctx,view,ratio,scale,mode==='space'?'day':mode,season.value,transportMode.value,
+   settlement.drawRoads(ctx,view,ratio,scale,mode,season.value,transportMode.value,
     screen?null:selectedSettlement,planet.radiusKm);
   if(['cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
  }
@@ -456,7 +457,7 @@ function draw(){
  syncSize(overlay,Math.round(w*dpr),Math.round(h*dpr));
  visibleMarkers=[];
  const mode=layer.value,view=AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch);
- AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,preview:motion.active(),antialiasCoast:true,overlay(ctx,view){
+ AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,preview:motion.active(),antialiasCoast:true,night:mode==='night',overlay(ctx,view){
   if(atmosphere.enabled())AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,dpr,1,true);
  }});
@@ -578,7 +579,7 @@ function exportMap(viewport){
  out.height=viewport?Math.round(h*ratio):width/2;
  const ctx=out.getContext('2d'),view=viewport?AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch):
   AtlasGeography.flat(0,0,width,width/2);
- AtlasGeography.renderFrame(ctx,view,{ratio,sample:frameSample,antialiasCoast:true,overlay(ctx,view){
+ AtlasGeography.renderFrame(ctx,view,{ratio,sample:frameSample,antialiasCoast:true,night:mode==='night',overlay(ctx,view){
   if(viewport&&atmosphere.enabled())AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,ratio,scale);
  }});

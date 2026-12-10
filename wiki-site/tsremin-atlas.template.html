@@ -36,7 +36,7 @@
     </select></label>
     <label class="grid-toggle"><input id="grid" type="checkbox" checked> Координатная сетка</label>
   </div>
-  <div class="texture-action"><button id="atmosphere" type="button" aria-pressed="false">Атмосфера</button><button id="downloadView" type="button" hidden>Скачать видимый участок PNG</button><button id="downloadTexture" type="button" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
+  <div class="texture-action"><button id="atmosphere" type="button" aria-pressed="false">Атмосфера</button><label id="ringControl" class="grid-toggle" hidden><input id="rings" type="checkbox"> Кольца</label><button id="downloadView" type="button" hidden>Скачать видимый участок PNG</button><button id="downloadTexture" type="button" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
   <div class="stage" id="stage">
     <canvas id="globe" aria-hidden="true"></canvas>
     <canvas id="overlay" tabindex="0" role="img" aria-label="Интерактивный глобус Црэмина. Перетаскивание и стрелки меняют вид, колесо и клавиши плюс и минус меняют масштаб."></canvas>
@@ -128,7 +128,7 @@ const lakeStates=['Недобор до перелива','Перелив зав�
 const waterColors={land:'#eee9da',ocean:'#d4e6ed',lake:'#8dbacb',major:'#2b7291',minor:'#588aa0',
   basin:'#877443',passage:'#555076',mouth:'#216988',depth:'#285d83'};
 const referenceRiverLayers=new Set(['geography','regions','history','trunk','settlements']);
-const opticalKeys = new Set(['space','surface','day','night']);
+const opticalKeys = new Set(['day','night']);
 const vectorBaseKeys = new Set(['geography','history','trunk']);
 
 const opticalLegend = {
@@ -142,10 +142,8 @@ const opticalLegend = {
 };
 const unmappedLand = '#c9c4b5';
 const layers = {
-  space: ['Дневной вид из космоса', 'Дневная поверхность, застройка, атмосферное рассеяние и кольца. Геометрия колец иллюстративна.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,opticalLegend.road,opticalLegend.clouds,opticalLegend.rings]],
-  surface: ['Поверхность · без атмосферы', 'Покров суши из модели рельефа, климата и освоения. На ближних масштабах видны дорожные коридоры.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,coverUse.managed,opticalLegend.road]],
-  day: ['Дневная поверхность · города и дороги', 'Дневной обзор. Поселения и сухопутные коридоры взяты из модели 3290 года. Городские кварталы следуют рельефу и подходам дорог. Размеры застройки модельные.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,opticalLegend.road]],
-  night: ['Ночная поверхность · города и дороги', 'Ночной обзор всей поверхности. Яркость огней зависит от населения. Магистрали видны на обзорном масштабе, местные дороги появляются при приближении.', [opticalLegend.light,['#f4af62','Условная подсветка дорожной сети','line']]],
+  day: ['Дневной вид из космоса', 'Покров суши, поселения и дороги по модели 3290 года. Атмосфера и кольца включаются отдельно.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,coverUse.managed,opticalLegend.road]],
+  night: ['Ночной вид из космоса', 'Яркие огни показывают застройку. Тусклые межгородские коридоры и местные подъезды проявляются при приближении.', [opticalLegend.light,['#86654b','Слабые огни дорожных коридоров','line']]],
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
   relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 800 × 400.', AtlasScales.reliefLegend],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
@@ -158,7 +156,7 @@ const layers = {
   settlements: ['Население и города', 'Цвет показывает жителей на км² ячейки, размеры знаков — уровни поселений. Нажмите на город или посёлок, чтобы увидеть население и его маршрут.', []],
   basinWater: ['Бытовой водоспрос по бассейнам', 'Бытовая подача, мм в пересчёте на площадь водосбора за местный год. Расчёт при 120 л на жителя за 24 часа. Нажмите на бассейн, чтобы увидеть население, межень и сценарий 72 часов без подачи.', [...censusScales.basinWater,[unmappedLand,'Суша без назначенного водосбора'],['#223c4a','Море']]],
   history: ['Исторические очаги', '', []],
-  food: ['Пригодность для производства пищи', 'Основное сырьё рациона дают гидрофиты мелководий. На суше показаны возможные площадки выращивания культур и районы раннего одомашнивания у горячих полей. Метки обозначают рабочие центры переработки. Урожайность и границы действующих хозяйств открыты.', [...foodClasses,resourceSymbols.food]],
+  food: ['Пригодность для производства пищи', 'Основное сырьё рациона дают гидрофиты мелководий. На суше показаны возможные площадки выращивания культур и районы раннего одомашнивания у горячих полей. Метки обозначают рабочие центры переработки. Урожайность и границы действующих хозяйств открыты.', [...foodClasses,coverUse.urban,resourceSymbols.food]],
   resources: ['Ресурсы и хозяйственные узлы', 'Рабочая схема. Низины отмечают районы, подходящие для проверки осадочных пород. Геотермальные выходы и центры переработки показаны как кандидаты.', [['#ddc69b','Осадочные низины-кандидаты'],['#e7dfc9','Прочая суша'],...Object.values(resourceSymbols),['#223c4a','Море']]],
 };
 
@@ -171,7 +169,7 @@ const layerSelect = byId('layer');
 const globeCanvas = byId('globe');
 const globeContext = globeCanvas.getContext('2d',{willReadFrequently:true});
 const grid = byId('grid');
-const historyEra = byId('historyEra');
+const historyEra = byId('historyEra'),rings=byId('rings');
 const showBasins=byId('showBasins'),showDensity=byId('showDensity'),showRoads=byId('showRoads');
 const ctx = canvas.getContext('2d',{willReadFrequently:true});
 const initialRotation = {longitude:-Math.PI/2, latitude:.25};
@@ -188,7 +186,7 @@ const layerGroups = {
   'Расселение': ['settlements'],
   'Транспорт': ['trunk'],
   'История и регионы': ['history', 'regions'],
-  'Виды поверхности': ['space', 'surface', 'day', 'night'],
+  'Виды поверхности': ['day', 'night'],
 };
 
 function decodeBytes(encoded) {
@@ -328,6 +326,7 @@ function mapSampler(key){
   const unmapped=rgb(unmappedLand);
   const regionPalette=Object.fromEntries(Object.entries(model.regionNames).map(([id,[,,color]])=>[id,rgb(color)]));
   const coverPalette=coverTypes.map(([color])=>rgb(color));
+  const builtColor=rgb(coverUse.urban[0]);
   const foodPalette=foodClasses.map(([color])=>rgb(color));
   return (lon,lat,pixel,offset)=>{
     const index=sourceIndex(lon,lat),land=isLandGeo(lon,lat);
@@ -338,7 +337,8 @@ function mapSampler(key){
       } else if (key==='cover') {
         color=coverPalette[coverIndex(lon,lat,index,land)];
       } else if (key==='food') {
-        color=foodPalette[data.food[index]];
+        const built=land&&!data.lakeClasses[index]&&AtlasGeography.landUseClass(urban(lon,lat,elevationAt))==='urban';
+        color=built?builtColor:foodPalette[data.food[index]];
       } else if (!land) {
         if (key==='hydrology') color=AtlasScales.depth.color(Math.max(0,-elevationAt(lon,lat)));
         else if(key==='settlements')color=waterOcean;
@@ -355,6 +355,10 @@ function mapSampler(key){
         color=demand===undefined?unmapped:householdPalette[category];
       } else if (key==='regions') {
         color=regionPalette[data.regions[index]]??unmapped;
+        if(!data.lakeClasses[index]){
+          const tint=urban(lon,lat,elevationAt)*.44;
+          if(tint)color=color.map((value,i)=>value+(builtColor[i]-value)*tint);
+        }
       } else if (key==='hydrology') {
         color=data.lakeClasses[index]?lakeColor:waterLand;
       } else if (key==='rain') {
@@ -420,19 +424,34 @@ function world(px,py) {
   const fraction=longitude/fullTurn+.5;
   return [(fraction-Math.floor(fraction))*100,Math.min(49.999999,Math.max(0,(sinLatitude+1)*25))];
 }
-function drawRings(front) {
-  const {cx:cxScreen,cy:cyScreen,radius:radiusScreen}=frame;
-    const tilt=Math.sin(view.latitude), a=tilt>=0?0:Math.PI;
-    for(const [ratio,alpha,weight] of [[1.38,.19,1],[1.47,.34,4],[1.57,.22,6],[1.69,.13,2]]){
-      const size=radiusScreen*ratio;
-      globeContext.strokeStyle='rgba(195,177,150,'+alpha+')';
-      globeContext.lineWidth=Math.max(.5,radiusScreen*weight/280);
-      globeContext.beginPath();
-      globeContext.ellipse(cxScreen,cyScreen,size,Math.max(1,size*Math.abs(tilt)),0,
-        front?a:0,front?a+Math.PI:fullTurn);
-      globeContext.stroke();
+function ringsVisible(){
+  return view.layer==='day'&&view.projection==='globe'&&rings.checked;
+}
+function drawRings(painter,camera,width,height){
+  const {cx,cy,radius}=camera;
+  const tilt=Math.sin(view.latitude),start=tilt>=0?0:Math.PI;
+  function paint(front){
+    for(const [factor,alpha,weight] of [[1.38,.19,1],[1.47,.34,4],[1.57,.22,6],[1.69,.13,2]]){
+      const size=radius*factor;
+      painter.strokeStyle='rgba(195,177,150,'+alpha+')';
+      painter.lineWidth=Math.max(.5,radius*weight/280);
+      painter.beginPath();
+      painter.ellipse(cx,cy,size,Math.max(1,size*Math.abs(tilt)),0,front?start:0,front?start+Math.PI:fullTurn);
+      painter.stroke();
     }
   }
+  painter.save();
+  painter.beginPath();
+  painter.rect(0,0,width,height);
+  painter.moveTo(cx+radius,cy);
+  painter.arc(cx,cy,radius,0,fullTurn);
+  painter.clip('evenodd');
+  paint(false);
+  painter.restore();
+  painter.save();
+  paint(true);
+  painter.restore();
+}
 const planPoint=([lon,lat])=>[((((lon+540)%360)-180)/360+.5)*100,25*(1+Math.sin(lat*Math.PI/180))];
 function surfaceHeight(lon,lat){
   const height=elevationAt(lon,lat);
@@ -753,19 +772,9 @@ function draw() {
     frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
   }
   const globe=view.projection==='globe'?frame:null,camera=currentCamera();
-  AtlasGeography.renderFrame(globeContext,camera,{ratio,sample:mapSampler(view.layer),preview:motion.active(),antialiasCoast:true});
+  AtlasGeography.renderFrame(globeContext,camera,{ratio,sample:mapSampler(view.layer),preview:motion.active(),antialiasCoast:true,night:view.layer==='night'});
   const coast=optical?null:{shore:geography.shore(camera,ratio)};
-    if(globe&&view.layer==='space'){
-      globeContext.save();
-      globeContext.beginPath();
-      globeContext.rect(0,0,w,h);
-      globeContext.moveTo(globe.cx+globe.radius,globe.cy);
-      globeContext.arc(globe.cx,globe.cy,globe.radius,0,fullTurn);
-      globeContext.clip('evenodd');
-      drawRings(false);
-      globeContext.restore();
-      drawRings(true);
-    }
+  if(ringsVisible())drawRings(globeContext,camera,w,h);
   globeCanvas.dataset.renderer='geographic-mesh';
   globeCanvas.dataset.map=map??'';
   if(globe&&atmosphere.enabled())AtlasGeography.air(ctx,camera);
@@ -811,8 +820,9 @@ function downloadMap(viewport){
   const exportFrame=viewport?frame:{left:0,top:0,scale:1536/100};
   const project=viewport?projected:(x,y)=>flatProjection(exportFrame,x,y);
   const camera=viewport?currentCamera():AtlasGeography.flat(0,0,1536,768);
-  AtlasGeography.renderFrame(painter,camera,{ratio:scale,sample:mapSampler(layer),antialiasCoast:true});
+  AtlasGeography.renderFrame(painter,camera,{ratio:scale,sample:mapSampler(layer),antialiasCoast:true,night:layer==='night'});
   painter.setTransform(scale,0,0,scale,0,0);
+  if(viewport&&ringsVisible())drawRings(painter,camera,out.width/scale,out.height/scale);
   const coast=opticalKeys.has(layer)?null:{shore:geography.shore(camera,scale)};
   if(viewport&&camera.radius&&atmosphere.enabled())AtlasGeography.air(painter,camera);
   drawLayer(painter,project,false,coast,camera,scale);
@@ -908,8 +918,10 @@ function setPoint(x,y) {
   if (view.layer==='hydrology') {
     [title,note]=waterReadout(p,x,y,i,px,py);
   } else if (view.layer==='food') {
-    title=p?p.id+' · '+p.name:foodClasses[data.food[i]][1];
-    note=p?p.description:note+' Пригодность по рабочей модели.';
+    const [lon,lat]=coastPoint([x,y]);
+    const built=isLandGeo(lon,lat)&&!data.lakeClasses[i]&&AtlasGeography.landUseClass(urban(lon,lat,elevationAt))==='urban';
+    title=p?p.id+' · '+p.name:built?coverUse.urban[1]:foodClasses[data.food[i]][1];
+    note=p?p.description:note+(built?' Участок занят застройкой по рабочей модели.':' Пригодность по рабочей модели.');
   } else if (view.layer==='cover') {
     const [lon,lat]=coastPoint([x,y]);
     title=coverTypes[coverIndex(lon,lat,i,isLandGeo(lon,lat))][1];
@@ -1041,11 +1053,14 @@ function changeLayer(key) {
     : era?era.label+' · '+era.period
     : name;
   byId('grid').disabled=opticalKeys.has(key);
+  byId('ringControl').hidden=key!=='day';
   byId('note').textContent=key==='tectonic'
     ? planet.tectonicLabel+' · '+planet.tectonics.summary+' '+description
     : era?era.description:description;
   const visibleLegend=opticalKeys.has(key)?legend.filter(entry=>entry!==opticalLegend.clouds):legend.slice();
   if(opticalKeys.has(key)&&key!=='night'&&atmosphere.enabled())visibleLegend.push(opticalLegend.clouds);
+  if(ringsVisible())visibleLegend.push(opticalLegend.rings);
+  if(key==='regions')visibleLegend.push([coverUse.urban[0],'Застройка 3290 · затемнение']);
   if(key==='hydrology'&&showBasins.checked)visibleLegend.push([waterColors.basin,'Граница водосбора','dash']);
   if(key==='settlements'){
     const tier=byId('settlementTier').value;
@@ -1074,7 +1089,7 @@ function changeLayer(key) {
   }
   if (view.selection) setPoint(...view.selection); else draw();
 }
-function baseRadius(w,h){return Math.min(w,h)*.46*(view.layer==='space'?.63:1)}
+function baseRadius(w,h){return Math.min(w,h)*.46*(ringsVisible()?.63:1)}
 function maxZoom(w,h,ratio){
   const reference=view.projection==='globe'?baseRadius(w,h):Math.min(w,h*2)/(2*Math.PI);
   return AtlasGeography.zoomLimit(planet.radiusKm,reference,ratio,planet.minKmPerPixel);
@@ -1109,6 +1124,7 @@ for (const [label,keys] of Object.entries(layerGroups)) {
   layerSelect.append(group);
 }
 layerSelect.addEventListener('change',()=>changeLayer(layerSelect.value));
+rings.addEventListener('change',()=>changeLayer(view.layer));
 historyEra.addEventListener('change',()=>{
   view.selection=null;
   byId('selection').hidden=true;
@@ -1286,7 +1302,8 @@ async function start() {
   }));
   const search=new URLSearchParams(location.search),requestedView=search.get('view');
   const legacy=Object.hasOwn(legacySettlementViews,requestedView)?legacySettlementViews[requestedView]:null;
-  const requested=legacy?'settlements':legacyWaterViews.has(requestedView)?'hydrology':requestedView;
+  const requested=legacy?'settlements':legacyWaterViews.has(requestedView)?'hydrology':AtlasGeography.opticalView(requestedView);
+  rings.checked=search.get('rings')==='on'||search.get('rings')!=='off'&&requestedView==='space';
   showBasins.checked=search.get('basins')==='yes'||requestedView==='drainage';
   if(search.get('roads')==='yes'||requestedView==='localSupply')showRoads.checked=true;
   const tier=search.get('tier')??legacy;

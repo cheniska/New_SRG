@@ -3,7 +3,7 @@
 const planet=AtlasPlanet.from(ATLAS_PLANETS,'scylla'), radiusKm=planet.radiusKm;
 let geography;
 const $=x=>document.getElementById(x), R=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), wrap=x=>((x+180)%360+360)%360-180, mix=(a,b,t)=>a+(b-a)*t;
-const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Пригодность для расселения',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневная поверхность',night:'Ночная поверхность',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции',kinematics:'Кинематика плит',seismic:'Сейсмический потенциал',crust:'Типы коры',hydrothermal:'Гидротермальный потенциал',geologicalHeritage:'Геологическое наследие',orePotential:'Рудный потенциал',seafloor:'Морфология океанического дна',seafloorGenesis:'Генезис структур дна (гипотеза)',marineBasins:'Океанические бассейны',marineCoasts:'Моря, заливы и проливы (кандидаты)',coastalExposure:'Защищённость побережий',tidalLoad:'Приливная нагрузка (индекс)',landTransport:'Наземные магистрали',seaTransport:'Морские маршруты',underTransport:'Подводные связи',airTransport:'Авиация и космопорты',siteAudit:'Сверка поселений',localAccess:'Местная транспортная доступность',censusHierarchy:'Реестр поселений · классы',censusDensity:'Население и города',clanRoots:'Исторические ядра кланов',clanEarly:'Ранняя оседлость',clanCopper:'Медный век и обмен',clanCouncil:'Становление Совета',clanIndustrial:'Индустриализация',clanPresence:'Современное клановое присутствие'};
+const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Пригодность для расселения',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневной вид из космоса',night:'Ночной вид из космоса',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции',kinematics:'Кинематика плит',seismic:'Сейсмический потенциал',crust:'Типы коры',hydrothermal:'Гидротермальный потенциал',geologicalHeritage:'Геологическое наследие',orePotential:'Рудный потенциал',seafloor:'Морфология океанического дна',seafloorGenesis:'Генезис структур дна (гипотеза)',marineBasins:'Океанические бассейны',marineCoasts:'Моря, заливы и проливы (кандидаты)',coastalExposure:'Защищённость побережий',tidalLoad:'Приливная нагрузка (индекс)',landTransport:'Наземные магистрали',seaTransport:'Морские маршруты',underTransport:'Подводные связи',airTransport:'Авиация и космопорты',siteAudit:'Сверка поселений',localAccess:'Местная транспортная доступность',censusHierarchy:'Реестр поселений · классы',censusDensity:'Население и города',clanRoots:'Исторические ядра кланов',clanEarly:'Ранняя оседлость',clanCopper:'Медный век и обмен',clanCouncil:'Становление Совета',clanIndustrial:'Индустриализация',clanPresence:'Современное клановое присутствие'};
 // Grouped menu is populated after layer metadata is defined.
 const centers=[[-112,36,43,29,0],[-45,40,22,14,0],[53,37,40,24,1],[110,22,29,15,1],[147,42,20,15,1],[-100,-12,27,12,2],[-53,-17,22,10,2],[3,-6,18,9,2],[40,-54,22,9,3],[88,-62,20,8,3],[130,-49,17,9,3],[-155,-34,12,8,4],[165,-20,14,9,4],[-16,62,16,9,4]];
 const radiansCosine=new Map(centers.map(c=>[c,Math.cos(c[1]*R)/c[2]]));
@@ -90,7 +90,7 @@ for(let g=0;g<4;g++)for(const k of groups[g])if(RF[k]===g)POP[k]=pweights[g]>0?P
  CENSUS=censusModel();
 }
 const referenceRiverViews=new Set(['geography','regions','historyRegions','clanRoots','transport','landTransport','localAccess','settlements','rural']);
-const urbanViews=new Set(['day','space','surface','night','biomes','cities','settlements','transport','landTransport']);
+const urbanViews=new Set(['day','night','biomes','cities','settlements','transport','landTransport','regions','agriculture','aquaculture','development']);
 let urbanLand,urbanShallows;
 function prepareUrban(){
  if(urbanLand)return;
@@ -844,7 +844,7 @@ Object.assign(keys,{marineCoasts:['#274d75 Открытые воды','#4b9ab1 �
 Object.assign(keys,{coastalExposure:['#315c75 Защищённая акватория','#d1ac76 Открытая акватория'],tidalLoad:['#34556e Низкая относительная нагрузка','#e5b05c Повышенная нагрузка'],currents:['#e9b476 Основные направления тёплых широт','#78bce2 Основные направления холодных широт']});Object.assign(notes,{coastalExposure:'Индекс открытости по восьми направлениям. Не расчёт волн; используется для выбора портов и аквакультуры.',tidalLoad:'Относительная инженерная нагрузка на шельфах и в проливах; не амплитуда и не скорость прилива.',currents:'Условные ветровые направления с ограничением берегами. Не замкнутая гидродинамическая модель.',tides:'Условная визуализация приливной фазы, не физический прогноз; региональная инженерная нагрузка показана отдельно.'});
 Object.assign(keys,{transport:Object.entries(routeColors).map(([k,c])=>c+' '+({land:'Наземные',sea:'Морские',under:'Подводные',air:'Воздушные'}[k])),landTransport:['#e3c18a Наземные коридоры'],seaTransport:['#57c9d6 Морские коридоры'],underTransport:['#a9a0f4 Кандидаты коротких шельфовых связей'],airTransport:['#e8a7a4 Авиационные связи','#ffe176 Кандидаты космопортов'],siteAudit:['#eea267 Узлы, требующие локальной проверки']});Object.assign(notes,{transport:'Кандидаты межрегиональных коридоров; сетка 1°, не инженерные трассы.',landTransport:'Наземные коридоры не пересекают водные ячейки; выбор дороги или железной дороги не установлен.',seaTransport:'Маршрутизация по связной воде с учётом защищённости и приливной нагрузки; не навигационные карты.',underTransport:'Короткие связи между подводными центрами на шельфе; тип сооружения требует локального проекта.',airTransport:'Схематические связи крупных агломераций и местные авиационные линии между изолированными группами; космопорты — кандидаты.',siteAudit:'Флаги предварительной проверки не означают непригодность; поселения не перемещены.'});
 Object.assign(keys,{censusHierarchy:censusClasses.map(v=>v[5]+' '+v[1])});Object.assign(notes,{censusHierarchy:'Семь размерных классов; цвет — старший класс в ячейке. Мелкие поселения агрегированы. Числа являются рабочей гипотезой.',censusDensity:'Абсолютная численность реестра, делённая на площадь ячейки. Это средняя плотность площади, не плотность застройки.'});
-const opticalModes=['surface','space','day','night'];
+const opticalModes=['day','night'];
 const densityColors=AtlasScales.density.legend.map(([hex])=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
 function cellAreaAt(j){return 2*Math.PI*radiusKm*radiusKm/W*(Math.sin((90-j*180/H)*R)-Math.sin((90-(j+1)*180/H)*R))}
 const rootPoints=[['K01',53,37],['K02',-112,36],['K03',-53,-17],['K04',88,-62],['K05',-45,40],['K06',-100,-12],['K07',110,22]];
@@ -857,12 +857,11 @@ keys.historyRegions=rootPoints.slice(0,6).map((p,i)=>rootColors[i]+' '+p[0]+' ·
 keys.clanRoots=rootPoints.map((p,i)=>rootColors[i]+' '+p[0]+' · ориентир');
 notes.historyRegions='Исторические очаги, без установленной даты и территориальных границ; рабочие ориентиры. Не ареалы биологических видов.';
 notes.clanRoots='Исторические ориентиры семи нынешних правящих кланов; не современное владение. K07 — позднее индустриальное объединение.';
-keys.surface=['#789963 Природная суша','#307f99 Океан'];keys.space=['#789963 Суша','#307f99 Океан','#bcae9e Следы застройки (модель)','#b0a796 Наземные коридоры','#ebf1f1 Облачность (иллюстрация)'];keys.day=['#789963 Природная суша','#7c8284 Следы застройки (модель)','#b0a796 Наземные коридоры'];keys.night=['#ffe0a1 Условные огни','#d6a86a Наземные коридоры'];keys.tectonics=['#eb9861 Расхождение','#d66a70 Схождение','#d3c47c Сдвиг','#b0bdc4 Слабая граница','#f56f36 Геотермальный потенциал'];
 keys.climate=['#425caa 8 °C и ниже','#df8050 28 °C и выше'];keys.heat=['#343b48 0 · фон','#f56f36 1 · высокий потенциал'];keys.precipitation=['#bfa66c 0 · суше','#447d9e 1 · влажнее'];keys.storms=['#365a77 0 · низкий','#e48a46 1 · высокий'];
 const groupsGuide={physical:['geography','relief','tectonics','kinematics','seismic','crust','seafloor','seafloorGenesis','geologicalHeritage'],water:['climate','currents','tides','hydrology','basins','salinity','precipitation','heat','hydrothermal','marineBasins','marineCoasts','coastalExposure','tidalLoad','storms','freshwater','waterSupply','biomes'],economy:['resources','orePotential','agriculture','aquaculture','development'],people:['cities','settlements','rural','residences','regions','species','tassarites','shelahs','nirhs','residence','censusHierarchy','censusDensity'],transport:['transport','landTransport','seaTransport','underTransport','airTransport','siteAudit','localAccess'],history:['origins','historyRegions','clanRoots','clanEarly','clanCopper','clanCouncil','clanIndustrial','clanPresence'],optical:opticalModes};
 const groupTitles={physical:'Физическая география',water:'Климат и гидрография',economy:'Ресурсы и хозяйство',people:'Расселение',transport:'Транспорт',history:'История',optical:'Оптические виды'};
 function layerMeta(m){let hist=clanHistory.find(v=>v.code===m);if(hist||m==='clanPresence')return {group:'history',time:hist?hist.year:'3290',unit:'точечные ориентиры / схематические связи',status:'Рабочая реконструкция, не границы',resolution:'точки макрорегионов; координаты кандидаты',source:'scylla_historical_geography_v021.md'};if(['hydrology','basins','freshwater','waterSupply'].includes(m))return {group:'water',time:'3290',unit:'Относительный сток / категории',status:'Сценарный сток, не измеренные расходы',resolution:modelWidth+'×'+modelWidth/2+' (узлы сетки)',source:'scylla_hydrology_v025.md'};if(m==='marineBasins'||m==='marineCoasts')return {group:'water',time:'3290',unit:'категории воды',status:'Связность на штатной сетке; геометрические категории предварительны',resolution:'Сетка поверхности (связность), 1° (морфология)',source:'scylla_resolution_v024.md'};if(m==='localAccess')return {group:'transport',time:'3290',unit:'км; категории доступа',status:'Рабочие коридоры и терминалы',resolution:'1536×768; морской индекс 1°',source:'scylla_local_access_v020.md'};let g=Object.keys(groupsGuide).find(k=>groupsGuide[k].includes(m)),time=m==='origins'?'Досапиентная эпоха':m==='historyRegions'||m==='clanRoots'?'Исторические ориентиры, без единого года':'3290';let unit=m==='censusDensity'?'жит./км²':m==='relief'?'м':m==='climate'?'°C':m==='salinity'?'г/кг':m==='kinematics'?'мм/год (векторы)':m==='population'?'индекс 0–1':m==='censusHierarchy'?'классы численности': 'категории / относительный индекс';return {group:g,time,unit,status:'Рабочая модель / кандидаты',resolution:['currents','marineBasins','marineCoasts','coastalExposure','tidalLoad','transport','landTransport','seaTransport','underTransport','airTransport','seafloor','seafloorGenesis'].includes(m)?'1°': ['geography','relief','climate','salinity',...opticalModes].includes(m)?modelWidth+'×'+modelWidth/2+' (узлы сетки)':'1536×768 (расчётные категории)',source:g==='people'?'scylla_population_census_3290.md':g==='transport'?'scylla_transport_v012.md':g==='history'?'scylla_ruling_clans_3290.md':g==='water'?'scylla_hydrography_completion_v011.md':g==='physical'?'scylla_seafloor_v09.md':'scylla_geography_stage1.md'}}
-function oldLegendKind(m,i){if((m==='biomes'||m==='surface')&&i===keys[m].length-1)return 'line';if(['transport','landTransport','seaTransport','underTransport'].includes(m)||m==='airTransport'&&i===0||['tectonics','kinematics'].includes(m)&&i<4||m==='currents')return 'line';if(['cities','settlements','rural','residences','siteAudit','historyRegions','clanRoots'].includes(m)||m==='airTransport'&&i===1)return 'dot';return 'area'}
+function oldLegendKind(m,i){if(m==='biomes'&&i===keys[m].length-1||['day','night'].includes(m)&&i===keys[m].length-1)return 'line';if(['transport','landTransport','seaTransport','underTransport'].includes(m)||m==='airTransport'&&i===0||['tectonics','kinematics'].includes(m)&&i<4||m==='currents')return 'line';if(['cities','settlements','rural','residences','siteAudit','historyRegions','clanRoots'].includes(m)||m==='airTransport'&&i===1)return 'dot';return 'area'}
 
 const aliases={cities:'settlements',historyRegions:'clanRoots',resources:'orePotential',
   population:'censusDensity',censusLand:'censusDensity',censusInland:'censusDensity',
@@ -896,16 +895,23 @@ const coverColors=Object.fromEntries(['urban','managed','shelf'].map(kind=>{
 keys.biomes=['#789963 Наземная растительность','#69caad Рифы','#a64967 Багровые леса','#67746e Глубокий шельф','#142c50 Глубоководный фон',
  ...['urban','managed','shelf','corridor'].map(kind=>coverUse[kind].slice(0,2).join(' '))];
 notes.biomes='Покров суши и шельфа с застройкой, освоенными окрестностями и сухопутными дорогами на ближних масштабах.';
-keys.surface=[...keys.surface,...['urban','managed','shelf'].map(kind=>coverUse[kind].slice(0,2).join(' ')),'#64584f Сухопутные дороги'];
-keys.night=['#ffd598 Огни поселений','#f4af62 Условная подсветка дорожной сети'];
-notes.night='Яркие огни показывают застройку. Наземные магистрали видны на обзорных масштабах, местные дороги появляются при приближении.';
+keys.day=['#789963 Суша','#307f99 Океан',...['urban','managed','shelf'].map(kind=>coverUse[kind].slice(0,2).join(' ')),'#64584f Сухопутные дороги'];
+keys.night=['#ffd598 Огни поселений','#86654b Слабые огни дорожных коридоров'];
+notes.day='Поверхность суши и шельфа с застройкой по реестру 3290 года. Атмосфера включается отдельно.';
+notes.night='Основной свет дают поселения. Тусклые межгородские коридоры и местные подъезды проявляются при приближении. Огни под водой ослабевают с глубиной.';
 keys.hydrology=['#9d9e74 Суша','#77d4ce Мелководье','#398aa9 Шельф','#193958 Глубокая вода','#254d93 Кандидат озера','#45b9e8 Русло'];
 keys.basins=['#96b08c Водосборы (разные оттенки)','#254d93 Кандидат озера','#45b9e8 Русло','#1b344f Океан'];
 keys.salinity=['#b8e4ce 0,5 г/кг','#4db6c0 25 г/кг (снизу)','#3973a8 25 г/кг (сверху)','#a784a7 35 г/кг','#91957a Суша; не применимо'];
 keys.freshwater=['#3175a1 0 · низкий индекс','#9ee4c4 1 · высокий индекс','#162a41 Вода; не применимо','#45b9e8 Русло'];
 keys.waterSupply=['#273c50 0 · низкий потенциал','#8bc69b 1 · пресная вода','#63b6ba 1 · морская вода','#976fb2 Замкнутая вода: состав не установлен'];
-keys.agriculture=['#253b50 0 · низкий потенциал','#709e63 1 · суша','#4ac5ad 1 · шельф'];
-keys.aquaculture=['#4cae93 Выделенная зона аквакультуры','#224867 Прочие воды','#7b8b6d Суша'];
+const builtGroundKey=coverUse.urban.slice(0,2).join(' '),builtShelfKey=coverUse.shelf.slice(0,2).join(' ');
+keys.agriculture=['#253b50 0 · низкий потенциал','#709e63 1 · суша','#4ac5ad 1 · шельф',builtGroundKey,builtShelfKey];
+keys.aquaculture=['#4cae93 Выделенная зона аквакультуры','#224867 Прочие воды','#7b8b6d Суша',builtShelfKey];
+keys.development[0]='#c6c8ca Резерв под города · 5% шельфа по сценарию';
+keys.development.push(builtGroundKey,builtShelfKey);
+notes.agriculture+=' Застроенные территории выделены по модели 3290 года.';
+notes.aquaculture+=' Обитаемые застроенные участки шельфа выделены отдельно.';
+notes.development='Фон показывает сценарное распределение шельфа. Застройка из реестра поселений нанесена отдельным классом.';
 keys.orePotential=['#293e53 0 · низкий потенциал','#e99a61 1 · сульфиды','#b8ae83 1 · конкреции'];
 keys.origins=['#ebb05b Тассариты','#87cd76 Шелахи','#b686e0 Нирхи','#718997 Периферия; происхождение не установлено'];
 keys.coastalExposure=['#31566f 0 · защищено','#d1ac76 1 · открыто','#607060 Вне области оценки'];
@@ -918,7 +924,7 @@ keys.residence=['#a5c57d Прибрежная суша','#c8aa72 Внутрен�
 keys.censusHierarchy=[...censusClasses.map(v=>v[5]+' '+v[1]+' · '+v[2].toLocaleString('ru-RU')+'–'+v[3].toLocaleString('ru-RU')),'#354957 Нет жителей'];
 keys.species=['#568fb6 Тассариты','#5da884 Шелахи','#b38a64 Нирхи','#354957 Нет жителей']; 
 for(let m of ['tassarites','shelahs','nirhs'])keys[m].push('#354957 Нет жителей');
-keys.regions.push('#193148 Открытая океаническая акватория вне населённых зон');
+keys.regions.push('#193148 Открытая океаническая акватория вне населённых зон','#827370 Застройка 3290 · затемнение');
 keys.kinematics.push('#f8f2d9 Вектор движения');
 keys.marineBasins=['#4291ad Разделение на связные бассейны (динамическая легенда)','#976fb2 Изолированная вода (сетка рельефа)','#274d75 Открытая вода, бассейн не определён','#91996e Суша'];
 keys.marineCoasts.push('#91996e Суша');
@@ -929,7 +935,7 @@ notes.origins='Рабочая реконструкция природных оч
 notes.clanRoots='Исторические ориентиры K01–K07, не владения. Даты и историческая геометрия не установлены; карта не является реконструкцией одной эпохи.';
 notes.censusHierarchy+=' Верхние два класса дополнительно обозначены кругами разного размера.';
 function legendKind(m,i){if(m==='censusDensity'&&i>densityLegend.length)return 'dot';if(referenceRiverViews.has(m)&&i===(keys[m]?.length??0))return 'line';if(clanHistory.some(h=>h.code===m))return i===0?'dot':'dash';if(m==='clanPresence')return 'dot';if(m==='localAccess')return 'area';if(m==='hydrology'&&i===5||m==='basins'&&i===2||m==='freshwater'&&i===3)return 'line';if(m==='transport')return i===3?'dash':'line';if(m==='airTransport')return i===0?'dash':'dot';if(m==='censusHierarchy')return i<2?'dot':'area';return oldLegendKind(m,i)}
-function setView(m,slice){m=aliases[m]||m;if(!Object.hasOwn(modes,m)||hiddenModes.has(m))m='geography';let main=parentMode[m]||m;$('layer').value=main;updateVariants((mapFamilies[main]||[main]).includes(slice)?slice:m)}
+function setView(m,slice){m=AtlasGeography.opticalView(aliases[m]||m);if(!Object.hasOwn(modes,m)||hiddenModes.has(m))m='geography';let main=parentMode[m]||m;$('layer').value=main;updateVariants((mapFamilies[main]||[main]).includes(slice)?slice:m)}
 
 keys.localAccess=['#6abf91 В пределах рабочего радиуса','#e4b45c Дальний доступ','#d66a70 Нет маршрута на сетке','#91a3dd Океаническая периферия · автономность','#82b8c5 Морские подходы','#d9c4a0 Наземные подходы'];notes.localAccess='Два уровня: местный центр C1–C5 из реестра и опорная сеть столицы. Порог местного пути 150/150/250/350 км. Береговые переходы — кандидаты терминалов, подводный подход — судно и пересадка. Дальние и недоступные связи отмечены; мощности и фактические терминалы не подтверждены.';
 for(let h of clanHistory){keys[h.code]=['#e3bf79 Очаг (кандидат)',...(h.links.length?['#8ebacb Условная связь']:[])];notes[h.code]=h.note}keys.clanPresence=[...rootPoints.map((p,i)=>rootColors[i]+' '+p[0]+' · историческая связь или хозяйственное присутствие'),'#dde3e8 Центр макрорегиона (ориентир)'];notes.clanPresence='Рабочая качественная модель присутствия K01–K07 в R01–R08. Кольцевые точки не доли населения, не собственность и не юрисдикция; отсутствие точки не означает отсутствие клана. Малые кланы не нанесены.';
@@ -1099,7 +1105,7 @@ function fieldSampler(m,clouds,phase,globe){
 
   if(m==='resources'){c=blend(c,[63,78,92],.6);c=blend(c,GEO.sulfide[k]>=GEO.nodules[k]?pal.heat:[186,155,112],Math.max(GEO.sulfide[k],GEO.nodules[k])*.85)}
   if(m==='origins')c=z>=-200&&a!==4?(a===2?pal.shel:a===3?pal.nir:pal.tass):[113,137,151];
-  const showSurface=m==='surface'||m==='space'||m==='day';
+  const showSurface=m==='day';
   const use=urbanViews.has(m)?urbanCoverage(lo,la,z,showSurface||m==='biomes',wk):0;
   if(m==='biomes'){
    const kind=AtlasGeography.landUseClass(use);
@@ -1109,8 +1115,14 @@ function fieldSampler(m,clouds,phase,globe){
    else if(z>=-200)c=[103,116,110];
   }
   if(m==='night')c=AtlasGeography.urbanNight(c,use*(z>=0?1:Math.exp(z/23)));
-  if(['cities','settlements','transport','landTransport'].includes(m)&&use)
-   c=blend(c,z>=0?[115,92,75]:[126,187,190],use*.69);
+  const occupied=AtlasGeography.landUseClass(use)==='urban';
+  if(occupied&&(m==='agriculture'||m==='development'||m==='aquaculture'&&z<0))
+   c=coverColors[z>=0?'urban':'shelf'];
+  if(use>0){
+   if(m==='regions')c=blend(c,coverColors[z>=0?'urban':'shelf'],use*.46);
+   else if(['cities','settlements','transport','landTransport'].includes(m))
+    c=blend(c,z>=0?[115,92,75]:[126,187,190],use*.69);
+  }
   if(showSurface){
    const [sx,sy,sz]=sphere(lo,la),fine=noise(sx*190,sy*190,sz*190),mid=noise(sx*57,sy*57,sz*57);
    const dx=at(lo+step,la)-at(lo-step,la),dy=at(lo,la-step)-at(lo,la+step);
@@ -1143,7 +1155,7 @@ function fieldSampler(m,clouds,phase,globe){
 }
 
 const transportModes={landTransport:'land',seaTransport:'sea',underTransport:'under',airTransport:'air'};
-const transportViews=new Set(['transport',...Object.keys(transportModes),'siteAudit','space','surface','day','night','biomes']);
+const transportViews=new Set(['transport',...Object.keys(transportModes),'siteAudit','day','night','biomes']);
 function otherVectors(ctx,view,m,ratio,scale){
  const line=(points,color,width,dash=[])=>AtlasGeography.stroke(ctx,points,view,
   {color,width:width*scale,dash:dash.map(d=>d*scale)},ratio);
@@ -1259,7 +1271,7 @@ const canvas=$('globe'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 function renderMap(context,view,{ratio=1,scale=1,screen=false,preview=false}={}){
  const m=activeMode(),clouds=atmosphere.enabled(),phase=Number($('phase').value)*R;
  AtlasGeography.renderFrame(context,view,{
-  ratio,preview,antialiasCoast:true,sample:fieldSampler(m,clouds,phase,Boolean(view.radius)),
+  ratio,preview,antialiasCoast:true,night:m==='night',sample:fieldSampler(m,clouds,phase,Boolean(view.radius)),
   overlay(painter,camera){
    if(screen&&clouds)AtlasGeography.air(painter,camera);
    if(screen&&$('grid').checked){
