@@ -70,7 +70,7 @@ const boreaData={
   history:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'history_draft.json'),'utf8')),
   politics:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'regions_3290.json'),'utf8'))
 };
-for(const n of [...atlasPages,'atlas-scales.js','borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
+for(const n of [...atlasPages,'atlas-scales.js','atlas-rivers.js','borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
 const tsreminAtlas=fs.readFileSync(path.join(input,'editorial','maps','tsremin','tsremin-atlas.html'),'utf8');
 fs.writeFileSync(path.join(out,'tsremin-atlas.html'),tsreminAtlas
   .replace('href="../../../../wiki-site/borea-globe.css"', 'href="borea-globe.css"')

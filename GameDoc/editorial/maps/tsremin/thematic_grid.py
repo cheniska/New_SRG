@@ -113,7 +113,7 @@ def detail_model(base, base_regions, coasts=None, width=800):
         k = winners[np.argmax(annual[winners])]
         fine_mouths[name] = (x.flat[k], y.flat[k])
 
-    detailed = {**base, 'width':width, 'height':height, 'X':x, 'Y':y,
+    detailed = {**base, 'metric_road_cost':True, 'width':width, 'height':height, 'X':x, 'Y':y,
                 'lands':lands, 'islands':islands, 'masks':masks, 'land':land, 'elevation':elev, 'depth':depth,
                 'coast_distance':coast, 'precipitation':rain, 'parent':parent,
                 'outlet':outlet, 'annual_flow':annual, 'dry_low_flow':dry_low,

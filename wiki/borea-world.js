@@ -105,7 +105,14 @@ function create({W,H,natural,waterFeatures,xy}){
   }
  }
  function landIndex(lon,lat){const x=((Math.floor((lon+180)*W/360)%W)+W)%W,y=clamp(Math.floor((90-lat)*H/180),0,H-1);return y*W+x}
- const courses=riverCourses(rivers,(lon,lat)=>natural.height[landIndex(lon,lat)]);
+ const heightAt=(lon,lat)=>natural.height[landIndex(lon,lat)];
+ const courses=riverCourses(rivers,heightAt);
+ for(const course of courses){
+  if(course.properties.category!=='river')continue;
+  const last=course.points.at(-1), before=course.points.at(-2);
+  const mouth=AtlasRivers.extendToShore(last,before,heightAt);
+  if(mouth!==last)course.points.push(mouth);
+ }
  function frozen(lon,lat,phase){const k=landIndex(lon,lat),h=Math.max(0,natural.height[k]),ab=Math.abs(lat),p=phase==='overview'?(lat>=0?'summer':'winter'):phase;
   const t=2-.49*ab-.0045*h+(10+10*ab/90)*hems[p]*Math.tanh(lat/6)+16*natural.warm[k];
   return t<0;

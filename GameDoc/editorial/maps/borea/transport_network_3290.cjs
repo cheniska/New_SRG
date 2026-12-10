@@ -1,6 +1,8 @@
 // Borea screened terrestrial city corridor graph. Run node transport_network_3290.cjs.
-function generate(reg,suit,base,major,medium,small,hydro){
+const {terrainSampler,gradeCost}=require('./road_grade.cjs');
+function generate(reg,suit,base,major,medium,small,hydro,roadTerrain){
 const [W,H]=reg.grid,N=W*H,R=1.3*6371,rad=Math.PI/180;
+const elevation=terrainSampler(roadTerrain,reg.grid);
 function dec(l){let a=new Uint8Array(N),j=0;for(const [v,c] of l.runs){a.fill(v,j,j+c);j+=c}if(j!==N)throw Error("grid");return a}
 const ag=dec(reg.layers.agriculture),water=dec(reg.layers.waterResources),urban=dec(suit.layers.urban),transport=dec(suit.layers.transport);
 const xy=k=>[-180+(k%W+.5)*360/W,90-(Math.floor(k/W)+.5)*180/H],cell=([x,y])=>Math.min(H-1,Math.max(0,Math.floor((90-y)*H/180)))*W+((Math.floor((x+180)*W/360)%W+W)%W);
@@ -14,7 +16,7 @@ const cost=new Float32Array(N);for(let k=0;k<N;k++)if(eligible[k])cost[k]=1+.9*(
 function neighbors(k,n){let y=Math.floor(k/W),x=k%W,out=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;let yy=y+dy,xx=(x+dx+W)%W;if(yy<0||yy>=H)continue;let j=yy*W+xx;if(cont[j]!==n||!eligible[j])continue;if(dx&&dy&&(!eligible[y*W+xx]||!eligible[yy*W+x]||cont[y*W+xx]!==n||cont[yy*W+x]!==n))continue;out.push([j,dist(xy(k),xy(j))])}return out}
 class Heap{constructor(){this.a=[]}push(x){let a=this.a,j=a.length;a.push(x);while(j){let p=(j-1)>>1;if(a[p][0]<=x[0])break;a[j]=a[p];j=p}a[j]=x}pop(){let a=this.a,r=a[0],x=a.pop();if(a.length){let j=0;while(j*2+1<a.length){let k=j*2+1;if(k+1<a.length&&a[k+1][0]<a[k][0])k++;if(a[k][0]>=x[0])break;a[j]=a[k];j=k}a[j]=x}return r}get length(){return this.a.length}}
 const components=new Int32Array(N);components.fill(-1);let cn=0;for(let k=0;k<N;k++){if(!eligible[k]||components[k]>=0)continue;components[k]=cn;let queue=[k];for(let z=0;z<queue.length;z++)for(const [j] of neighbors(queue[z],cont[k]))if(components[j]<0){components[j]=cn;queue.push(j)}cn++}
-function route(a,b){if(components[a.k]<0||components[a.k]!==components[b.k])return null;if(a.k===b.k)return [a.k];const g=new Map([[a.k,0]]),prev=new Map(),heap=new Heap();heap.push([dist(xy(a.k),xy(b.k)),a.k,0]);while(heap.length){const [_,k,v]=heap.pop();if(v!==g.get(k))continue;if(k===b.k){let r=[k],cursor=k;while(cursor!==a.k){cursor=prev.get(cursor);r.push(cursor)}return r.reverse()}for(const [j,l] of neighbors(k,a.n)){let w=v+l*(cost[k]+cost[j])/2;if(w<(g.get(j)??Infinity)){g.set(j,w);prev.set(j,k);heap.push([w+dist(xy(j),xy(b.k)),j,w])}}}return null}
+function route(a,b){if(components[a.k]<0||components[a.k]!==components[b.k])return null;if(a.k===b.k)return [a.k];const g=new Map([[a.k,0]]),prev=new Map(),heap=new Heap();heap.push([dist(xy(a.k),xy(b.k)),a.k,0]);while(heap.length){const [_,k,v]=heap.pop();if(v!==g.get(k))continue;if(k===b.k){let r=[k],cursor=k;while(cursor!==a.k){cursor=prev.get(cursor);r.push(cursor)}return r.reverse()}for(const [j,l] of neighbors(k,a.n)){let w=v+l*((cost[k]+cost[j])/2+gradeCost(elevation[k],elevation[j],l)-1);if(w<(g.get(j)??Infinity)){g.set(j,w);prev.set(j,k);heap.push([w+dist(xy(j),xy(b.k)),j,w])}}}return null}
 const links=[],seen=new Set(),unresolved=[],roadSegments=new Map(),parent=new Map(all.map(f=>[f.id,f.id]));
 function root(x){while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x)}return x}
 const rank={local:0,regional:1,trunk:2};
@@ -36,14 +38,14 @@ let invalid=0;for(const e of links){const a=by.get(e.from),b=by.get(e.to);if(e.p
 if(invalid)throw Error("invalid path "+invalid);
 const uniqueKm=[...roadSegments.values()].reduce((s,e)=>s+e.km,0);const byKind={};for(const e of roadSegments.values())byKind[e.kind]=(byKind[e.kind]||0)+e.km;
 const nodes=all.map(({q,k,...f})=>({...f,coordinates:q,cell:k,screened_component:components[k],network_component:root(f.id)}));
-const notes=["Paths follow screened land cells, with diagonal corner cutting disallowed. No independent elevation or grade calculation.","Existing 25 corridors retained in source layer; not counted or guaranteed integrated in new graph.","No maritime, air or ice routes; separate components require later multimodal connections.","Lengths are model corridor centreline estimates, not actual road mileage; shared segments counted once in unique grid length."];
+const notes=["Paths follow screened land cells, with diagonal corner cutting disallowed. Cost adds grade from the shared DEM in metres per actual edge length; these are corridors, not engineering alignments.","Existing 25 corridors retained in source layer; not counted or guaranteed integrated in new graph.","No maritime, air or ice routes; separate components require later multimodal connections.","Lengths are model corridor centreline estimates, not actual road mileage; shared segments counted once in unique grid length."];
 return {result:{status:"screened_terrestrial_corridor_draft",year:3290,grid:[W,H],nodes,links,notes},diagnostics:{city_count:all.length,link_count:links.length,unique_grid_corridor_km:Math.round(uniqueKm),unique_km_by_highest_class:Object.fromEntries(Object.entries(byKind).map(([k,v])=>[k,Math.round(v)])),logical_link_km:Math.round(links.reduce((s,e)=>s+e.length_km,0)),stats,unresolved,existing_corridors:hydro.features.filter(f=>f.properties.category==="transport_corridor").length,invalid_path_checks:invalid,limitations:notes}};
 }
 module.exports = generate;
 
 if (require.main === module) {
   const fs=require('fs'),path=require('path');
-  const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","hydrology_transport_draft.geojson"];
+  const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","hydrology_transport_draft.geojson","road_terrain_3290.json"];
   const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
   const out=generate(...data);
   fs.writeFileSync(path.join(__dirname,'transport_network_3290.json'),JSON.stringify(out.result)+'\n');

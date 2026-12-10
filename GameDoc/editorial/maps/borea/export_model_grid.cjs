@@ -16,3 +16,20 @@ vm.runInThisContext(fs.readFileSync(scalesPath,'utf8'),{filename:scalesPath});
 vm.runInThisContext(fs.readFileSync(naturalPath,'utf8'),{filename:naturalPath});const model=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases:cl.seasonal_preview_parameters,weights});
 for(const [name,a] of Object.entries({height:model.height,hazard:model.hazard,land:isLand,north:isNorth,scores,glacier:model.glaciers,warm:model.warm}))fs.writeFileSync(path.join(root,'model_'+name+'.bin'),Buffer.from(a.buffer,a.byteOffset,a.byteLength));
 fs.writeFileSync(path.join(root,'model_grid.json'),JSON.stringify({W,H}));console.log('DEM export',W,H,model.range);
+
+// Aggregate the same DEM to the road network's coarser planning cells.
+const roadGrid=JSON.parse(fs.readFileSync(path.join(root,'regional_draft.json'),'utf8')).grid;
+const [rw,rh]=roadGrid, dx=W/rw, dy=H/rh;
+if(!Number.isInteger(dx)||!Number.isInteger(dy))throw Error('Road grid must divide the source DEM');
+const road=Buffer.alloc(rw*rh*2);
+for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){
+ let sum=0,count=0;
+ for(let j=0;j<dy;j++)for(let i=0;i<dx;i++){
+  const k=(y*dy+j)*W+x*dx+i;
+  if(isLand[k]){sum+=model.height[k];count++}
+ }
+ road.writeInt16LE(count?Math.round(sum/count):-32768,2*(y*rw+x));
+}
+const {deflateSync}=require('node:zlib');
+const roadData={grid:roadGrid,source:[W,H],unit:'m',heights:deflateSync(road).toString('base64')};
+fs.writeFileSync(path.join(root,'road_terrain_3290.json'),JSON.stringify(roadData)+'\n');

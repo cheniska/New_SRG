@@ -15,8 +15,9 @@ export function writeBorea3290(mapDir, out, base) {
     ...['major', 'medium', 'small'].map(tier => read(tier + '_centres_3290.geojson'))
   ];
   const rural = loadGenerator('rural_centres')(...inputs);
-  const cityRoads = loadGenerator('transport_network')(...inputs, base.hydrology);
-  const access = loadGenerator('multimodal_transport')(...inputs, base.climate, rural.rows);
+  const terrain = read('road_terrain_3290.json');
+  const cityRoads = loadGenerator('transport_network')(...inputs, base.hydrology, terrain);
+  const access = loadGenerator('multimodal_transport')(...inputs, base.climate, rural.rows, terrain);
   const cityIndex = new Map(cityRoads.result.nodes.map((city, index) => [city.id, index]));
   const assignments = new Map(access.assign.map(([id, city, km]) => [id, [cityIndex.get(city), km]]));
   const cities = cityRoads.result.nodes.map(city => [

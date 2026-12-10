@@ -156,13 +156,44 @@ streams = [
      int(annual_flow[idx] >= 90), int(round(fine['dry_low_percent'][idx]))]
     for idx in np.flatnonzero((annual_flow >= 33) & (parents >= 0))
 ]
+def coast_contact(point, coasts):
+    # The equirectangular planning coordinates are locally scaled in both
+    # directions so nearest segments are compared in approximately km.
+    latitude = np.arcsin(point[1] / 25 - 1)
+    scale = np.array([2*np.pi*np.cos(latitude)/100, 1/(25*np.cos(latitude))])
+    forms = [np.column_stack((p, np.roll(p,-1,axis=0))) for p in coasts]
+    segments = np.concatenate(forms)
+    start, stop = segments[:,:2], segments[:,2:]
+    delta = (stop-start)*scale
+    offset = (np.array(point)-start)*scale
+    lengths = (delta*delta).sum(axis=1)
+    fraction = np.zeros_like(lengths)
+    np.divide((offset*delta).sum(axis=1),lengths,out=fraction,where=lengths>0)
+    fraction = np.clip(fraction,0,1)
+    where = np.argmin(((offset-fraction[:,None]*delta)**2).sum(axis=1))
+    return (start[where]+fraction[where]*(stop[where]-start[where])).tolist()
+
+
+coastlines = fine['lands']+fine['islands']
+river_ends = []
+for idx in fine['exits']:
+    if annual_flow[idx] < 33:
+        continue
+    land_point = cell_xy(idx,columns)
+    end = coast_contact(land_point,coastlines)
+    river_ends.append([*land_point,*end,int(round(fine['dry_high_percent'][idx])),
+                       int(annual_flow[idx]>=90),int(round(fine['dry_low_percent'][idx]))])
+
 mouths = []
 for name, point in fine['estuaries'].items():
     row, col = fine['raster_cell'](point)
     idx = row * columns + col
     flow = annual_flow[idx]
     mouths.append({
-        'name':name, 'x':point[0], 'y':point[1], 'index':round(flow),
+        'name':name, 'x':point[0], 'y':point[1],
+        'shore':coast_contact(point,coastlines),
+        'mouthType':'estuary_candidate' if name=='A-В' else 'unclassified',
+        'index':round(flow),
         'weak':round(100*fine['dry_low_flow'][idx]/flow),
         'buffered':round(100*fine['dry_high_flow'][idx]/flow),
     })
@@ -198,7 +229,7 @@ payload = {
     'coasts': [p.tolist() for p in fine['lands'] + fine['islands']],
     'continents': model['labels'], 'ridges': model['ridges'],
     'structures': list(model['field_structures'].values()), 'fields': fields,
-    'streams': streams, 'outlets': outlets, 'mouths': mouths, 'passages': passages,
+    'streams': streams, 'riverEnds':river_ends, 'outlets': outlets, 'mouths': mouths, 'passages': passages,
     'lakes': [{'name': name, 'x': x, 'y': y, 'kind': kind}
               for name, x, y, kind in model['lake_tags']],
 }
@@ -207,7 +238,9 @@ embedded = base64.b64encode(gzip.compress(serialized, mtime=0)).decode('ascii')
 wiki_source = directory.parents[3] / 'wiki-site'
 template = (wiki_source / 'tsremin-atlas.template.html').read_text(encoding='utf-8')
 scales = (wiki_source / 'atlas-scales.js').read_text(encoding='utf-8')
-assert template.count('__ATLAS_PAYLOAD__') == template.count('__ATLAS_SCALES__') == 1
+rivers = (wiki_source / 'atlas-rivers.js').read_text(encoding='utf-8')
+assert template.count('__ATLAS_PAYLOAD__') == template.count('__ATLAS_SCALES__') == template.count('__ATLAS_RIVERS__') == 1
+template = template.replace('__ATLAS_RIVERS__', rivers)
 template = template.replace('__ATLAS_SCALES__', scales)
 output = directory / 'tsremin-atlas.html'
 output.write_text(template.replace('__ATLAS_PAYLOAD__', embedded), encoding='utf-8')

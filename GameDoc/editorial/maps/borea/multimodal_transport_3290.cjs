@@ -1,6 +1,8 @@
 // Rural access and candidate multimodal connections. Run after rural_centres_3290.cjs.
-function generate(reg,suit,base,major,medium,small,climate,rural){
+const {terrainSampler,gradeCost}=require('./road_grade.cjs');
+function generate(reg,suit,base,major,medium,small,climate,rural,roadTerrain){
  const [W,H]=reg.grid,N=W*H,R=1.3*6371,rad=Math.PI/180;
+ const elevation=terrainSampler(roadTerrain,reg.grid);
  const dec=l=>{let a=new Uint8Array(N),j=0;for(const [v,c] of l.runs){a.fill(v,j,j+c);j+=c}if(j!==N)throw Error("grid");return a};
  const ag=dec(reg.layers.agriculture),water=dec(reg.layers.waterResources),u=dec(suit.layers.urban),t=dec(suit.layers.transport);
  const xy=k=>[-180+(k%W+.5)*360/W,90-(Math.floor(k/W)+.5)*180/H],cell=([x,y])=>Math.min(H-1,Math.max(0,Math.floor((90-y)*H/180)))*W+((Math.floor((x+180)*W/360)%W+W)%W);
@@ -14,11 +16,11 @@ function generate(reg,suit,base,major,medium,small,climate,rural){
  const g=new Float64Array(N);g.fill(Infinity);const len=new Float64Array(N),next=new Int32Array(N),owner=new Int32Array(N);next.fill(-1);owner.fill(-1);let heap=new Heap();
  cities.forEach((f,j)=>{if(!eligible[f.k]||cont[f.k]!==f.n)throw Error("city mask "+f.id);g[f.k]=0;owner[f.k]=j;heap.push([0,f.k])});
  const penalty=k=>1+.9*(1-t[k]/100)+.45*(1-u[k]/100);
- while(heap.length){let [v,k]=heap.pop();if(v!==g[k])continue;for(const j of nb(k,eligible,cont[k])){let l=dist(xy(k),xy(j)),w=v+l*(penalty(k)+penalty(j))/2;if(w<g[j]){g[j]=w;len[j]=len[k]+l;next[j]=k;owner[j]=owner[k];heap.push([w,j])}}}
+ while(heap.length){let [v,k]=heap.pop();if(v!==g[k])continue;for(const j of nb(k,eligible,cont[k])){let l=dist(xy(k),xy(j)),w=v+l*((penalty(k)+penalty(j))/2+gradeCost(elevation[k],elevation[j],l)-1);if(w<g[j]){g[j]=w;len[j]=len[k]+l;next[j]=k;owner[j]=owner[k];heap.push([w,j])}}}
  const used=new Set(),ruralCells=new Map(),assign=[],unresolved=[],stats=Array.from({length:8},(_,j)=>({continent:j+1,settlements:0,population:0,connected:0,reassigned:0,longest_corridor_km:0,unresolved_population:0}));
  for(const row of rural){let [id,n,kind,role,x,y,p,original]=row,k=cell([x,y]),s=stats[n-1];s.settlements++;s.population+=p;if(!eligible[k]||cont[k]!==n||owner[k]<0){unresolved.push({id,n,p,reason:"no screened land path"});s.unresolved_population+=p;continue}let c=cities[owner[k]],length=len[k]+dist([x,y],xy(k))+dist(xy(c.k),c.q);s.connected++;if(c.id!==original)s.reassigned++;s.longest_corridor_km=Math.max(s.longest_corridor_km,Math.round(length));assign.push([id,c.id,+length.toFixed(1)]);let r=ruralCells.get(k)||{cell:k,continent:n,city:c.id,count:0,population:0};r.count++;r.population+=p;ruralCells.set(k,r);let j=k;while(next[j]>=0){let l=next[j];if(!nb(j,eligible,n).includes(l)||g[l]>=g[j])throw Error("invalid rural segment");let e=Math.min(j,l)+"|"+Math.max(j,l);if(used.has(e))break;used.add(e);j=l}}
  let uniqueKm=0;for(const e of used){let [a,b]=e.split("|").map(Number);uniqueKm+=dist(xy(a),xy(b))}
- const ruralResult={status:"screened_rural_access_draft",year:3290,grid:[W,H],cells:[...ruralCells.values()].map(x=>{let path=[x.cell],j=x.cell;while(next[j]>=0){j=next[j];path.push(j)}return {...x,path}}),notes:"Multi-source cost-distance to city network. Local subcell stubs schematic; shared segments counted once within rural network, not deduplicated against urban network."};
+ const ruralResult={status:"screened_rural_access_draft",year:3290,grid:[W,H],cells:[...ruralCells.values()].map(x=>{let path=[x.cell],j=x.cell;while(next[j]>=0){j=next[j];path.push(j)}return {...x,path}}),notes:"Multi-source grade-aware cost-distance to city network. Local subcell stubs schematic; shared segments counted once within rural network, not deduplicated against urban network."};
  // Air corridors are direct great-circle demand candidates, not flight paths or airport construction.
  const upper=cities.filter(c=>["mega","largest","large"].includes(c.kind)),pairs=[];
  for(let a=1;a<=8;a++)for(let b=a+1;b<=8;b++){let best=null;for(const x of upper.filter(c=>c.n===a))for(const y of upper.filter(c=>c.n===b)){let l=dist(x.q,y.q),score=l/(1+.08*Math.log1p(Math.min(x.p,y.p)/1e6));if(!best||score<best.score)best={from:x.id,to:y.id,continents:[a,b],length_km:Math.round(l),score}}pairs.push(best)}
@@ -49,7 +51,8 @@ if (require.main === module) {
   const names=["regional_draft.json","settlement_suitability_draft.json","continents_draft.geojson","major_centres_3290.geojson","medium_centres_3290.geojson","small_centres_3290.geojson","climate_draft.json"];
   const data=names.map(n=>JSON.parse(fs.readFileSync(path.join(__dirname,n),'utf8')));
   const rows=[];for(let n=1;n<=8;n++){const lines=fs.readFileSync(path.join(__dirname,`rural_centres_${n}_3290.csv`),'utf8').trim().split('\n').slice(1);for(const line of lines){let r=line.split(',');for(const j of [1,4,5,6,8])r[j]=Number(r[j]);rows.push(r)}}
-  const out=generate(...data,rows);
+  const terrain=JSON.parse(fs.readFileSync(path.join(__dirname,'road_terrain_3290.json'),'utf8'));
+  const out=generate(...data,rows,terrain);
   fs.writeFileSync(path.join(__dirname,'rural_access_3290.json'),JSON.stringify(out.ruralResult)+'\n');
   fs.writeFileSync(path.join(__dirname,'rural_access_assignments.csv'),'id,city,length_km\n'+out.assign.map(r=>r.join(',')).join('\n')+'\n');
   fs.writeFileSync(path.join(__dirname,'intercontinental_transport_3290.json'),JSON.stringify(out.intercontinental)+'\n');

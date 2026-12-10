@@ -58,6 +58,7 @@
 <script id="atlas-data" type="application/octet-stream">__ATLAS_PAYLOAD__</script>
 <script>
 __ATLAS_SCALES__
+__ATLAS_RIVERS__
 </script>
 <script>
 'use strict';
@@ -665,6 +666,23 @@ function drawGlobe(w,h) {
   globeContext.drawImage(image,0,0,w,h);
   if(view.layer==='space') rings(true);
 }
+let riverCourses;
+function tsreminRivers() {
+  const geo=([x,y])=>[(x/100-.5)*360,latitude(y)*180/Math.PI];
+  const coordinates=([lon,lat])=>[(lon/360+.5)*100,25*(1+Math.sin(lat*Math.PI/180))];
+  const heightAt=(lon,lat)=>{
+    const [x,y]=coordinates([lon,lat]);
+    const column=Math.max(0,Math.min(model.width-1,Math.floor(x*model.width/100)));
+    const row=Math.max(0,Math.min(model.height-1,Math.floor(y*model.height/50)));
+    return data.surface.getInt16(2*(row*model.width+column),true);
+  };
+  const features=[...model.streams,...model.riverEnds].map(([x,y,a,b,buffered,major,weak])=>({
+    a:geo([x,y]),b:geo([a,b]),buffered,major,weak,
+  }));
+  return AtlasRivers.curves(features,heightAt).map(({points,...data})=>({
+    ...data,points:points.map(coordinates),
+  }));
+}
 function drawLayer(ctx, project, subdivision, showSelection, coast) {
   function line(points,color,width=1,dash=[],closed=false) {
     if (!points.length) return;
@@ -743,12 +761,13 @@ function drawLayer(ctx, project, subdivision, showSelection, coast) {
   ctx.restore();
 
   if (['drainage','dry','lakes'].includes(view.layer)) {
-    for (const [x,y,px,py,buffered,major,weak] of model.streams) {
+    riverCourses??=tsreminRivers();
+    for (const {points,buffered,major,weak} of riverCourses) {
       const percent=flowScenario.value==='weak'?weak:buffered;
       const color=view.layer==='dry'
         ? 'rgb('+gradient([[175,70,42],[197,142,71],[62,131,122]],(percent-20)/35).map(Math.round).join(',')+')'
         : view.layer==='lakes'?'#748f93':'#296980';
-      line([[x,y],[px,py]],color,major?1.55:.75);
+      line(points,color,major?1.55:.75);
     }
   }
   if (view.layer==='drainage') model.outlets.forEach(([x,y])=>mark(x,y,'#2d6370','circle',2.4));
@@ -765,7 +784,10 @@ function drawLayer(ctx, project, subdivision, showSelection, coast) {
       line(p.path,'#f5ca74',2,[6,3]);mark(p.x,p.y,'#f5ca74','diamond',5);
       tag(p.name+' · ~'+p.depth+' м',p.x,p.y);
     });
-    model.mouths.forEach(p=>{mark(p.x,p.y,'#247787');tag(p.name,p.x,p.y);});
+    model.mouths.forEach(p=>{
+      mark(...p.shore,'#247787');
+      tag(p.name,...p.shore);
+    });
   }
   if (view.layer==='majorCities') {
     const active=showSelection && view.selection
@@ -999,7 +1021,7 @@ function setPoint(x,y) {
   const [px,py]=projected(x,y);
   let nearestDistance=10, p;
   for (const item of features) {
-    const [fx,fy,visible]=projected(item.x,item.y);
+    const [fx,fy,visible]=projected(...(item.shore??[item.x,item.y]));
     const distance=Math.hypot(fx-px,fy-py);
     if (visible && distance<nearestDistance) {
       nearestDistance=distance;
@@ -1075,7 +1097,8 @@ function setPoint(x,y) {
   } else if (p) {
     title=p.name+(p.height!==undefined?' · ~'+format.format(p.height)+' м':'');
     if (p.depth!==undefined) note='Ограничивающая глубина в модели ≈ '+p.depth+' м.';
-    if (p.index!==undefined) note='Индекс типового притока '+p.index+'. Межень: '+p.weak+'% или '+p.buffered+'%.';
+    if (p.index!==undefined) note='Индекс типового притока '+p.index+'. Межень: '+p.weak+'% или '+p.buffered+'%.'+
+      (p.mouthType==='estuary_candidate'?' Кандидат эстуария в затопленной долине.':'');
     if(view.layer==='lakes'&&p.kind!==undefined) note=layers.lakes[2][p.kind-1][1]+'.';
     if(view.layer==='history') note=p.description+' '+p.positionNote;
   } else if (altitude>0 && view.layer==='density') {

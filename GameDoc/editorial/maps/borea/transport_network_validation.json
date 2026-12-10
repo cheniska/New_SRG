@@ -1,13 +1,13 @@
 {
   "city_count": 5187,
   "link_count": 5243,
-  "unique_grid_corridor_km": 449685,
+  "unique_grid_corridor_km": 450298,
   "unique_km_by_highest_class": {
-    "trunk": 94762,
-    "regional": 86427,
-    "local": 268496
+    "trunk": 94437,
+    "regional": 87027,
+    "local": 268834
   },
-  "logical_link_km": 660306,
+  "logical_link_km": 660311,
   "stats": [
     {
       "continent": 1,
@@ -78,7 +78,7 @@
   "existing_corridors": 25,
   "invalid_path_checks": 0,
   "limitations": [
-    "Paths follow screened land cells, with diagonal corner cutting disallowed. No independent elevation or grade calculation.",
+    "Paths follow screened land cells, with diagonal corner cutting disallowed. Cost adds grade from the shared DEM in metres per actual edge length; these are corridors, not engineering alignments.",
     "Existing 25 corridors retained in source layer; not counted or guaranteed integrated in new graph.",
     "No maritime, air or ice routes; separate components require later multimodal connections.",
     "Lengths are model corridor centreline estimates, not actual road mileage; shared segments counted once in unique grid length."
