@@ -21,12 +21,20 @@ function climate(lo,la,z,n){let ab=Math.abs(la),t=27-18*Math.pow(ab/90,1.25);ret
 // Retain the shape of the bathymetric distribution when the depth limit changes.
 const depthEdges=[0,200,1000,2000,4000,6000,7000,8000]
   .map(depth=>-depth*(planet.surface.oceanMaximumDepthM/8000));
+function oceanElevation(fieldValue, cuts) {
+ const last=depthEdges.length-2;
+ let band=0;
+ while(band<last&&fieldValue<cuts[band+1])band++;
+ const high=cuts[band];
+ const low=band===last?Math.min(cuts[band+1],high-.01):cuts[band+1];
+ return mix(depthEdges[band],depthEdges[band+1],clamp((high-fieldValue)/(high-low),0,1));
+}
 let W,H,Z,F,A,NF,PF,EF,HF,TF,UF,DF,RF,POP,capital,HY,REG,regionalTotals,SITES,TECT,GEO,MORPH,MAR,COAST,NET,CENSUS,ACCESS,WATER,tex=document.createElement('canvas'),tc=tex.getContext('2d',{willReadFrequently:true}),pixels,thresholds,area,mean,counts,cities=[],routes=[];
 function make(){W=1536;H=W/2;tex.width=W;tex.height=H;let N=W*H;Z=new Float32Array(N);F=new Float32Array(N);A=new Uint8Array(N);NF=new Float32Array(N);PF=new Uint8Array(N);EF=new Float32Array(N);HF=new Float32Array(N);TF=new Float32Array(N);UF=new Float32Array(N);DF=new Uint8Array(N);RF=new Uint8Array(N);POP=new Float32Array(N);let hist=new Float64Array(16000),total=0;
 for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,lo=-180+(i+.5)*360/W,[f,a,n]=field(lo,la),[id,edge]=plate(lo,la);F[k]=f;A[k]=a;NF[k]=n;PF[k]=id;EF[k]=edge;HF[k]=heat(lo,la);hist[clamp(Math.floor((f+5)*1500),0,15999)]+=w;total+=w}}
 const dryFraction=planet.surface.landFraction;
 let cuts=[0,.35,.375,.40,.45,.60,.95,1].map(f=>dryFraction+(1-dryFraction)*f),sum=0,b=15999;thresholds=cuts.map(q=>{while(b>0&&sum<total*q){sum+=hist[b];b--}return (b+1)/1500-5});
-let land=0,sea=0,depth=0,shelf=0;for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,f=F[k],v;if(f>=thresholds[0]){v=clamp((f-thresholds[0])*2200*(.8+Math.abs(NF[k]))+HF[k]*Math.max(0,f-thresholds[0])*1800,0,3600);land+=w}else{let n=0;while(n<6&&f<thresholds[n+1])n++;let hi=thresholds[n],low=n===6?Math.min(thresholds[7],hi-.01):thresholds[n+1];let t=clamp((hi-f)/(hi-low),0,1);v=mix(depthEdges[n],depthEdges[n+1],t);sea+=w;depth-=v*w;if(v>=-200)shelf+=w}Z[k]=v;TF[k]=climate(-180+(i+.5)*360/W,la,v,NF[k])}}
+let land=0,sea=0,depth=0,shelf=0;for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,f=F[k],v;if(f>=thresholds[0]){v=clamp((f-thresholds[0])*2200*(.8+Math.abs(NF[k]))+HF[k]*Math.max(0,f-thresholds[0])*1800,0,3600);land+=w}else{v=oceanElevation(f,thresholds);sea+=w;depth-=v*w;if(v>=-200)shelf+=w}Z[k]=v;TF[k]=climate(-180+(i+.5)*360/W,la,v,NF[k])}}
 area=land/total;mean=depth/sea;counts=shelf/sea;cities=[];capital=null;
 // Candidate sites, ranked within each geological region. A shore site requires nearby sea and positive elevation.
 function choose(c,type){let best=-Infinity,p=null;for(let d=-1;d<=1.001;d+=.10)for(let e=-1;e<=1.001;e+=.10){let lo=wrap(c[0]+d*c[2]),la=c[1]+e*c[3],z=at(lo,la),k=index(lo,la);let near=Infinity;for(let dx of [-1,0,1])for(let dy of [-1,0,1]){if(!dx&&!dy)continue;let v=at(lo+dx*1.3/Math.max(.35,Math.cos(la*R)),la+dy*1.3);if((v>=0)!==(z>=0))near=1}
@@ -572,7 +580,7 @@ function detailedTerrain(w){
  for(let j=0;j<h;j++){let la=90-(j+.5)*180/h,weight=Math.cos(la*R);
  for(let i=0;i<w;i++){let k=j*w+i,lo=-180+(i+.5)*360/w,[ff,a,nn]=field(lo,la),f=Math.fround(ff),n0=Math.fround(nn),v;
  if(f>=thresholds[0]){v=clamp((f-thresholds[0])*2200*(.8+Math.abs(n0))+Math.fround(heat(lo,la))*Math.max(0,f-thresholds[0])*1800,0,3600);land+=weight}
- else{let b=0;while(b<6&&f<thresholds[b+1])b++;let hi=thresholds[b],low=b===6?Math.min(thresholds[7],hi-.01):thresholds[b+1];v=mix(bands[b][1],bands[b][0],clamp((hi-f)/(hi-low),0,1));sea+=weight;depth-=v*weight;if(v>=-200)shelf+=weight}
+ else{v=oceanElevation(f,thresholds);sea+=weight;depth-=v*weight;if(v>=-200)shelf+=weight}
  z[k]=v;noiseField[k]=n0;zone[k]=a;temperature[k]=climate(lo,la,v,n0)
  }}
  return {w,h,z,noiseField,zone,temperature,landFraction:land/(land+sea),shelfFraction:shelf/sea,meanDepth:depth/sea,water:waterConnectivity(z,w,h)};
