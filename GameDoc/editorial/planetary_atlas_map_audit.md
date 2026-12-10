@@ -171,11 +171,11 @@
 | Тектоника и тепловые объекты, G03, BO2–BO3, TS2 | `tectonics`, `heat` | `tectonics`, `kinematics`, `seismic`, `crust`, `geologicalHeritage`, `heat`, `hydrothermal` | `tectonic` |
 | Климат и покров, C01–C03 | `climate`, `precipitation` | `climate`, `precipitation`, `biomes` | `temperature`, `rain`, `cover` |
 | Лёд, прилив, циркуляция и открытость, BO1, SC2 | `ice` | `currents`, `tides`, `coastalExposure`, `tidalLoad`, `storms` | — |
-| Речная сеть, водосборы и межень, W01 и W03 | `hydrology`, `waterResources` | `hydrology`, `basins`, `salinity`, `waterSupply`, `freshwater` | `drainage`, `dry`, `basinWater` |
-| Озёра, моря, пороги и морфология дна, W02, SC1, TS3 | В соседнем режиме | `marineCoasts`, `marineBasins`, `seafloor`, `seafloorGenesis` | `lakes`, `marine` |
+| Речная сеть, водосборы и межень, W01 и W03 | `hydrology`, `waterResources` | `hydrology`, `basins`, `salinity`, `waterSupply`, `freshwater` | `hydrology`, `basinWater` |
+| Озёра, моря, пороги и морфология дна, W02, SC1, TS3 | В соседнем режиме | `marineCoasts`, `marineBasins`, `seafloor`, `seafloorGenesis` | `hydrology` |
 | Ресурсные районы, пища и узлы, E01–E03, SC6 | `mineralResources`, `agriculture` | `orePotential`, `agriculture`, `aquaculture`, `development` | `resources`, `food` |
-| Расселение и пригодность, S01, TS4 | `cities` | `population`, `residence`, `censusHierarchy`, `settlements`, `rural` | `settlements`, `inland`, `coastal`, `thermal` |
-| Абсолютная плотность, S02, SC4 | `population` | `censusDensity`, `censusLand`, `censusInland`, `censusUnder`, `censusSurface` | `density` |
+| Расселение и пригодность, S01, TS4 | `cities` | `censusDensity`, `residence`, `censusHierarchy`, `settlements`, `rural` | `settlements` |
+| Абсолютная плотность, S02, SC4 | `population` | `censusDensity` | `settlements` |
 | Транспорт, доступ и снабжение, T01–T03, SC5, TS4 | `transport` | `transport`, `landTransport`, `seaTransport`, `underTransport`, `airTransport`, `siteAudit`, `localAccess` | `trunk`, местные маршруты в `settlements` |
 | История, регионы и биологический состав, H01–H02, BO4–BO5, SC7 | `ancestry`, `refugia`, `historyRegions`, `states2100`, `regions3290`, `modernHeritage` | `regions`, `origins`, `species`, `tassarites`, `shelahs`, `nirhs`, `residences`, `clanRoots`, `clanEarly`, `clanCopper`, `clanCouncil`, `clanIndustrial`, `clanPresence` | `history`, `regions` |
 | Виды поверхности, V01–V04 | `space`, `surface`, `day`, `night` | `space`, `surface`, `day`, `night` | `space`, `surface`, `day`, `night` |

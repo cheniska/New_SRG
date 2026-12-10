@@ -221,7 +221,6 @@ payload = {
     'history': historical_geography(fields, hubs + cities, region_grid),
     'density': {'people': pack(people), 'cellAreaKm2': cell_area},
     'basinWater': {**water, 'index': pack(water_grid)},
-    'suitability': {key: pack(grid) for key, grid in fine_suitability.items()},
     'rain':pack(np.rint(100*fine['precipitation']).astype('u1')),
     'lowFlow':pack(np.rint(fine['dry_high_percent']).astype('u1')),
     'weakFlow':pack(np.rint(fine['dry_low_percent']).astype('u1')),
