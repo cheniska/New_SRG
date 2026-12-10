@@ -120,7 +120,7 @@ def detail_model(base, base_regions, coasts=None, width=800):
     detailed = {**base, 'metric_road_cost':True, 'width':width, 'height':height, 'X':x, 'Y':y,
                 'lands':lands, 'islands':islands, 'masks':masks, 'land':land, 'elevation':elev, 'depth':depth,
                 'coast_distance':coast, 'precipitation':rain, 'parent':parent,
-                'outlet':outlet, 'annual_flow':annual, 'dry_low_flow':dry_low,
+                'outlet':outlet, 'exits':exits, 'annual_flow':annual, 'dry_low_flow':dry_low,
                 'dry_high_flow':dry_high, 'dry_high_percent':dry_pct, 'dry_low_percent':weak_pct,
                 'lake_classes':lakes, 'large_outlets':largest,
                 'basin_num':np.where(land, lookup[outlet], 0), 'estuaries':fine_mouths,

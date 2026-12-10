@@ -45,6 +45,27 @@
           "C03": [
             "cover"
           ]
+        },
+        "shoreDetail": {
+          "seed": 621,
+          "stepKm": 0.8,
+          "bands": [
+            [
+              42,
+              3.0
+            ],
+            [
+              15,
+              1.1
+            ],
+            [
+              5,
+              0.31
+            ]
+          ],
+          "riverBendKm": 0.68,
+          "roadSearchKm": 6,
+          "reliefM": 36
         }
       }
     },
@@ -110,6 +131,27 @@
           "C03": [
             "biomes"
           ]
+        },
+        "shoreDetail": {
+          "seed": 853,
+          "stepKm": 0.8,
+          "bands": [
+            [
+              28,
+              2.1
+            ],
+            [
+              10,
+              0.75
+            ],
+            [
+              3.6,
+              0.23
+            ]
+          ],
+          "riverBendKm": 1.15,
+          "roadSearchKm": 7,
+          "reliefM": 23
         }
       }
     },
@@ -162,6 +204,27 @@
           "C03": [
             "cover"
           ]
+        },
+        "shoreDetail": {
+          "seed": 491,
+          "stepKm": 0.8,
+          "bands": [
+            [
+              26,
+              1.6
+            ],
+            [
+              10,
+              0.72
+            ],
+            [
+              3.7,
+              0.24
+            ]
+          ],
+          "riverBendKm": 1.45,
+          "roadSearchKm": 7,
+          "reliefM": 17
         }
       }
     }

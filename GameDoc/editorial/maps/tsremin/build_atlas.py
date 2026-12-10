@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import runpy
+import subprocess
 
 import numpy as np
 
@@ -236,9 +237,22 @@ payload = {
     'lakes': [{'name': name, 'x': x, 'y': y, 'kind': kind}
               for name, x, y, kind in model['lake_tags']],
 }
+wiki_source = directory.parents[3] / 'wiki-site'
+road_targets = [*payload['trunkRoutes']['roads']]
+for crossing in payload['trunkRoutes']['crossings']:
+    road_targets.extend(crossing['approaches'])
+for city in [*payload['majorCities'], *payload['mediumCities']]:
+    road_targets.extend(route for mode in ('primary', 'backup') if (route := city.get(mode)))
+road_request = {key: payload[key] for key in ('planetProfile', 'width', 'height', 'surface', 'coasts')}
+road_request['roads'] = [route['points'] for route in road_targets]
+vectors = subprocess.run(
+    ['node', str(wiki_source / 'tsremin-roads.mjs')],
+    input=json.dumps(road_request), encoding='utf-8', stdout=subprocess.PIPE, check=True,
+)
+for route, vector in zip(road_targets, json.loads(vectors.stdout), strict=True):
+    route['vector'] = vector
 serialized = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
 embedded = base64.b64encode(gzip.compress(serialized, mtime=0)).decode('ascii')
-wiki_source = directory.parents[3] / 'wiki-site'
 template = (wiki_source / 'tsremin-atlas.template.html').read_text(encoding='utf-8')
 scales = (wiki_source / 'atlas-scales.js').read_text(encoding='utf-8')
 rivers = (wiki_source / 'atlas-rivers.js').read_text(encoding='utf-8')

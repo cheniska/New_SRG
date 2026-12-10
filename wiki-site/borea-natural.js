@@ -19,11 +19,29 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
  function raster(cats,stroke=false){let c=surface(),ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.strokeStyle='#fff';ctx.lineWidth=2*S;ctx.lineCap='round';ctx.lineJoin='round';
  for(const f of tect){if(!cats.includes(f.properties.category))continue;const pts=f.geometry.type==='Polygon'?f.geometry.coordinates[0]:f.geometry.coordinates;ctx.beginPath();pts.forEach(([lon,lat],i)=>{let p=xy(lon,lat);if(i)ctx.lineTo(...p);else ctx.moveTo(...p)});if(stroke)ctx.stroke();else{ctx.closePath();ctx.fill()}}
  const a=ctx.getImageData(0,0,W,H).data,m=new Uint8Array(N);for(let k=0;k<N;k++)m[k]=a[4*k+3]>100;return m}
- function distance(seed){const d=new Float32Array(N);for(let k=0;k<N;k++)d[k]=seed[k]?0:1e6;
- // Periodic chamfer distances. The horizontal metric shrinks toward poles.
- for(let pass=0;pass<2;pass++){
- for(let y=0;y<H;y++){const s=Math.max(.18,Math.cos(lats[y]*Math.PI/180)),diag=Math.sqrt(s*s+1),row=y*W;for(let x=0;x<W;x++){let k=row+x,left=row+(x+W-1)%W,right=row+(x+1)%W;let v=Math.min(d[k],d[left]+s);if(y)v=Math.min(v,d[k-W]+1,d[left-W]+diag,d[right-W]+diag);d[k]=v}}
- for(let y=H-1;y>=0;y--){const s=Math.max(.18,Math.cos(lats[y]*Math.PI/180)),diag=Math.sqrt(s*s+1),row=y*W;for(let x=W-1;x>=0;x--){let k=row+x,left=row+(x+W-1)%W,right=row+(x+1)%W;let v=Math.min(d[k],d[right]+s);if(y<H-1)v=Math.min(v,d[k+W]+1,d[left+W]+diag,d[right+W]+diag);d[k]=v}}}return d}
+ function distance(seed){
+  const d=Float32Array.from(seed,value=>value?0:1e6);
+  function sweep(start,end,direction){
+   for(let y=start;y!==end;y+=direction){
+    const scale=Math.max(.18,Math.cos(lats[y]*Math.PI/180)),diagonal=Math.sqrt(scale*scale+1);
+    const begin=y*W,stop=begin+W,adjacent=y!==start;
+    for(let k=direction>0?begin:stop-1;k>=begin&&k<stop;k+=direction){
+     if(!d[k])continue;
+     const left=k===begin?stop-1:k-1,right=k===stop-1?begin:k+1;
+     const near=direction>0?left:right;
+     let value=Math.min(d[k],d[near]+scale);
+     if(adjacent){
+      const shift=direction*W;
+      value=Math.min(value,d[k-shift]+1,d[left-shift]+diagonal,d[right-shift]+diagonal);
+     }
+     d[k]=value;
+    }
+   }
+  }
+  // Periodic chamfer distances. The horizontal metric shrinks toward poles.
+  for(let pass=0;pass<2;pass++){sweep(0,H,1);sweep(H-1,-1,-1);}
+  return d;
+ }
  const water=Uint8Array.from(isLand,v=>1-v),toLand=distance(isLand),toSea=distance(water),young=distance(raster(['mountain_belt'],true)),old=distance(raster(['old_mountain_belt'],true)),arc=distance(raster(['volcanic_arc'],true)),trench=distance(raster(['convergence'],true)),ridge=distance(raster(['ocean_rift'],true)),rift=distance(raster(['continental_rift'],true)),transform=distance(raster(['transform'],true)),massif=raster(['stable_massif']),low=raster(['lowland']);
  const massEdge=distance(Uint8Array.from(massif,v=>1-v)),lowEdge=distance(Uint8Array.from(low,v=>1-v));
  const extrema=tect.filter(f=>f.properties.category==='high_peak').map(f=>{const [lon,lat]=f.geometry.coordinates,i=Math.floor((lon+180)*W/360),j=Math.floor((90-lat)*H/180);return {lon:-180+(i+.5)*360/W,lat:90-(j+.5)*180/H,h:f.properties.height_m,i,j}});
@@ -69,16 +87,17 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
  shade[k]=Math.tanh((dx+dy)/(140/S));
  }}
  // Cloud field is geographically continuous, warped and banded rather than arbitrary white circles.
- const cloudField=new Float32Array(N);
+ let cloudField;
+ function prepareClouds(){
+ if(cloudField)return;
+ cloudField=new Float32Array(N);
  for(let y=0;y<H;y++){const v=(y+.5)/H,lat=lats[y];for(let x=0;x<W;x++){const u=(x+.5)/W,k=y*W+x;
  let a=c1(u,v),b=c2(u,v),u2=u+.075*(a-.5)+.024*(b-.5)+.045*Math.sin(lat*Math.PI/28),v2=v+.052*(c1(u+.29,v)-.5)+.015*(b-.5);
  let cloud=.5*c2(u2,v2)+.25*c3(u2*1.0,v2)+.15*c4(u2,v2)+.10*c5(u2,v2);
  cloud+=.035*Math.cos(lat*Math.PI/30)+.025*Math.cos(lat*Math.PI/11+4*a);cloudField[k]=cloud;
  }}
- let reliefHeight;
- function relief(k,lon,lat,land){
-  reliefHeight??=AtlasGeography.elevationField(dat,W,H);
-  const height=reliefHeight(lon,lat),z=land?Math.max(0,height):Math.min(-.01,height);
+ }
+ function relief(k,z){
   const c=AtlasScales.heightColor(z),f=1+.13*shade[k];
   return c.map(channel=>channel*f);
  }
@@ -159,6 +178,7 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
     R=mix(blue[0],mix(packed[0],111,decor),ice);G=mix(blue[1],mix(packed[1],157,decor),ice);B=mix(blue[2],mix(packed[2],175,decor),ice);
    }
   if(cloudMode){
+   prepareClouds();
    const x=k%W,y=Math.floor(k/W),above=Math.max(0,y-2)*W+(x+W-4)%W;
    const cloud=cloudAt(k,lat,limit),shadow=cloudAt(above,lats[Math.max(0,y-2)],limit)*(1-cloud)*.14;
    R=mix(R*(1-shadow),239+12*d,cloud);

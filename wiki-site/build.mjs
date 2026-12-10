@@ -82,5 +82,5 @@ fs.writeFileSync(path.join(out,'tsremin-atlas.html'),tsreminAtlas
   .replace('href="../../../../wiki-site/borea-globe.css"', 'href="borea-globe.css"')
   .replace('href="../../../../wiki/race_sinapty.html#tsremin-atlas"', 'href="race_sinapty.html#tsremin-atlas"'));
 fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.stringify(boreaData)+';\n');
-writeBorea3290(boreaMapDir, out, boreaData);
+writeBorea3290(boreaMapDir, out, boreaData, AtlasPlanet.from(planetProfiles,'borea'));
 console.log('Built '+docs.length+' articles and index.');

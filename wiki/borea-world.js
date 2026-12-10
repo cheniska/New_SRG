@@ -95,35 +95,36 @@ function riverCourses(features, heightAt) {
     return {properties, points:output};
   });
 }
-function create({W,H,natural,waterFeatures,onLand}){
+function create({W,H,natural,waterFeatures,onLand,heightAt,planet}){
  const rivers=waterFeatures.filter(f=>['river','tributary'].includes(f.properties.category));
  const lakes=waterFeatures.filter(f=>f.properties.category==='lake_candidate');
  function landIndex(lon,lat){const x=((Math.floor((lon+180)*W/360)%W)+W)%W,y=clamp(Math.floor((90-lat)*H/180),0,H-1);return y*W+x}
- const elevation=AtlasGeography.elevationField(natural.height,W,H);
- const heightAt=(lon,lat)=>{
-  const z=elevation(lon,lat);
-  return onLand(lon,lat)?Math.max(0,z):Math.min(-.01,z);
- };
  const courses=riverCourses(rivers,heightAt);
  for(const course of courses){
   if(course.properties.category!=='river')continue;
   const last=course.points.at(-1), before=course.points.at(-2);
-  const mouth=AtlasRivers.extendToShore(last,before,heightAt);
-  if(mouth!==last)course.points.push(mouth);
+  if(heightAt(...last)<0&&heightAt(...before)>=0){
+   course.points[course.points.length-1]=AtlasRivers.shoreBetween(before,last,heightAt);
+  }else{
+   const mouth=AtlasRivers.extendToShore(last,before,heightAt);
+   if(mouth!==last)course.points.push(mouth);
+  }
  }
+ for(const course of courses)course.points=AtlasRivers.refine(course.points,heightAt,planet);
  function frozen(lon,lat,phase){const k=landIndex(lon,lat),h=Math.max(0,natural.height[k]),ab=Math.abs(lat),p=phase==='overview'?(lat>=0?'summer':'winter'):phase;
   const t=2-.49*ab-.0045*h+(10+10*ab/90)*hems[p]*Math.tanh(lat/6)+16*natural.warm[k];
   return t<0;
  }
- function water(phase,mode,projected){
-  const map=mode==='hydrology';
+ const bySeason=new Map();
+ function runs(phase){
+  if(bySeason.has(phase))return bySeason.get(phase);
+  const grouped=[];
   for(const {points,properties} of courses){
    const w=properties.category==='river'?1.55:.95;
    let run=[], previous;
    function stroke(){
-    if(run.length<2||!map&&previous==='ice')return;
-    const color=map?(previous==='ice'?'#507eab':'#236a9c'):'#235264b8';
-    projected.line(run,color,map?w:.66,map&&previous==='ice'?[3,2]:[]);
+    if(run.length<2)return;
+    for(let i=0;i<run.length-1;i+=48)grouped.push({points:run.slice(i,i+49),w,ice:previous==='ice'});
    }
    for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],middle=between(a,b,.5);
@@ -137,6 +138,16 @@ function create({W,H,natural,waterFeatures,onLand}){
    }
    stroke();
   }
+  bySeason.set(phase,grouped);
+  return grouped;
+ }
+ function water(phase,mode,projected){
+  const map=mode==='hydrology';
+  for(const {points,w,ice} of runs(phase)){
+   if(!map&&ice)continue;
+   const color=map?(ice?'#507eab':'#236a9c'):'#235264b8';
+   projected.line(points,color,map?w:.66,map&&ice?[3,2]:[]);
+  }
    for(const f of lakes){
     const [lon,lat]=f.geometry.coordinates,r=f.properties.radius_deg;
     const rx=Math.max((map?2:.8)*360/1536,.88*r),ry=Math.max((map?1.6:.7)*360/1536,.62*r);
@@ -148,7 +159,7 @@ function create({W,H,natural,waterFeatures,onLand}){
     if(map||!ice)projected.lake(points,map?(ice?'#bfdef4':'#3e94c3'):'#245d72');
    }
  }
- return{water,frozen,counts:{rivers:rivers.filter(f=>f.properties.category==='river').length,tributaries:rivers.filter(f=>f.properties.category==='tributary').length,lakes:lakes.length}};
+ return{water,frozen,courses,counts:{rivers:rivers.filter(f=>f.properties.category==='river').length,tributaries:rivers.filter(f=>f.properties.category==='tributary').length,lakes:lakes.length}};
 }
 return{create,riverCourses};
 })();

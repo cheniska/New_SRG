@@ -42,8 +42,8 @@ globalThis.BoreaSettlement = (() => {
   function create(data) {
     const [cols, rows] = data.population.grid;
     const city = data.cities.map(([id, lon, lat, population, kind]) => ({id, lon, lat, population, kind}));
-    const rural = data.villages.map(([id, lon, lat, population, cityIndex, km]) => ({
-      id, lon, lat, population, kind: id.startsWith('T') ? 'town' : 'village', city: city[cityIndex], km
+    const rural = data.villages.map(([id, lon, lat, population, cityIndex, km],index) => ({
+      id, lon, lat, population, index, kind: id.startsWith('T') ? 'town' : 'village', city: city[cityIndex], km
     }));
     const byId = new Map([...city, ...rural].map(point => [point.id, point]));
     const pointGroups=types.map(kind=>[...byId.values()].filter(point=>point.kind===kind));
@@ -52,22 +52,30 @@ globalThis.BoreaSettlement = (() => {
     const cell = ({lon, lat}) => Math.min(rows - 1, Math.floor((90 - lat) * rows / 180)) * cols + Math.floor((lon + 180) * cols / 360);
     const coordinates = point => [point.lon, point.lat];
 
+    const roads=data.roadGeometry;
+    function decode(id){
+      return roads.segments[id].map(section=>{
+        const points=[];
+        for(let i=0;i<section.length;i+=2)points.push([section[i]/1e5,section[i+1]/1e5]);
+        return points;
+      });
+    }
+    const segments=roads.segments.map((_,id)=>decode(id));
     const landRoads=Object.fromEntries(['rural','local','regional','trunk'].map(kind=>[kind,[]]));
-    const ruralEdges = new Set();
-    for (const [, path] of data.ruralRoads) {
-      for (let i = 1; i < path.length; i++) {
-        const a = path[i - 1], b = path[i];
-        const key = Math.min(a, b) * cols * rows + Math.max(a, b);
-        if (ruralEdges.has(key)) continue;
-        ruralEdges.add(key);
-        landRoads.rural.push([centre(a),centre(b)]);
+    const ruralIds=new Set([...Object.values(roads.rural),...roads.village.flat()]);
+    for(const id of ruralIds)landRoads.rural.push(...segments[id]);
+    for(let i=0;i<data.cityRoads.length;i++){
+      const kind=data.cityRoads[i][2];
+      for(const id of roads.city[i])landRoads[kind].push(...segments[id]);
+    }
+    function accessRoute(point){
+      const path=ruralPaths.get(cell(point));
+      const route=[...roads.village[point.index]];
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1],b=path[i];
+        route.push(roads.rural[Math.min(a,b)+'|'+Math.max(a,b)]);
       }
-    }
-    for (const point of rural) {
-      landRoads.rural.push([coordinates(point),centre(cell(point))]);
-    }
-    for (const [from, to, kind, path] of data.cityRoads) {
-      landRoads[kind].push([coordinates(city[from]),...path.map(centre),coordinates(city[to])]);
+      return route.flatMap(id=>segments[id]);
     }
 
     function arc(a, b) {
@@ -93,10 +101,6 @@ globalThis.BoreaSettlement = (() => {
     const candidatePaths=Object.fromEntries(['air','ice'].map(kind=>
       [kind,links[kind].map(({from,to})=>arc(byId.get(from),byId.get(to)))]
     ));
-    function accessRoute(point) {
-      return [coordinates(point), ...ruralPaths.get(cell(point)).map(centre), coordinates(point.city)];
-    }
-
     function drawRoads(ctx,view,ratio,scale,mode,season,filter,selected) {
       const day = mode === 'day', map = mode === 'transport';
       ctx.save();
@@ -128,7 +132,7 @@ globalThis.BoreaSettlement = (() => {
           } else stroke(candidatePaths[kind], color, width, kind === 'air' ? [6, 3] : [1, 3]);
         }
         if (selected?.city) {
-          const paths=[accessRoute(selected)];
+          const paths=accessRoute(selected);
           stroke(paths,'#242c30',4.5);
           stroke(paths,colors.selectedRoad,2.5);
         }
@@ -148,6 +152,7 @@ globalThis.BoreaSettlement = (() => {
         ctx.beginPath();
         const radius=cityRadii[i]*scale,bounds=view.bounds;
         for(const {lon,lat} of pointGroups[i]){
+          if(!AtlasGeography.visible(view,lon,lon,lat,lat))continue;
           const [x,y,z]=view.project(lon,lat);
           if(z<0||bounds&&(x<bounds[0]||x>bounds[1]||y<bounds[2]||y>bounds[3]))continue;
           ctx.moveTo(x+radius,y);

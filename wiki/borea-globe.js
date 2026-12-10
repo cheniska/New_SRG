@@ -15,6 +15,12 @@ const land=data.continents.features.filter(f=>['continent','island'].includes(f.
 const geography=AtlasGeography.create(planet,{rings:land.map(f=>f.geometry.coordinates[0])});
 const north=data.continents.features.find(f=>f.properties.category==='schematic_northern_perennial_ice_extent');
 const onLand=AtlasGeography.polygonClassifier(geography.rings);
+let baseElevation;
+function heightAt(lon,lat){
+ baseElevation??=AtlasGeography.elevationField(getNatural().height,W,H);
+ const z=baseElevation(lon,lat);
+ return onLand(lon,lat)?geography.localRelief(lon,lat,Math.max(0,z)):Math.min(-.01,z);
+}
 const tect=data.tectonics.features, cl=data.climate,nodes=data.settlements?.features??[],fields=tect.filter(f=>f.properties.category==='geothermal'),summits=tect.filter(f=>f.properties.category==='high_peak'),plateLabels=tect.filter(f=>f.properties.category==='plate_label'),waterFeatures=data.hydrology?.features??[],lakeNodes=waterFeatures.filter(f=>f.properties.category==='lake_candidate');
 const landLabels=[[-122,58],[-30,68],[31,69],[94,69],[154,68],[-127,-34],[52,-22],[146,-37]];
 function surface(){const c=document.createElement('canvas');c.width=W;c.height=H;return c}
@@ -23,18 +29,29 @@ function path(ctx,pts,close=false){ctx.beginPath();pts.forEach(([lon,lat],i)=>{c
 function makeMask(features){
  const mask=surface(),ctx=mask.getContext('2d',{willReadFrequently:true});
  ctx.fillStyle='#fff';
- for(const f of features){path(ctx,f.geometry.coordinates[0],true);ctx.fill();}
+ for(const f of features){
+  const ring=f.geometry.coordinates[0];
+  path(ctx,ring,true);ctx.fill();
+  if(ring.some(([lon])=>lon< -180)){
+   path(ctx,ring.map(([lon,lat])=>[lon+360,lat]),true);ctx.fill();
+  }
+  if(ring.some(([lon])=>lon>180)){
+   path(ctx,ring.map(([lon,lat])=>[lon-360,lat]),true);ctx.fill();
+  }
+ }
  const data=ctx.getImageData(0,0,W,H).data;
  return Uint8Array.from({length:W*H},(_,k)=>Number(data[k*4+3]>127));
 }
-const isLand=makeMask(land),isNorth=makeMask([north]),scores=new Float32Array(W*H);
+const isLand=makeMask(geography.rings.map(ring=>({geometry:{coordinates:[ring]}}))),isNorth=makeMask([north]),scores=new Float32Array(W*H);
 const weights=new Float32Array(H),lats=new Float32Array(H);
 let oceanWeight=0, potentialWeight=0;
 for(let j=0;j<H;j++){let lat=90-(j+.5)*180/H;lats[j]=lat;weights[j]=Math.cos(lat*RAD);
  for(let i=0;i<W;i++){let k=j*W+i,lon=-180+(i+.5)*360/W;if(isLand[k]){scores[k]=99;continue}
  oceanWeight+=weights[j]; if(isNorth[k]){scores[k]=99;continue}let best=99;
- for(const b of cl.potential_seasonal_opening_basins){const a=wrap(lon-b.center[0])/b.axes[0],u=(lat-b.center[1])/b.axes[1],theta=Math.atan2(u,a),ir=1+.085*Math.sin(3*theta+b.phase)+.045*Math.sin(5*theta-b.phase);
- best=Math.min(best,(a*a+u*u)/(ir*ir))}
+ for(const b of cl.potential_seasonal_opening_basins){const a=wrap(lon-b.center[0])/b.axes[0],u=(lat-b.center[1])/b.axes[1],d=a*a+u*u;
+ if(d>1.55)continue;
+ const theta=Math.atan2(u,a),ir=1+.085*Math.sin(3*theta+b.phase)+.045*Math.sin(5*theta-b.phase);
+ best=Math.min(best,d/(ir*ir))}
  scores[k]=best;if(best<=1)potentialWeight+=weights[j];
  }}
 const C={
@@ -194,7 +211,7 @@ let frameSample=null, yaw=-112,pitch=10,zoom=1, pending=false,natural=null,settl
 if(typeof location!=='undefined'){options=new URLSearchParams(location.search);const view=options.get('view'),p=options.get('season');if(view&&Object.hasOwn(legends,view)){layer.value=view;prevMode=view;if(isOptical(view))grid.checked=false;}if(p&&['overview',...Object.keys(phases)].includes(p))season.value=p;const focus=options.get('focus');if(focus==='deradan'){yaw=54;pitch=4}else if(focus==='bunker'){yaw=-104;pitch=-13}}
 const atmosphere=AtlasGeography.atmosphere($('atmosphere'),()=>layer.value,()=>isOptical(layer.value)?textureFor():requestDraw());
 function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights});return natural}
-function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,onLand});return world}
+function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,heightAt,onLand,planet});return world}
 function textureFor(){
  const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), overview=phase==='overview';
  const transport=mode==='transport', heat=mode==='heat', detail=isSettlementMode(mode);
@@ -214,7 +231,7 @@ function textureFor(){
   frameSample=null;
   ctxO.resetTransform();ctxO.clearRect(0,0,overlay.width,overlay.height);
   if(!settlementLoad){
-   settlementLoad=BoreaSettlement.load('borea-3290.json.gz').then(model=>{
+   settlementLoad=BoreaSettlement.load('borea-3290.json.gz?v=roads-2').then(model=>{
     settlement=BoreaSettlement.create(model);
     if(isSettlementMode(layer.value)){
      const id=options?.get('settlement')?.trim().toUpperCase();
@@ -296,7 +313,7 @@ function makeFrameSample(mode,phase){
   if(optical){
    color=terrain.optical(k,lat,clouds,phase,land);
    if(mode==='night')color=[color[0]*.095+5,color[1]*.115+6,color[2]*.145+12];
-  }else if(mode==='relief')color=terrain.relief(k,lon,lat,land);
+  }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
   else if(mode==='cover')color=terrain.cover(k,lat,phase,landCover,land);
   else if(population)color=population(lon,lat,land,north);
@@ -377,10 +394,7 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
   }
  }
  if(mode==='waterResources'||mode==='agriculture'){
-  for(const f of waterFeatures){
-   const cat=f.properties.category;
-   if(cat==='river'||cat==='tributary')line(f.geometry.coordinates,C.riverOpen,cat==='river'?1.2:.75);
-  }
+  for(const {points,properties} of getWorld().courses)line(points,C.riverOpen,properties.category==='river'?1.2:.75);
  }
  if(mode==='mineralResources'){
   for(const f of tect){
@@ -419,7 +433,7 @@ function draw(){
  syncSize(overlay,Math.round(w*dpr),Math.round(h*dpr));
  visibleMarkers=[];
  const mode=layer.value,view=AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch);
- AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,overlay(ctx,view){
+ AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,preview:motion.active(),overlay(ctx,view){
   if(atmosphere.enabled())AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,dpr,1,true);
  }});
@@ -440,17 +454,9 @@ function draw(){
   visibleMarkers.push({f,x:q.x,y:q.y,r});
  }
  if(mode==='transport'&&selectedSettlement?.city){
-  ctxO.beginPath();
-  let visible=false;
-  for(const [lon,lat] of settlement.accessRoute(selectedSettlement)){
-   const q=project(lon,lat,w,h);
-   if(q.z<=0){visible=false;continue}
-   if(visible)ctxO.lineTo(q.x,q.y);else ctxO.moveTo(q.x,q.y);
-   visible=true;
-  }
-  ctxO.lineJoin='round';ctxO.lineCap='round';
-  ctxO.lineWidth=5;ctxO.strokeStyle='#253646';ctxO.stroke();
-  ctxO.lineWidth=2.5;ctxO.strokeStyle=C.selectedRoad;ctxO.stroke();
+  const sections=settlement.accessRoute(selectedSettlement);
+  AtlasGeography.strokeBatch(ctxO,sections,view,{color:'#253646',width:5},dpr);
+  AtlasGeography.strokeBatch(ctxO,sections,view,{color:C.selectedRoad,width:2.5},dpr);
  }
  if(selectedSettlement&&canSelectSettlement(mode)){
   const q=project(selectedSettlement.lon,selectedSettlement.lat,w,h);
@@ -466,6 +472,7 @@ function draw(){
  overlay.dataset.kmPerPixel=String(km);
  $('coords').textContent='Центр: '+formatted(pitch,'с.ш.','ю.ш.')+' · '+formatted(yaw,'в.д.','з.д.')+' · '+AtlasGeography.scaleLabel(km);
 }
+const motion=AtlasGeography.motion(requestDraw);
 function requestDraw(){if(!pending){pending=true;requestAnimationFrame(draw)}}
 function maxZoom(w,h,ratio){return AtlasGeography.zoomLimit(planet.radiusKm,Math.min(w,h)*.445,ratio,planet.minKmPerPixel)}
 function setZoom(z){const {width,height}=size();zoom=clamp(z,.65,maxZoom(width,height,Math.min(devicePixelRatio||1,1.7)));requestDraw()}
@@ -526,9 +533,9 @@ function selectRegion(mode,x,y,w,h){
 function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;if(isPolitical(layer.value)){selectRegion(layer.value,x,y,b.width,b.height);return}if(canSelectSettlement(layer.value)&&settlement){pickSettlement(x,y,b.width,b.height);return}const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
 const pointers=new Map();function gap(){const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 overlay.addEventListener('pointerdown',e=>{e.preventDefault();overlay.focus({preventScroll:true});overlay.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});});
-overlay.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId),before=pointers.size===2?gap():0;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:old.sx,sy:old.sy});if(pointers.size===2&&before>0){setZoom(zoom*gap()/before);return}if(pointers.size!==1)return;const b=size(),r=radius(b.width,b.height);yaw=wrap(yaw-(e.clientX-old.x)*55/r);pitch=clamp(pitch+(e.clientY-old.y)*55/r,-89,89);requestDraw()});
-function release(e){pointers.delete(e.pointerId)}overlay.addEventListener('pointerup',e=>{const p=pointers.get(e.pointerId);if(p&&pointers.size===1&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<5)selectMarker(e);release(e)});overlay.addEventListener('pointercancel',release);overlay.addEventListener('lostpointercapture',release);
-overlay.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
+overlay.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId),before=pointers.size===2?gap():0;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:old.sx,sy:old.sy});if(pointers.size===2&&before>0){setZoom(zoom*gap()/before);motion.update();return}if(pointers.size!==1)return;const b=size(),r=radius(b.width,b.height);yaw=wrap(yaw-(e.clientX-old.x)*55/r);pitch=clamp(pitch+(e.clientY-old.y)*55/r,-89,89);motion.update()});
+function release(e){pointers.delete(e.pointerId);if(!pointers.size)motion.finish()}overlay.addEventListener('pointerup',e=>{const p=pointers.get(e.pointerId);if(p&&pointers.size===1&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<5)selectMarker(e);release(e)});overlay.addEventListener('pointercancel',release);overlay.addEventListener('lostpointercapture',release);
+overlay.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0015));motion.update()},{passive:false});
 overlay.addEventListener('keydown',e=>{let handled=true;switch(e.key){case 'ArrowLeft':yaw=wrap(yaw-10/zoom);break;case 'ArrowRight':yaw=wrap(yaw+10/zoom);break;case 'ArrowUp':pitch=clamp(pitch+10/zoom,-89,89);break;case 'ArrowDown':pitch=clamp(pitch-10/zoom,-89,89);break;case '+':case '=':setZoom(zoom*1.18);break;case '-':setZoom(zoom/1.18);break;case 'Home':reset();break;default:handled=false}if(handled){e.preventDefault();requestDraw()}});
 $('zoomIn').onclick=()=>setZoom(zoom*1.2);$('zoomOut').onclick=()=>setZoom(zoom/1.2);$('reset').onclick=reset;
 $('fullscreen').onclick=()=>{if(document.fullscreenElement){document.exitFullscreen();return}const a=document.querySelector('.atlas');if(a.requestFullscreen)a.requestFullscreen().catch(()=>{});else window.open(location.href,'_blank','noopener')};
