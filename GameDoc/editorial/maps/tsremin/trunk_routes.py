@@ -1,7 +1,7 @@
 """Screen connections between the metropolitan centers and two sea passages."""
 
 import numpy as np
-from scipy.sparse.csgraph import dijkstra, minimum_spanning_tree
+from scipy.sparse.csgraph import dijkstra, minimum_spanning_tree, shortest_path
 
 from major_cities import globe_positions, land_graph, separation, trace
 
@@ -40,6 +40,43 @@ def trunk_routes(model, hubs, cities, site_cells):
         ('A1', 'A2'), ('A2', 'A8'), ('A8', 'A3'), ('A2', 'A6'),
         ('B1', 'B4'), ('C1', 'C2'),
     ))
+    # Keep the continental backbone and close useful loops where it otherwise
+    # forces long detours. A second name for the same corridor adds no route.
+    endpoints = {name: i for i, name in enumerate(names)}
+    used = set()
+
+    def segments(path):
+        return {tuple(sorted(edge)) for edge in zip(path, path[1:])}
+
+    network = np.zeros_like(costs_at_nodes)
+    for first, last in marked_roads:
+        i, j = endpoints[first], endpoints[last]
+        network[i,j] = network[j,i] = costs_at_nodes[i,j]
+        used.update(segments(trace(previous[i], terminals[i], terminals[j])))
+    limits = separation(np.linalg.norm(positions[terminals, None] - positions[terminals], axis=2))
+    for _ in range(len(sites)//2):
+        current = shortest_path(network, directed=False)
+        candidates = []
+        for i in range(len(sites)):
+            for j in range(i+1, len(sites)):
+                direct = costs_at_nodes[i,j]
+                if network[i,j] or not np.isfinite(direct) or limits[i,j] > 2600:
+                    continue
+                saving = current[i,j] - direct
+                if saving < max(85, .18*direct):
+                    continue
+                path = trace(previous[i], terminals[i], terminals[j])
+                cells = segments(path)
+                if len(cells-used) < max(2, .22*len(cells)):
+                    continue
+                population = min(sites[i]['population'], sites[j]['population'])
+                candidates.append((saving*np.sqrt(population)/direct, i, j, cells))
+        if not candidates:
+            break
+        _, i, j, cells = max(candidates, key=lambda candidate: candidate[:3])
+        network[i,j] = network[j,i] = costs_at_nodes[i,j]
+        marked_roads.add(tuple(sorted((names[i], names[j]))))
+        used.update(cells)
 
     def xy(cell):
         row, col = divmod(int(cell), width)

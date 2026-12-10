@@ -148,7 +148,7 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
    const thresh=.49+.018*smooth(55,88,Math.abs(lat))+(isLand[k]?.025:0)-(!isLand[k]&&scores[k]<=limit?.025:0);
    return .87*smooth(thresh,thresh+.16,cloudField[k]);
  }
- function optical(k,lat,cloudMode,phase,land){
+ function optical(k,lat,cloudMode,phase,land,built=0){
   const p=phase==='overview'?'summer':phase,limit=iceLimit(lat,p),ab=Math.abs(lat);
   const m=macro[k],d=detail[k],z=land?Math.max(0,dat[k]):Math.min(0,dat[k]),sh=shade[k];
   let R,G,B;
@@ -177,6 +177,11 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
     const decor=clamp(crack+edgeCool*(.18+.44*(1-d))+.20*smooth(.45,.78,m)*smooth(.4,.75,filament[k]),0,.46);
     R=mix(blue[0],mix(packed[0],111,decor),ice);G=mix(blue[1],mix(packed[1],157,decor),ice);B=mix(blue[2],mix(packed[2],175,decor),ice);
    }
+  if(built){
+   R=mix(R,117+25*d,built*.85);
+   G=mix(G,111+22*d,built*.85);
+   B=mix(B,108+20*d,built*.85);
+  }
   if(cloudMode){
    prepareClouds();
    const x=k%W,y=Math.floor(k/W),above=Math.max(0,y-2)*W+(x+W-4)%W;

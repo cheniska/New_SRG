@@ -1,10 +1,50 @@
 """Route fixed settlements over the same physical grid used by the atlas."""
 
 import numpy as np
+from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
 
 from major_cities import globe_positions, land_graph, separation, trace
 from trunk_routes import water_graph
+
+
+def local_connectors(graph, positions, paths, settlements, cells):
+    """Close regional gaps between nearby towns that feed into different roads."""
+    towns = [site for site in settlements if site['tier']=='small' and site['access']=='land']
+    roots = np.array([cells[site['id']] for site in towns])
+    used = {tuple(sorted(edge)) for path in paths for edge in zip(path, path[1:])}
+    pairs = cKDTree(positions[roots]).query_pairs(.028, output_type='ndarray')
+    if not used or not len(pairs):
+        return []
+    start, end = np.array(sorted(used)).T
+    lengths = np.asarray(graph[start, end]).ravel()
+    existing = coo_matrix((np.tile(lengths,2),(np.r_[start,end],np.r_[end,start])),
+                          shape=graph.shape).tocsr()
+    initial = separation(np.linalg.norm(positions[roots[pairs[:,0]]] - positions[roots[pairs[:,1]]], axis=1))
+    rank = np.argsort(initial, kind='stable')
+    result, connected = [], set()
+    for place in rank:
+        i, j = pairs[place]
+        if i in connected or j in connected or initial[place]<25:
+            continue
+        a, b = int(roots[i]), int(roots[j])
+        other = dijkstra(existing, indices=a, limit=float(initial[place]*2.05))[b]
+        if np.isfinite(other):
+            continue
+        cost, past = dijkstra(graph, indices=a, limit=float(initial[place]*1.45), return_predecessors=True)
+        if not np.isfinite(cost[b]):
+            continue
+        path = trace(past, a, b)
+        edges = {tuple(sorted(edge)) for edge in zip(path, path[1:])}
+        if len(edges-used)<max(2, .48*len(edges)):
+            continue
+        used.update(edges)
+        connected.update((i,j))
+        result.append((towns[i], towns[j], path))
+        if len(result)==96:
+            break
+    return result
 
 
 def update_routes(model, sites, cells, hubs, cities, medium, settlements, example):
@@ -56,6 +96,7 @@ def update_routes(model, sites, cells, hubs, cities, medium, settlements, exampl
     retie(medium, hubs+cities)
     by_cell = {cells[s['id']]:s['id'] for s in sites}
     by_id = {site['id']:site for site in sites}
+    feeder_paths = []
     # Reconnect fixed land sites to an eligible feeder. Rural sites can
     # transfer through a small town, so rebuild the feeder set by tier.
     for tier in ('small', 'rural'):
@@ -71,7 +112,9 @@ def update_routes(model, sites, cells, hubs, cities, medium, settlements, exampl
             assert np.isfinite(cost[current]), site['id']
             root = int(source[current])
             target = by_cell[root]
-            route = geometry(trace(previous, root, current), target)
+            path = trace(previous, root, current)
+            feeder_paths.append(path)
+            route = geometry(path, target)
             hub = by_id[target]
             route['points'] = [[hub['x'], hub['y']], *route['points'], [site['x'], site['y']]]
             site.update(hub=target, km=route['km'], road=route['points'])
@@ -118,3 +161,8 @@ def update_routes(model, sites, cells, hubs, cities, medium, settlements, exampl
     destination['port'] = xy(port)
     destination['km'] = example['landKm'] + example['seaKm'] + example['arrivalKm']
     destination['sailing'] = example['sea']
+    regional = []
+    for start, finish, path in local_connectors(graph, positions, feeder_paths, settlements, cells):
+        points = [[start['x'], start['y']], *[xy(cell) for cell in path], [finish['x'], finish['y']]]
+        regional.append({'ends':[start['id'], finish['id']], 'km':distance(path), 'points':points})
+    return regional

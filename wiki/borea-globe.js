@@ -6,6 +6,8 @@ const planet=AtlasPlanet.from(ATLAS_PLANETS,'borea');
 const stage=$('stage'), canvas=$('globe'), overlay=$('overlay'), ctxO=overlay.getContext('2d',{willReadFrequently:true});
 const layer=$('layer'), season=$('season'), grid=$('grid');
 const transportMode=$('transportMode'), densityMode=$('densityMode');
+const riverContext=mode=>['geography','transport','cities'].includes(mode)||isPolitical(mode)||isHistorical(mode);
+let urbanFabric;
 const isSettlementMode=mode=>['transport','cities','population','space','day','night'].includes(mode);
 const canSelectSettlement=mode=>mode==='transport'||mode==='cities';
 const fmt=value=>BoreaSettlement.format.format(value);
@@ -119,8 +121,8 @@ const legends={
   ['lakeOpen','Озёрный бассейн','oval'],['lakeIce','Замёрзший озёрный бассейн','oval'],['warmPatch','Оазис']],
  transport:[ground,ocean,northIce,...BoreaSettlement.legends.transport],
  surface:naturalLegend,
- space:[...naturalLegend,['dayTown','Застройка','dot',6],['dayRoad','Дорога','line'],['cloud','Облака']],
- day:[...naturalLegend,['dayTown','Поселение','dot',6],['dayRoad','Дорога','line']],
+ space:[...naturalLegend,['dayTown','Застройка'],['dayRoad','Дорога','line'],['cloud','Облака']],
+ day:[...naturalLegend,['dayTown','Застройка'],['dayRoad','Дорога','line']],
  night:[['nightDark','Ночная поверхность'],['nightTown','Огни поселений','dot',7],['nightRoad','Дорожные коридоры','line']]
 };
 for(const [mode,layer] of Object.entries(regional)){
@@ -255,6 +257,7 @@ function textureFor(){
  const items=(optical&&atmosphere.enabled()&&mode!=='space'&&mode!=='night'?[...legends[mode],['cloud','Облака']]:legends[mode]).filter(([key])=>(key!=='cloud'||atmosphere.enabled())&&!(overview&&(key==='seasonal'||key==='seaSeason'))&&
   (key!=='selectedRoad'||selectedSettlement?.city)&&
   (!transport||transportMode.value==='all'||['land','sea','north','small','selectedRoad'].includes(key)||routes[transportMode.value].includes(key)));
+ if(riverContext(mode))items.push(['riverOpen','Реки','line']);
  const legend=$('legend');
  legend.replaceChildren(...items.map(([key,label,shape='area',weight])=>{
   const el=document.createElement('span');el.className='key';
@@ -305,13 +308,15 @@ function makeFrameSample(mode,phase){
  const regional=isRegional(mode)?regionalSampler(mode):null;
  const population=mode==='population'?settlement.densitySampler(densityMode.value):null;
  const terrain=optical||['relief','hydrology','cover','heat'].includes(mode)?getNatural():null;
+ const built=mode==='space'||mode==='day';
+ if(built)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
  const landCover=coverTypes.map(([key])=>rgba[key]),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
  return (lon,lat,pixel,offset,depth)=>{
   const x=Math.floor((lon+180)*W/360),y=clamp(Math.floor((90-lat)*H/180),0,H-1),k=y*W+x;
   const land=onLand(lon,lat),north=isNorth[k],a=Math.abs(lat);
   let color;
   if(optical){
-   color=terrain.optical(k,lat,clouds,phase,land);
+   color=terrain.optical(k,lat,clouds,phase,land,built&&land?urbanFabric(lon,lat,terrain.height[k]):0);
    if(mode==='night')color=[color[0]*.095+5,color[1]*.115+6,color[2]*.145+12];
   }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
@@ -394,9 +399,7 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
    if(cat==='volcanic_arc')line(points,C.arc,2.8,[1,4]);
   }
  }
- if(mode==='waterResources'||mode==='agriculture'){
-  for(const {points,properties} of getWorld().courses)line(points,C.riverOpen,properties.category==='river'?1.2:.75);
- }
+
  if(mode==='mineralResources'){
   for(const f of tect){
    if(['convergence','continental_rift','ocean_rift','transform'].includes(f.properties.category))
@@ -417,11 +420,14 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
    line(f.geometry.coordinates[0],'#c44358',2,[5,4],true);
   }
  }
+ if(mode==='waterResources'||mode==='agriculture'||riverContext(mode)){
+  for(const {points,properties} of getWorld().courses)line(points,C.riverOpen,properties.category==='river'?1.2:.75);
+ }
  if(settlement){
-  if(['space','day','night','transport'].includes(mode))
+  const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/planet.radiusKm;
+  if(['night','transport'].includes(mode)||(['space','day'].includes(mode)&&pixelsPerKm>=.16))
    settlement.drawRoads(ctx,view,ratio,scale,mode==='space'?'day':mode,season.value,transportMode.value,screen?null:selectedSettlement);
-  if(['space','day','night','cities','transport'].includes(mode))
-   settlement.drawPoints(ctx,view,scale,mode==='space'?'day':mode);
+  if(['night','cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
  }
  ctx.restore();
 }

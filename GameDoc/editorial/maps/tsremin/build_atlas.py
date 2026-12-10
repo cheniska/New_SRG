@@ -15,11 +15,11 @@ from coastal_model import refined_coasts
 from planet_profile import CATALOGUE, PROFILE
 from climate_resources import climate_resources, natural_cover
 from food_suitability import food_suitability
-from thematic_grid import detail_model, detailed_access, fixed_site_cells
+from thematic_grid import detail_model, fixed_site_cells
 from route_refinement import update_routes
 from trunk_routes import trunk_routes
 from major_cities import major_cities
-from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION, medium_cities
+from medium_cities import medium_cities
 from small_settlements import local_settlements
 from population_water import population_water
 from regional_model import REGIONS, regional_layers
@@ -132,15 +132,15 @@ hubs = agglomerations(proposal, region_grid, suitability)
 cities = major_cities(proposal, model, region_grid, suitability, hubs)
 medium, _, _ = medium_cities(proposal, model, region_grid, suitability, hubs + cities)
 other = cities + medium
-settlements, local_supply, supply_example = local_settlements(
+settlements, _, supply_example = local_settlements(
     proposal, model, region_grid, suitability, hubs + other)
 coasts = refined_coasts(model, hubs + other + settlements)
 fine, regions, fine_suitability = detail_model(model, region_grid, coasts)
 site_cells = fixed_site_cells(fine, regions, hubs + other + settlements)
-update_routes(fine, hubs + other + settlements, site_cells, hubs, cities, medium, settlements, supply_example)
+regional_roads = update_routes(fine, hubs + other + settlements, site_cells, hubs, cities, medium,
+                               settlements, supply_example)
 people, cell_area, water_grid, water = population_water(
     fine, regions, fine_suitability, budgets, hubs, other + settlements, settlements, cells=site_cells)
-local_access, coverage = detailed_access(fine, regions, site_cells, hubs + cities, medium)
 temperature, lowlands, economy = climate_resources(fine, hubs + cities)
 columns, rows = fine['width'], fine['height']
 elev, depth = fine['elevation'], fine['depth']
@@ -211,20 +211,16 @@ payload = {
     'majorCities': cities,
     'mediumCities': medium,
     'smallSettlements': settlements,
-    'localSupply': local_supply,
     'supplyExample': supply_example,
     'temperature': pack(temperature),
     'cover': pack(natural_cover(fine, temperature)),
     'food': pack(food_suitability(fine, temperature)),
     'trunkRoutes': trunk_routes(fine, hubs, cities, site_cells),
+    'regionalRoads': regional_roads,
     'resources': {'lowlands': pack(lowlands), 'anchors': economy},
     'history': historical_geography(fields, hubs + cities, region_grid),
     'density': {'people': pack(people), 'cellAreaKm2': cell_area},
     'basinWater': {**water, 'index': pack(water_grid)},
-    'localAccess': {
-        'cost': pack(local_access), 'unitKm': COST_UNIT_KM, 'limits': ACCESS_LIMITS,
-        'noConnection': NO_CONNECTION, 'coverage': coverage,
-    },
     'suitability': {key: pack(grid) for key, grid in fine_suitability.items()},
     'rain':pack(np.rint(100*fine['precipitation']).astype('u1')),
     'lowFlow':pack(np.rint(fine['dry_high_percent']).astype('u1')),
@@ -239,6 +235,7 @@ payload = {
 }
 wiki_source = directory.parents[3] / 'wiki-site'
 road_targets = [*payload['trunkRoutes']['roads']]
+road_targets.extend(regional_roads)
 for crossing in payload['trunkRoutes']['crossings']:
     road_targets.extend(crossing['approaches'])
 for city in [*payload['majorCities'], *payload['mediumCities']]:
@@ -250,7 +247,8 @@ for site in settlements:
     if site['access'] == 'land':
         site['localRoad'] = len(local_roads)
         local_roads.append(site.pop('road'))
-road_request = {key: payload[key] for key in ('planetProfile', 'width', 'height', 'surface', 'coasts')}
+road_request = {key: payload[key] for key in
+                ('planetProfile', 'width', 'height', 'surface', 'coasts', 'lakeClasses')}
 road_request['roads'] = [route['points'] for route in road_targets]
 road_request['localRoads'] = local_roads
 vectors = subprocess.run(
@@ -258,10 +256,10 @@ vectors = subprocess.run(
     input=json.dumps(road_request), encoding='utf-8', stdout=subprocess.PIPE, check=True,
 )
 compiled = json.loads(vectors.stdout)
-for route, vector in zip(road_targets, compiled['roads'], strict=True):
-    route['vector'] = vector
+for route, segments in zip(road_targets, compiled['roads'], strict=True):
+    route['segments'] = segments
 for key, route in zip(('land', 'arrival'), example_roads, strict=True):
-    supply_example[key + 'Vector'] = route['vector']
+    supply_example[key + 'Segments'] = route['segments']
 payload['localRoads'] = {key: compiled[key] for key in ('segments', 'local')}
 serialized = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
 embedded = base64.b64encode(gzip.compress(serialized, mtime=0)).decode('ascii')

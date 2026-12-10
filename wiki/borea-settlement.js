@@ -163,6 +163,12 @@ globalThis.BoreaSettlement = (() => {
       ctx.restore();
     }
 
+    function makeUrban(radius,heightAt){
+      return AtlasGeography.urbanFabric(radius,[...city,...rural].map(site=>({
+        lon:site.lon,lat:site.lat,population:site.population,height:heightAt(site.lon,site.lat),
+      })));
+    }
+
     const density = {};
     const populationTotals = {};
     function densitySampler(filter) {
@@ -194,7 +200,7 @@ globalThis.BoreaSettlement = (() => {
     }
 
     return {
-      byId, accessRoute, drawRoads, densitySampler, drawPoints, describe, populationTotals,
+      byId, accessRoute, drawRoads, densitySampler, drawPoints, makeUrban, describe, populationTotals,
       counts: {
         cities: city.length, rural: rural.length, roads: data.cityRoads.length,
         air: links.air.length, sea: links.sea.length, ice: links.ice.length,
