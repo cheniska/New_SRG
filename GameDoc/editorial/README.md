@@ -17,3 +17,5 @@
 - [Окончательные решения полной переписки «Согласование истории рас»](decisions_history_shared_chat.md) — сверка всех тем и статусов 11 ноября 2026.
 
 - [Сцилла: география этапа 1](scylla_geography_stage1.md), [историческая география v0.21](scylla_historical_geography_v021.md), [снабжение v0.22](scylla_supply_stage1_v022.md).
+
+- [Сцилла: историческая преемственность](scylla_historical_geography_v021.md) и [региональный уклад](scylla_regions_3290.md).
