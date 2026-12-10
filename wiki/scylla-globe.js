@@ -750,7 +750,7 @@ keys.historyRegions=rootPoints.slice(0,6).map((p,i)=>rootColors[i]+' '+p[0]+' ·
 keys.clanRoots=rootPoints.map((p,i)=>rootColors[i]+' '+p[0]+' · ориентир');
 notes.historyRegions='Исторические очаги, без установленной даты и территориальных границ; рабочие ориентиры. Не ареалы биологических видов.';
 notes.clanRoots='Исторические ориентиры семи нынешних правящих кланов; не современное владение. K07 — позднее индустриальное объединение.';
-keys.surface=['#789963 Природная суша','#307f99 Океан'];keys.space=['#789963 Суша','#307f99 Океан','#ebf1f1 Облачность (иллюстрация)'];keys.day=['#789963 Природная суша','#7c8284 Следы застройки (модель)','#b0a796 Наземные коридоры'];keys.night=['#ffe0a1 Условные огни','#d6a86a Наземные коридоры'];keys.tectonics=['#eb9861 Расхождение','#d66a70 Схождение','#d3c47c Сдвиг','#b0bdc4 Слабая граница','#f56f36 Геотермальный потенциал'];
+keys.surface=['#789963 Природная суша','#307f99 Океан'];keys.space=['#789963 Суша','#307f99 Океан','#bcae9e Следы застройки (модель)','#b0a796 Наземные коридоры','#ebf1f1 Облачность (иллюстрация)'];keys.day=['#789963 Природная суша','#7c8284 Следы застройки (модель)','#b0a796 Наземные коридоры'];keys.night=['#ffe0a1 Условные огни','#d6a86a Наземные коридоры'];keys.tectonics=['#eb9861 Расхождение','#d66a70 Схождение','#d3c47c Сдвиг','#b0bdc4 Слабая граница','#f56f36 Геотермальный потенциал'];
 keys.climate=['#425caa 8 °C и ниже','#df8050 28 °C и выше'];keys.heat=['#343b48 0 · фон','#f56f36 1 · высокий потенциал'];keys.precipitation=['#bfa66c 0 · суше','#447d9e 1 · влажнее'];keys.storms=['#365a77 0 · низкий','#e48a46 1 · высокий'];
 const groupsGuide={physical:['geography','relief','tectonics','kinematics','seismic','crust','seafloor','seafloorGenesis','geologicalHeritage'],water:['climate','currents','tides','hydrology','basins','salinity','precipitation','heat','hydrothermal','marineBasins','marineCoasts','coastalExposure','tidalLoad','storms','freshwater','waterSupply','biomes'],economy:['resources','orePotential','agriculture','aquaculture','development'],people:['population','cities','settlements','rural','residences','regions','species','tassarites','shelahs','nirhs','residence','censusHierarchy',...densityModes],transport:['transport','landTransport','seaTransport','underTransport','airTransport','siteAudit','localAccess'],history:['origins','historyRegions','clanRoots','clanEarly','clanCopper','clanCouncil','clanIndustrial','clanPresence'],optical:opticalModes};
 const groupTitles={physical:'Физическая география',water:'Климат и гидрография',economy:'Ресурсы и хозяйство',people:'Расселение',transport:'Транспорт',history:'История',optical:'Оптические виды'};
@@ -917,6 +917,7 @@ function fieldSampler(m,clouds,phase,globe){
    const z=relief?at(lo,la):geography.height(lo,la);
    const color=relief?AtlasScales.heightColor(z):z>=0?land:z>=-200?shelf:ocean;
    for(let i=0;i<3;i++)pixel[offset+i]=color[i];
+   return z>=0;
   };
  }
  const hydro=HY,water=terrain.water,step=360/modelWidth,optical=opticalModes.includes(m);
@@ -959,15 +960,16 @@ function fieldSampler(m,clouds,phase,globe){
   if(m==='resources'){c=blend(c,[63,78,92],.6);c=blend(c,GEO.sulfide[k]>=GEO.nodules[k]?pal.heat:[186,155,112],Math.max(GEO.sulfide[k],GEO.nodules[k])*.85)}
   if(m==='origins')c=z>=-200&&a!==4?(a===2?pal.shel:a===3?pal.nir:pal.tass):[113,137,151];
   if(['population','day','night'].includes(m)){let u=z>=0?UF[k]:DF[k]===1?UF[k]:0;if(m==='population')c=blend([25,49,65],[249,199,110],UF[k]);if(m==='day')c=blend(c,[138,145,146],u*.8);if(m==='night'){let att=z<0&&RF[k]!==3?Math.exp(z/18):1;c=blend(c.map(v=>v*.12),[255,224,161],clamp(Math.log10(1+CENSUS.popCell[k])/6,0,1)*att)}}
-  if(['surface','space','day'].includes(m)){let [sx,sy,sz]=sphere(lo,la),fine=noise(sx*190,sy*190,sz*190),mid=noise(sx*57,sy*57,sz*57);const dx=at(lo+step,la)-at(lo-step,la),dy=at(lo,la-step)-at(lo,la+step);let sh=clamp((-dx+dy)*modelWidth/1536/420,-.30,.30);if(z>=0){let vegetation=blend([69,91,61],[119,145,89],clamp(.55+NF[k]+mid*.22,0,1));c=blend(vegetation,[151,130,104],clamp((z-350)/1900,0,.85));if(z<22)c=blend(c,[192,178,135],.6);if(m==='day')c=blend(c,[124,130,132],clamp(Math.log10(1+CENSUS.popCell[k])/6,0,1)*.75);c=c.map(v=>v*(1+sh+fine*.10))}else{let shallow=clamp(1+z/155,0,1);c=blend([12,39,69],[48,151,153],Math.pow(shallow,1.5));if(z>-65&&a===2)c=blend(c,[89,184,159],.48);if(z>-45&&a!==2)c=blend(c,[116,65,92],.24*clamp(mid+.5,0,1));if(m==='day')c=blend(c,[137,155,157],clamp(Math.log10(1+CENSUS.popCell[k])/6,0,1)*(RF[k]===3?1:Math.exp(z/22))*.65);c=c.map(v=>v*(1+mid*.06+fine*.025))}if(clouds){let cloud=clamp((fb(sx+5,sy-2,sz+3,12)-.04)*2.6,0,.86);c=blend(c,[235,241,241],cloud)}}
+  if(['surface','space','day'].includes(m)){let [sx,sy,sz]=sphere(lo,la),fine=noise(sx*190,sy*190,sz*190),mid=noise(sx*57,sy*57,sz*57);const dx=at(lo+step,la)-at(lo-step,la),dy=at(lo,la-step)-at(lo,la+step);let sh=clamp((-dx+dy)*modelWidth/1536/420,-.30,.30);if(z>=0){let vegetation=blend([69,91,61],[119,145,89],clamp(.55+NF[k]+mid*.22,0,1));c=blend(vegetation,[151,130,104],clamp((z-350)/1900,0,.85));if(z<22)c=blend(c,[192,178,135],.6);if(m==='day'||m==='space')c=blend(c,[124,130,132],clamp(Math.log10(1+CENSUS.popCell[k])/6,0,1)*.75);c=c.map(v=>v*(1+sh+fine*.10))}else{let shallow=clamp(1+z/155,0,1);c=blend([12,39,69],[48,151,153],Math.pow(shallow,1.5));if(z>-65&&a===2)c=blend(c,[89,184,159],.48);if(z>-45&&a!==2)c=blend(c,[116,65,92],.24*clamp(mid+.5,0,1));if(m==='day'||m==='space')c=blend(c,[137,155,157],clamp(Math.log10(1+CENSUS.popCell[k])/6,0,1)*(RF[k]===3?1:Math.exp(z/22))*.65);c=c.map(v=>v*(1+mid*.06+fine*.025))}if(clouds){let cloud=clamp((fb(sx+5,sy-2,sz+3,12)-.04)*2.6,0,.86);c=blend(c,[235,241,241],cloud)}}
   const light=globe&&optical?(clouds?.65+.35*depth:.75+.25*depth):1;
   const factor=optical?(1+n)*light:1;
   for(let t=0;t<3;t++)pixel[offset+t]=c[t]*factor;
+  return z>=0;
  };
 }
 
 const transportModes={landTransport:'land',seaTransport:'sea',underTransport:'under',airTransport:'air'};
-const transportViews=new Set(['transport',...Object.keys(transportModes),'siteAudit','day','night']);
+const transportViews=new Set(['transport',...Object.keys(transportModes),'siteAudit','space','day','night']);
 function otherVectors(ctx,view,m,ratio,scale){
  const line=(points,color,width,dash=[])=>AtlasGeography.stroke(ctx,points,view,
   {color,width:width*scale,dash:dash.map(d=>d*scale)},ratio);
@@ -985,14 +987,23 @@ function otherVectors(ctx,view,m,ratio,scale){
  if(transportViews.has(m)){
   if(m!=='siteAudit')for(const e of NET.edges){
    if(transportModes[m]&&e.mode!==transportModes[m])continue;
-   if((m==='day'||m==='night')&&e.mode!=='land')continue;
-   const color=m==='night'?'#d6a86a66':m==='day'?'#b0a79688':routeColors[e.mode];
+   if((m==='space'||m==='day'||m==='night')&&e.mode!=='land')continue;
+   const color=m==='night'?'#d6a86a66':m==='day'||m==='space'?'#b0a79688':routeColors[e.mode];
    AtlasGeography.strokeBatch(ctx,e.sections,view,
     {color,width:1.1*scale,dash:e.mode==='air'?[3.84*scale,2.56*scale]:[]},ratio);
   }
   ctx.setLineDash([]);
   if(m==='airTransport')for(const p of NET.spaceports)point(p.lo,p.la,4.4,'#ffe176');
   if(m==='siteAudit')for(const p of NET.audit)point(p.lo,p.la,3.8,'#eea267');
+ }
+ if(m==='space'||m==='day'){
+  const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/radiusKm;
+  for(const s of SITES){
+   if(s.z<0||!['capital','metro','regional','inland'].includes(s.type))continue;
+   const capital=s.type==='capital',major=capital||s.type==='metro';
+   point(s.lo,s.la,Math.max(major?1.2:.55,pixelsPerKm*(capital?9:major?5:2))/scale,
+    major?'#c3b4a1':'#a99483bc');
+  }
  }
  if(['cities','settlements','rural','residences'].includes(m)){
   const land=['capital','metro','regional','inland','under','offshore'],rural=['farm','aqua','industry','offshore'];
@@ -1071,7 +1082,7 @@ const canvas=$('globe'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 function renderMap(context,view,{ratio=1,scale=1,screen=false,preview=false}={}){
  const m=activeMode(),clouds=atmosphere.enabled(),phase=Number($('phase').value)*R;
  AtlasGeography.renderFrame(context,view,{
-  ratio,preview,sample:fieldSampler(m,clouds,phase,Boolean(view.radius)),
+  ratio,preview,antialiasCoast:true,sample:fieldSampler(m,clouds,phase,Boolean(view.radius)),
   overlay(painter,camera){
    if(screen&&clouds)AtlasGeography.air(painter,camera);
    if(screen&&$('grid').checked){

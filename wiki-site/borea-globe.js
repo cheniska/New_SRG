@@ -6,7 +6,7 @@ const planet=AtlasPlanet.from(ATLAS_PLANETS,'borea');
 const stage=$('stage'), canvas=$('globe'), overlay=$('overlay'), ctxO=overlay.getContext('2d',{willReadFrequently:true});
 const layer=$('layer'), season=$('season'), grid=$('grid');
 const transportMode=$('transportMode'), densityMode=$('densityMode');
-const isSettlementMode=mode=>['transport','cities','population','day','night'].includes(mode);
+const isSettlementMode=mode=>['transport','cities','population','space','day','night'].includes(mode);
 const canSelectSettlement=mode=>mode==='transport'||mode==='cities';
 const fmt=value=>BoreaSettlement.format.format(value);
 const PI=Math.PI, RAD=PI/180, TAU=2*PI, W=planet.geography.modelWidth,H=W/2;
@@ -119,7 +119,7 @@ const legends={
   ['lakeOpen','Озёрный бассейн','oval'],['lakeIce','Замёрзший озёрный бассейн','oval'],['warmPatch','Оазис']],
  transport:[ground,ocean,northIce,...BoreaSettlement.legends.transport],
  surface:naturalLegend,
- space:[...naturalLegend,['cloud','Облака']],
+ space:[...naturalLegend,['dayTown','Застройка','dot',6],['dayRoad','Дорога','line'],['cloud','Облака']],
  day:[...naturalLegend,['dayTown','Поселение','dot',6],['dayRoad','Дорога','line']],
  night:[['nightDark','Ночная поверхность'],['nightTown','Огни поселений','dot',7],['nightRoad','Дорожные коридоры','line']]
 };
@@ -332,6 +332,7 @@ function makeFrameSample(mode,phase){
   }
   const light=optical&&mode!=='night'?.4+.6*depth:1;
   for(let i=0;i<3;i++)pixel[offset+i]=color[i]*light;
+  return land;
  };
 }
 function project(lon,lat,w,h){const l=lat*RAD,d=wrap(lon-yaw)*RAD,p=pitch*RAD, cos=Math.cos(l),x=cos*Math.sin(d),y=Math.sin(l)*Math.cos(p)-cos*Math.cos(d)*Math.sin(p),z=Math.sin(l)*Math.sin(p)+cos*Math.cos(d)*Math.cos(p),r=radius(w,h);return{x:w/2+x*r,y:h/2-y*r,z}}
@@ -417,10 +418,10 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
   }
  }
  if(settlement){
-  if(['day','night','transport'].includes(mode))
-   settlement.drawRoads(ctx,view,ratio,scale,mode,season.value,transportMode.value,screen?null:selectedSettlement);
-  if(['day','night','cities','transport'].includes(mode))
-   settlement.drawPoints(ctx,view,scale,mode);
+  if(['space','day','night','transport'].includes(mode))
+   settlement.drawRoads(ctx,view,ratio,scale,mode==='space'?'day':mode,season.value,transportMode.value,screen?null:selectedSettlement);
+  if(['space','day','night','cities','transport'].includes(mode))
+   settlement.drawPoints(ctx,view,scale,mode==='space'?'day':mode);
  }
  ctx.restore();
 }
@@ -433,7 +434,7 @@ function draw(){
  syncSize(overlay,Math.round(w*dpr),Math.round(h*dpr));
  visibleMarkers=[];
  const mode=layer.value,view=AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch);
- AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,preview:motion.active(),overlay(ctx,view){
+ AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,preview:motion.active(),antialiasCoast:true,overlay(ctx,view){
   if(atmosphere.enabled())AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,dpr,1,true);
  }});
@@ -555,7 +556,7 @@ function exportMap(viewport){
  out.height=viewport?Math.round(h*ratio):width/2;
  const ctx=out.getContext('2d'),view=viewport?AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch):
   AtlasGeography.flat(0,0,width,width/2);
- AtlasGeography.renderFrame(ctx,view,{ratio,sample:frameSample,overlay(ctx,view){
+ AtlasGeography.renderFrame(ctx,view,{ratio,sample:frameSample,antialiasCoast:true,overlay(ctx,view){
   if(viewport&&atmosphere.enabled())AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,ratio,scale);
  }});

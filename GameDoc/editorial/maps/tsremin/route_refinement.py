@@ -55,6 +55,7 @@ def update_routes(model, sites, cells, hubs, cities, medium, settlements, exampl
     retie(cities, hubs)
     retie(medium, hubs+cities)
     by_cell = {cells[s['id']]:s['id'] for s in sites}
+    by_id = {site['id']:site for site in sites}
     # Reconnect fixed land sites to an eligible feeder. Rural sites can
     # transfer through a small town, so rebuild the feeder set by tier.
     for tier in ('small', 'rural'):
@@ -69,8 +70,11 @@ def update_routes(model, sites, cells, hubs, cities, medium, settlements, exampl
             current = cells[site['id']]
             assert np.isfinite(cost[current]), site['id']
             root = int(source[current])
-            site['hub'] = by_cell[root]
-            site['km'] = distance(trace(previous, root, current))
+            target = by_cell[root]
+            route = geometry(trace(previous, root, current), target)
+            hub = by_id[target]
+            route['points'] = [[hub['x'], hub['y']], *route['points'], [site['x'], site['y']]]
+            site.update(hub=target, km=route['km'], road=route['points'])
 
     # Reroute the cross-shore example using separate roads, water and
     # explicit terminal cells. The coastal city and destination stay fixed.
@@ -113,3 +117,4 @@ def update_routes(model, sites, cells, hubs, cities, medium, settlements, exampl
     destination = next(site for site in settlements if site['id']==example['site'])
     destination['port'] = xy(port)
     destination['km'] = example['landKm'] + example['seaKm'] + example['arrivalKm']
+    destination['sailing'] = example['sea']

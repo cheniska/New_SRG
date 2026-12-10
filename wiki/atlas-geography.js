@@ -474,14 +474,20 @@ globalThis.AtlasGeography=(()=>{
     strokeBatch(ctx,[points],view,style,ratio);
   }
 
-  const frames=new WeakMap(), previews=new WeakMap();
-  function raster(ctx,width,height,ratio,view,at) {
+  const frames=new WeakMap(), previews=new WeakMap(), coastMasks=new WeakMap();
+  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false) {
     let image=frames.get(ctx);
     if(!image||image.width!==width||image.height!==height){
       image=ctx.createImageData(width,height);
       frames.set(ctx,image);
     }
     const pixels=image.data,point=[];
+    let shore;
+    if(antialiasCoast){
+      shore=coastMasks.get(ctx);
+      if(shore?.length!==width*height){shore=new Uint8Array(width*height);coastMasks.set(ctx,shore);}
+      else shore.fill(0);
+    }
     const left=view.radius?Math.max(0,Math.floor((view.cx-view.radius)*ratio)):0;
     const right=view.radius?Math.min(width,Math.ceil((view.cx+view.radius)*ratio)):width;
     const top=view.radius?Math.max(0,Math.floor((view.cy-view.radius)*ratio)):0;
@@ -492,8 +498,29 @@ globalThis.AtlasGeography=(()=>{
         if(!view.lookup((x+.5)/ratio,(y+.5)/ratio,point)){
           pixels[k+3]=0;continue;
         }
-        at(point[0],point[1],pixels,k,point[2]);
+        const land=at(point[0],point[1],pixels,k,point[2]);
+        if(shore&&typeof land==='boolean')shore[k/4]=land?2:1;
         pixels[k+3]=255;
+      }
+    }
+    if(shore){
+      const sample=new Uint8ClampedArray(3);
+      let r,g,b,count;
+      function visit(x,y){
+        if(!view.lookup(x/ratio,y/ratio,point))return;
+        at(point[0],point[1],sample,0,point[2]);
+        r+=sample[0];g+=sample[1];b+=sample[2];count++;
+      }
+      for(let y=top;y<bottom;y++){
+        for(let x=left;x<right;x++){
+          const i=y*width+x,side=shore[i],opposite=3-side;
+          if(!side)continue;
+          if(!(x>left&&shore[i-1]===opposite||x+1<right&&shore[i+1]===opposite||
+              y>top&&shore[i-width]===opposite||y+1<bottom&&shore[i+width]===opposite))continue;
+          r=0;g=0;b=0;count=0;
+          visit(x+.25,y+.25);visit(x+.75,y+.25);visit(x+.25,y+.75);visit(x+.75,y+.75);
+          if(count){pixels[i*4]=r/count;pixels[i*4+1]=g/count;pixels[i*4+2]=b/count;}
+        }
       }
     }
     for(let y=0;y<height;y++){
@@ -507,7 +534,7 @@ globalThis.AtlasGeography=(()=>{
     ctx.putImageData(image,0,0);
   }
 
-  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false}){
+  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false}){
     const {width,height}=ctx.canvas;
     viewport(view,width/ratio,height/ratio);
     if(preview){
@@ -524,7 +551,7 @@ globalThis.AtlasGeography=(()=>{
       ctx.clearRect(0,0,width,height);
       ctx.drawImage(small.canvas,0,0,width,height);
       ctx.restore();
-    }else raster(ctx,width,height,ratio,view,sample);
+    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast);
     if(!overlay)return;
     ctx.save();
     ctx.setTransform(ratio,0,0,ratio,0,0);

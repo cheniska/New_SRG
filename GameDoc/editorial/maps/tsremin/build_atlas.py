@@ -243,14 +243,26 @@ for crossing in payload['trunkRoutes']['crossings']:
     road_targets.extend(crossing['approaches'])
 for city in [*payload['majorCities'], *payload['mediumCities']]:
     road_targets.extend(route for mode in ('primary', 'backup') if (route := city.get(mode)))
+example_roads = [{'points': supply_example[key]} for key in ('land', 'arrival')]
+road_targets.extend(example_roads)
+local_roads = []
+for site in settlements:
+    if site['access'] == 'land':
+        site['localRoad'] = len(local_roads)
+        local_roads.append(site.pop('road'))
 road_request = {key: payload[key] for key in ('planetProfile', 'width', 'height', 'surface', 'coasts')}
 road_request['roads'] = [route['points'] for route in road_targets]
+road_request['localRoads'] = local_roads
 vectors = subprocess.run(
     ['node', str(wiki_source / 'tsremin-roads.mjs')],
     input=json.dumps(road_request), encoding='utf-8', stdout=subprocess.PIPE, check=True,
 )
-for route, vector in zip(road_targets, json.loads(vectors.stdout), strict=True):
+compiled = json.loads(vectors.stdout)
+for route, vector in zip(road_targets, compiled['roads'], strict=True):
     route['vector'] = vector
+for key, route in zip(('land', 'arrival'), example_roads, strict=True):
+    supply_example[key + 'Vector'] = route['vector']
+payload['localRoads'] = {key: compiled[key] for key in ('segments', 'local')}
 serialized = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
 embedded = base64.b64encode(gzip.compress(serialized, mtime=0)).decode('ascii')
 template = (wiki_source / 'tsremin-atlas.template.html').read_text(encoding='utf-8')
