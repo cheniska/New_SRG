@@ -27,7 +27,7 @@
     </select></label>
     <label class="grid-toggle"><input id="grid" type="checkbox" checked> Координатная сетка</label>
   </div>
-  <div class="texture-action"><button id="downloadTexture" type="button" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
+  <div class="texture-action"><button id="atmosphere" type="button" aria-pressed="false">Атмосфера</button><button id="downloadTexture" type="button" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
   <div class="stage" id="stage">
     <canvas id="globe" aria-hidden="true"></canvas>
     <canvas id="overlay" tabindex="0" role="img" aria-label="Интерактивный глобус Црэмина. Перетаскивание и стрелки меняют вид, колесо и клавиши плюс и минус меняют масштаб."></canvas>
@@ -60,6 +60,7 @@
 __ATLAS_SCALES__
 __ATLAS_RIVERS__
 __ATLAS_PLANET__
+__ATLAS_GEOGRAPHY__
 </script>
 <script>
 'use strict';
@@ -165,11 +166,11 @@ const byId = id => document.getElementById(id);
 const canvas = byId('overlay');
 const layerSelect = byId('layer');
 const globeCanvas = byId('globe');
-const globeContext = globeCanvas.getContext('2d');
+const globeContext = globeCanvas.getContext('2d',{willReadFrequently:true});
 const grid = byId('grid');
 const historyEra = byId('historyEra');
 const flowScenario = byId('flowScenario');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d',{willReadFrequently:true});
 const initialRotation = {longitude:-Math.PI/2, latitude:.25};
 const view = {projection:'globe', ...initialRotation, layer:'geography', zoom:1, x:0, y:0, selection:null, textureWidth:1536};
 const images = new Map();
@@ -178,7 +179,13 @@ const sphere = document.createElement('canvas');
 const sphereContext = sphere.getContext('2d');
 const fullTurn = Math.PI*2;
 let scheduled = false;
-let model, data, frame, planet;
+let model, data, frame, planet, geography;
+const atmosphere=AtlasGeography.atmosphere(byId('atmosphere'),()=>view.layer,()=>{
+  for(const key of opticalKeys){
+    images.delete(key);textures.delete(key);flatTextures.delete(key);
+  }
+  if(model)changeLayer(view.layer);
+});
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Физическая география': ['geography', 'relief', 'tectonic'],
@@ -281,7 +288,7 @@ function renderDetail(key, width) {
       const rock=Math.max(0,Math.min(1,(z-350)/1800));
       color=z<0?[20+27*shore,48+61*shore,75+57*shore]:
         source.map((c,j)=>mix(c,[147,129,120][j],.7*rock)*(1+.3*shade+.24*grain+.3*macro));
-      if(key==='space') {
+      if(atmosphere.enabled()&&key!=='night') {
         const warp=cloud0(u,v)-.5;
         const field=.55*cloud1(u+warp*.13+.04*Math.sin(v*28),v+warp*.07)+
           .3*cloud0(u+.04*Math.sin(v*14),v)+.15*cloud2(u,v);
@@ -399,65 +406,13 @@ function globeProjection(x,y) {
   const u=cosLatitude*Math.sin(longitude),v=frame.cos*sinLatitude-frame.sin*forward;
   return [frame.cx+u*frame.radius,frame.cy-v*frame.radius,frame.cos*forward+frame.sin*sinLatitude];
 }
-function coastGeometry(project, globe, pixelRatio) {
-  const land=new Path2D(), shore=new Path2D();
-  const tolerance=.35/pixelRatio, depthScale=globe?.radius??0;
-  function sample(x,y) {
-    const [px,py,depth]=project(x,y);
-    return {x,y,px,py,depth:Number(depth)};
-  }
-  function midpoint(a,b) { return sample((a.x+b.x)/2,(a.y+b.y)/2); }
-  function subdivide(a,b,points) {
-    const m=midpoint(a,b);
-    const error=Math.hypot(m.px-(a.px+b.px)/2,m.py-(a.py+b.py)/2,
-      depthScale*(m.depth-(a.depth+b.depth)/2));
-    if (error>tolerance||Math.hypot(a.x-b.x,a.y-b.y)>.75) {
-      subdivide(a,m,points);
-      subdivide(m,b,points);
-    } else points.push(a);
-  }
-  function horizon(a,b) {
-    for(let i=0;i<20;i++) {
-      const m=midpoint(a,b);
-      if((m.depth>=0)===(a.depth>=0)) a=m;
-      else b=m;
-    }
-    const angle=Math.atan2(a.py-globe.cy,a.px-globe.cx);
-    return {angle,px:globe.cx+Math.cos(angle)*globe.radius,py:globe.cy+Math.sin(angle)*globe.radius};
-  }
-  for(const polygon of model.coasts) {
-    const points=[], vertices=polygon.map(([x,y])=>sample(x,y));
-    vertices.forEach((point,i)=>subdivide(point,vertices[(i+1)%vertices.length],points));
-    const start=points.findIndex(point=>point.depth>=0);
-    if(start<0) continue;
-    const first=points[start];
-    land.moveTo(first.px,first.py);
-    shore.moveTo(first.px,first.py);
-    let exit;
-    for(let i=0;i<points.length;i++) {
-      const a=points[(start+i)%points.length], b=points[(start+i+1)%points.length];
-      if(a.depth>=0&&b.depth<0) {
-        exit=horizon(a,b);
-        land.lineTo(exit.px,exit.py);
-        shore.lineTo(exit.px,exit.py);
-      }
-      if(a.depth<0&&b.depth>=0) {
-        const entry=horizon(a,b);
-        // Each Tsremin polygon fits inside a longitude semicircle.
-        const delta=entry.angle-exit.angle;
-        const arc=Math.atan2(Math.sin(delta),Math.cos(delta));
-        land.arc(globe.cx,globe.cy,globe.radius,exit.angle,exit.angle+arc,arc<0);
-        shore.moveTo(entry.px,entry.py);
-      }
-      if(b.depth>=0) {
-        land.lineTo(b.px,b.py);
-        shore.lineTo(b.px,b.py);
-      }
-    }
-    land.closePath();
-    if(!exit) shore.closePath();
-  }
-  return {land,shore};
+function coastPoint([x,y]) {
+  return [x*3.6-180,latitude(y)*180/Math.PI];
+}
+function currentCamera() {
+  return view.projection==='globe'
+    ? AtlasGeography.globe(frame.cx,frame.cy,frame.radius,view.longitude*180/Math.PI,view.latitude*180/Math.PI)
+    : AtlasGeography.flat(frame.left,frame.top,100*frame.scale,50*frame.scale);
 }
 function drawVectorBase(painter, coast, bounds) {
   painter.fillStyle=geographyColors.ocean;
@@ -535,7 +490,7 @@ function drawCPU(w,h) {
       const sourceX=Math.floor((fraction-Math.floor(fraction))*texture.width);
       const sourceY=Math.max(0,Math.min(texture.height-1,Math.floor((1-sinLatitude)*texture.height/2)));
       const from=(sourceY*texture.width+sourceX)*4,to=(y*width+x)*4;
-      const atmospheric=view.layer==='space';
+      const atmospheric=atmosphere.enabled();
       const edge=atmospheric?(1-z)**2:0;
       const light=atmospheric?Math.max(.22,Math.min(1,.42+.75*(-.46*u+.34*v+.82*z))):1;
       pixels[to]=source[from]*light*(1-.25*edge)+20*edge;
@@ -626,7 +581,7 @@ function createGlobeRenderer() {
     gl.uniform1f(uniform.radius,radius);
     gl.uniform1f(uniform.yaw,view.longitude);
     gl.uniform1f(uniform.pitch,view.latitude);
-    gl.uniform1f(uniform.atmosphere,Number(view.layer==='space'));
+    gl.uniform1f(uniform.atmosphere,Number(atmosphere.enabled()));
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     return target;
   };
@@ -656,14 +611,8 @@ function drawGlobe(w,h) {
       globeContext.stroke();
     }
   }
-  if(view.layer==='space'){
-    rings(false);
-    const {cx,cy,radius}=frame;
-    const halo=globeContext.createRadialGradient(cx,cy,radius*.98,cx,cy,radius*1.065);
-    halo.addColorStop(0,'#527ba8b5');halo.addColorStop(.42,'#456da052');halo.addColorStop(1,'#456da000');
-    globeContext.fillStyle=halo;
-    globeContext.fillRect(cx-radius*1.07,cy-radius*1.07,radius*2.14,radius*2.14);
-  }
+  if(view.layer==='space')rings(false);
+  if(atmosphere.enabled())AtlasGeography.air(globeContext,frame);
   globeContext.drawImage(image,0,0,w,h);
   if(view.layer==='space') rings(true);
 }
@@ -684,25 +633,19 @@ function tsreminRivers() {
     ...data,points:points.map(coordinates),
   }));
 }
-function drawLayer(ctx, project, subdivision, showSelection, coast) {
+function drawLayer(ctx, project, subdivision, showSelection, coast, camera, ratio) {
   function line(points,color,width=1,dash=[],closed=false) {
     if (!points.length) return;
-    ctx.beginPath();
-    let drawing=false;
-    function segmentPoint(x,y) {
-      const [px,py,visible]=project(x,y);
-      if(visible) ctx[drawing?'lineTo':'moveTo'](px,py);
-      drawing=visible;
-    }
-    segmentPoint(...points[0]);
+    const vertices=[coastPoint(points[0])];
     const count=points.length+(closed?1:0);
     for(let i=1;i<count;i++){
       const [x,y]=points[i-1],[nextX,nextY]=points[i%points.length];
       const steps=Math.max(1,Math.ceil(Math.hypot(nextX-x,nextY-y)/subdivision));
-      for(let j=1;j<=steps;j++) segmentPoint(x+(nextX-x)*j/steps,y+(nextY-y)*j/steps);
+      for(let j=1;j<=steps;j++)vertices.push(coastPoint([x+(nextX-x)*j/steps,y+(nextY-y)*j/steps]));
     }
-    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+    AtlasGeography.stroke(ctx,vertices,camera,{color,width,dash},ratio);
   }
+
   function mark(x,y,color,shape='circle',size=4) {
     const [px,py,visible]=project(x,y);
     if(!visible) return;
@@ -915,14 +858,16 @@ function draw() {
     }
   }
   for(const painter of [ctx,globeContext]) {
-    painter.setTransform(ratio,0,0,ratio,0,0);painter.clearRect(0,0,w,h);
+    painter.resetTransform();
+    painter.clearRect(0,0,painter.canvas.width,painter.canvas.height);
+    painter.setTransform(ratio,0,0,ratio,0,0);
   }
-  const vectorBase=vectorBaseKeys.has(view.layer), optical=opticalKeys.has(view.layer);
+  const vectorBase=vectorBaseKeys.has(view.layer), optical=opticalKeys.has(view.layer), map=geography.mapId(view.layer);
   ctx.save();
   if (view.projection==='globe') {
     frame={cx:w/2,cy:h/2,radius:Math.min(w,h)*.46*view.zoom*(view.layer==='space'?.63:1),
            cos:Math.cos(view.latitude),sin:Math.sin(view.latitude)};
-    if (!vectorBase) {
+    if (!vectorBase&&!map) {
       background(view.layer);
       drawGlobe(w,h);
     }
@@ -932,22 +877,32 @@ function draw() {
     view.x=Math.max(-limitX,Math.min(limitX,view.x));
     view.y=Math.max(-limitY,Math.min(limitY,view.y));
     frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
-    if (!vectorBase) {
+    if (!vectorBase&&!map) {
       globeCanvas.dataset.renderer='canvas';
       globeContext.imageSmoothingEnabled=continuousTexture(view.layer);
       globeContext.drawImage(flatTexture(view.layer),frame.left,frame.top,100*scale,50*scale);
     }
   }
-  const globe=view.projection==='globe'?frame:null;
-  const coast=optical?null:coastGeometry(globe?globeProjection:projected,globe,ratio);
+  const globe=view.projection==='globe'?frame:null,camera=currentCamera();
+  const coast=optical?null:{shore:geography.shore(camera,ratio)};
+  if(vectorBase)coast.land=geography.land(camera,ratio);
+  if(map&&!vectorBase){
+    const base=background(view.layer);
+    const field=AtlasGeography.field(textures.get(view.layer),base.width,base.height,
+      {equalArea:true,continuous:continuousTexture(view.layer)});
+    AtlasGeography.raster(globeContext,globeCanvas.width,globeCanvas.height,ratio,camera,field);
+    globeCanvas.dataset.renderer='geographic-mesh';
+  }
+  globeCanvas.dataset.map=map??'';
   if (vectorBase) {
     globeCanvas.dataset.renderer='vector';
     drawVectorBase(ctx,coast,frame);
   }
+  if(globe&&map&&atmosphere.enabled())AtlasGeography.air(ctx,camera);
   if (globe) {
     ctx.beginPath();ctx.arc(globe.cx,globe.cy,globe.radius,0,fullTurn);ctx.clip();
   }
-  drawLayer(ctx,projected,.75,true,coast);
+  drawLayer(ctx,projected,.75,true,coast,camera,ratio);
   ctx.restore();
   const centre=view.projection==='flat'?world(w/2,h/2):null;
   byId('coords').textContent='Центр: '+(centre
@@ -980,16 +935,25 @@ function downloadMap() {
   const painter=out.getContext('2d');
   const layer=view.layer, vectorBase=vectorBaseKeys.has(layer);
   if (!vectorBase) {
-    painter.imageSmoothingEnabled=continuousTexture(layer);
-    painter.drawImage(flatTexture(layer),0,0,out.width,out.height);
+    if(geography.mapId(layer)){
+      const base=background(layer),view=AtlasGeography.flat(0,0,out.width,out.height);
+      const field=AtlasGeography.field(textures.get(layer),base.width,base.height,
+        {equalArea:true,continuous:continuousTexture(layer)});
+      AtlasGeography.raster(painter,out.width,out.height,1,view,field);
+    }else{
+      painter.imageSmoothingEnabled=continuousTexture(layer);
+      painter.drawImage(flatTexture(layer),0,0,out.width,out.height);
+    }
   }
   const scale=width/1536;
   painter.scale(scale,scale);
   const exportFrame={left:0,top:0,scale:1536/100};
   const project=(x,y)=>flatProjection(exportFrame,x,y);
-  const coast=opticalKeys.has(layer)?null:coastGeometry(project,null,scale);
+  const camera=AtlasGeography.flat(0,0,1536,768);
+  const coast=opticalKeys.has(layer)?null:{shore:geography.shore(camera,scale)};
+  if(vectorBase)coast.land=geography.land(camera,scale);
   if(vectorBase) drawVectorBase(painter,coast,exportFrame);
-  drawLayer(painter,project,.75,false,coast);
+  drawLayer(painter,project,.75,false,coast,camera,scale);
   const slice=layer==='history'?historyEra.value:layer==='dry'?'3290-'+flowScenario.value:'3290';
   const units={relief:'метры',marine:'метры',temperature:'°C',rain:'% от среднего по суше',
     dry:'% от типового стока',density:'жителей на км² ячейки',basinWater:'мм за местный год',
@@ -1150,6 +1114,7 @@ function setPoint(x,y) {
 }
 function changeLayer(key) {
   view.layer=key;
+  atmosphere.sync();
   layerSelect.value=key;
   const era=key==='history'?historicalSlice():null;
   byId('historyFilter').hidden=!era;
@@ -1189,7 +1154,9 @@ function changeLayer(key) {
   byId('note').textContent=key==='tectonic'
     ? planet.tectonicLabel+' · '+planet.tectonics.summary+' '+description
     : era?era.description:description;
-  byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{
+  const visibleLegend=opticalKeys.has(key)?legend.filter(entry=>entry!==opticalLegend.clouds):legend;
+  if(opticalKeys.has(key)&&key!=='night'&&atmosphere.enabled())visibleLegend.push(opticalLegend.clouds);
+  byId('legend').replaceChildren(...visibleLegend.map(([color,label,shape='area'])=>{
     const item=document.createElement('span'),chip=document.createElement('i');
     item.className='key';
     chip.className='swatch swatch-'+shape;
@@ -1336,6 +1303,7 @@ async function start() {
   const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
   model=JSON.parse(await new Response(stream).text());
   planet=AtlasPlanet.from(model.planetProfile,'tsremin');
+  geography=AtlasGeography.create(planet,{rings:model.coasts.map(ring=>ring.map(coastPoint))});
   trunkSites=[...model.agglomerations,model.majorCities.find(site=>site.id==='B4')];
   const metres=decodeBytes(model.surface);
   data={surface:new DataView(metres.buffer),

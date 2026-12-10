@@ -246,6 +246,9 @@ template = template.replace('__ATLAS_RIVERS__', rivers)
 planet = (wiki_source / 'atlas-planet.js').read_text(encoding='utf-8')
 assert template.count('__ATLAS_PLANET__') == 1
 template = template.replace('__ATLAS_PLANET__', planet)
+geography = (wiki_source / 'atlas-geography.js').read_text(encoding='utf-8')
+assert template.count('__ATLAS_GEOGRAPHY__') == 1
+template = template.replace('__ATLAS_GEOGRAPHY__', geography)
 template = template.replace('__ATLAS_SCALES__', scales)
 output = directory / 'tsremin-atlas.html'
 output.write_text(template.replace('__ATLAS_PAYLOAD__', embedded), encoding='utf-8')

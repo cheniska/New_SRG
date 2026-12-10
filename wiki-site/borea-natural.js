@@ -84,6 +84,16 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
    buf[q]=c[0];buf[q+1]=c[1];buf[q+2]=c[2];buf[q+3]=255;
   }}return {sea,open,land,glacier:g,snow}
  }
+ function cover(buf,phase,colors){
+  const current=phase==='overview'?'summer':phase;
+  for(let k=0;k<N;k++){
+   const latitude=lats[Math.floor(k/W)];
+   const category=!isLand[k]?0:warm[k]>.35?1:glaciers[k]?2:seasonSnow(k,latitude,current)>.52?3:
+    dat[k]>2000||Math.abs(latitude)>72?4:5;
+   const q=k*4,c=colors[category];
+   buf[q]=c[0];buf[q+1]=c[1];buf[q+2]=c[2];buf[q+3]=255;
+  }
+ }
  function optical(buf,mode,phase){
   // An annual envelope is not a physical snapshot. Use northern summer for the optical overview.
   const p=phase==='overview'?'summer':phase,ph=phases[p];let visible=0,cloudCount=0;
@@ -127,7 +137,7 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
   }}
   return {visible,cloudCount,phase:p,cloudAlpha};
  }
- return {relief,optical,cryosphere,height:dat,hazard,warm,glaciers,range:[min,max],meanLand:sumLand/landCount};
+ return {relief,cover,optical,cryosphere,height:dat,hazard,warm,glaciers,range:[min,max],meanLand:sumLand/landCount};
 }
 return {create};
 })();

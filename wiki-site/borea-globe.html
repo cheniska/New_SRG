@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="borea-globe.css?v=cartography-2">
 <script src="atlas-planet-data.js" defer></script>
 <script src="atlas-planet.js" defer></script>
+<script src="atlas-geography.js" defer></script>
 <script src="atlas-scales.js" defer></script>
 <script src="atlas-rivers.js" defer></script>
 <script src="borea-data.js" defer></script>
@@ -21,7 +22,7 @@
 <p class="intro">Вращайте планету и исследуйте природные, хозяйственные и исторические слои. Очертания материков согласованы; тектоника, региональные ресурсы, климат и расселение и транспорт — рабочие модели.</p>
 <div class="controls">
 <label>Карта<select id="layer">
-<optgroup label="Природа и физическая география"><option value="geography">География</option><option value="relief">Физическая карта высот и глубин</option><option value="tectonics">Тектоника · плиты, пояса и массивы</option><option value="climate">Климатические пояса суши</option><option value="ice">Морской лёд</option><option value="hydrology">Гидрография · моря, лёд, воды</option><option value="precipitation">Осадки · годовой потенциал</option><option value="waterResources">Поверхностная водообеспеченность</option><option value="heat">Геотермальные поля и естественные оазисы</option></optgroup>
+<optgroup label="Природа и физическая география"><option value="geography">География</option><option value="relief">Физическая карта высот и глубин</option><option value="tectonics">Тектоника · плиты, пояса и массивы</option><option value="climate">Климатические пояса суши</option><option value="cover">Природный покров</option><option value="ice">Морской лёд</option><option value="hydrology">Гидрография · моря, лёд, воды</option><option value="precipitation">Осадки · годовой потенциал</option><option value="waterResources">Поверхностная водообеспеченность</option><option value="heat">Геотермальные поля и естественные оазисы</option></optgroup>
 <optgroup label="Хозяйство и население"><option value="mineralResources">Геологические и минеральные ресурсы</option><option value="agriculture">Сельское хозяйство · пригодность</option><option value="cities">Расселение</option><option value="population">Плотность населения · жителей на км²</option><option value="transport">Транспортная сеть</option></optgroup>
 <optgroup label="История и регионы"><option value="ancestry">История · ареалы формирования рас</option><option value="refugia">История · очаги выживания</option><option value="historyRegions">История · региональные ядра и Дерадан</option><option value="states2100">2100 · послевоенные государства</option><option value="regions3290">3290 · регионы и автономии</option><option value="modernHeritage">3290 · историческое наследие и смешение</option></optgroup>
 <optgroup label="Виды поверхности"><option value="space">Вид из космоса · с атмосферой</option><option value="surface">Природная поверхность · без атмосферы</option><option value="day">Дневная поверхность · города и дороги</option><option value="night">Ночная поверхность · города и дороги</option></optgroup>
@@ -42,7 +43,7 @@
 <button type="submit">Найти на карте</button>
 </form>
 </div>
-<div class="texture-action"><button id="downloadTexture" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
+<div class="texture-action"><button id="atmosphere" type="button" aria-pressed="false">Атмосфера</button><button id="downloadTexture" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
 <div class="stage" id="stage">
 <canvas id="globe" aria-hidden="true"></canvas>
 <canvas id="overlay" tabindex="0" role="img" aria-label="Интерактивный глобус Бореи. Перетаскивание вращает планету; стрелки и клавиши плюс и минус управляют видом."></canvas>

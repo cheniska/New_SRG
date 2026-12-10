@@ -22,7 +22,29 @@
       "sources": [
         "reference_spravochnik_sistem.md#elder-races.grondary-boreya-zvezda-hiems",
         "race_grondary.md#homeworld.geology"
-      ]
+      ],
+      "geography": {
+        "coast": "polygons",
+        "maps": {
+          "G01": [
+            "geography"
+          ],
+          "G02": [
+            "relief"
+          ],
+          "G03": [
+            "tectonics",
+            "heat"
+          ],
+          "W01": [
+            "hydrology",
+            "ice"
+          ],
+          "C03": [
+            "cover"
+          ]
+        }
+      }
     },
     "scylla": {
       "name": "Сцилла",
@@ -53,6 +75,39 @@
         "landFraction": 0.12,
         "oceanMeanDepthM": 3600,
         "oceanMaximumDepthM": 8000
+      },
+      "geography": {
+        "coast": "elevation_zero",
+        "maps": {
+          "G01": [
+            "geography"
+          ],
+          "G02": [
+            "relief"
+          ],
+          "G03": [
+            "tectonics",
+            "kinematics",
+            "seismic",
+            "crust",
+            "geologicalHeritage",
+            "heat",
+            "hydrothermal"
+          ],
+          "W01": [
+            "hydrology",
+            "basins",
+            "freshwater",
+            "marineCoasts",
+            "marineBasins",
+            "seafloor",
+            "seafloorGenesis",
+            "waterSupply"
+          ],
+          "C03": [
+            "biomes"
+          ]
+        }
       }
     },
     "tsremin": {
@@ -80,6 +135,30 @@
         "landFraction": 0.45,
         "oceanMeanDepthM": 500,
         "oceanMaximumDepthM": 2000
+      },
+      "geography": {
+        "coast": "polygons",
+        "maps": {
+          "G01": [
+            "geography"
+          ],
+          "G02": [
+            "relief"
+          ],
+          "G03": [
+            "tectonic"
+          ],
+          "W01": [
+            "drainage",
+            "dry",
+            "lakes",
+            "marine",
+            "basinWater"
+          ],
+          "C03": [
+            "cover"
+          ]
+        }
       }
     }
   }

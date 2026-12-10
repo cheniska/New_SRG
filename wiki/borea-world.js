@@ -132,7 +132,7 @@ function create({W,H,natural,waterFeatures,xy}){
    ctx.lineTo(...xy(...b));
   }
  }
- function water(ctx,phase,mode){const map=mode==='hydrology',optical=mode==='surface'||mode==='day';
+ function water(ctx,phase,mode,projected){const map=mode==='hydrology',optical=mode==='surface'||mode==='day';
   if(!map&&!optical)return;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   for(const {points,properties} of courses){
@@ -143,8 +143,8 @@ function create({W,H,natural,waterFeatures,xy}){
     ctx.strokeStyle=map?(previous==='ice'?'#507eab':'#236a9c'):'#235264b8';
     ctx.lineWidth=map?w:.66*S;
     ctx.setLineDash(map&&previous==='ice'?[3*S,2*S]:[]);
-    path(ctx,run);
-    ctx.stroke();
+    if(projected)projected.line(run,ctx.strokeStyle,ctx.lineWidth/S,previous==='ice'?[3,2]:[]);
+    else{path(ctx,run);ctx.stroke();}
    }
    for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],middle=between(a,b,.5);
@@ -159,7 +159,17 @@ function create({W,H,natural,waterFeatures,xy}){
    stroke();
   }
   ctx.setLineDash([]);
-  for(const f of lakes){let [lo,la]=f.geometry.coordinates,ice=frozen(lo,la,phase),[x,y]=xy(lo,la),r=f.properties.radius_deg*W/360;
+  if(projected){
+   for(const f of lakes){
+    const [lon,lat]=f.geometry.coordinates,r=f.properties.radius_deg;
+    const rx=Math.max(2*360/1536,.88*r),ry=Math.max(1.6*360/1536,.62*r);
+    const points=Array.from({length:28},(_,i)=>{
+     const angle=i*Math.PI/14,x=rx*Math.cos(angle),y=ry*Math.sin(angle);
+     return [lon+x*Math.cos(.22)-y*Math.sin(.22),lat-x*Math.sin(.22)-y*Math.cos(.22)];
+    });
+    projected.lake(points,frozen(lon,lat,phase)?'#bfdef4':'#3e94c3');
+   }
+  }else for(const f of lakes){let [lo,la]=f.geometry.coordinates,ice=frozen(lo,la,phase),[x,y]=xy(lo,la),r=f.properties.radius_deg*W/360;
    if(optical&&ice)continue;ctx.beginPath();ctx.ellipse(x,y,Math.max(map?2.0*S:0.8*S,r*.88),Math.max(map?1.6*S:.7*S,r*.62),.22,0,Math.PI*2);ctx.fillStyle=map?(ice?'#bfdef4':'#3e94c3'):'#245d72';ctx.fill();if(map){ctx.strokeStyle='#36566c';ctx.lineWidth=.7*S;ctx.stroke()}
   }ctx.restore();
  }
