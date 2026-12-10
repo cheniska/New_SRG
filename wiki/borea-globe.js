@@ -303,21 +303,26 @@ canvas.style.visibility='hidden';
 function size(){return stage.getBoundingClientRect()}
 function radius(w,h){return Math.min(w,h)*.445*zoom}
 function syncSize(c,w,h){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
+function urbanCoverage(lon,lat){
+ return onLand(lon,lat)?urbanFabric(lon,lat,heightAt):0;
+}
 function makeFrameSample(mode,phase){
  const optical=isOptical(mode),clouds=atmosphere.enabled()&&mode!=='night',overview=phase==='overview';
  const regional=isRegional(mode)?regionalSampler(mode):null;
  const population=mode==='population'?settlement.densitySampler(densityMode.value):null;
  const terrain=optical||['relief','hydrology','cover','heat'].includes(mode)?getNatural():null;
- const built=mode==='space'||mode==='day';
- if(built)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
+ const night=mode==='night',built=mode==='space'||mode==='day'||night;
+ const settlementMap=mode==='cities'||mode==='transport';
+ if(built||settlementMap)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
  const landCover=coverTypes.map(([key])=>rgba[key]),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
  return (lon,lat,pixel,offset,depth)=>{
   const x=Math.floor((lon+180)*W/360),y=clamp(Math.floor((90-lat)*H/180),0,H-1),k=y*W+x;
   const land=onLand(lon,lat),north=isNorth[k],a=Math.abs(lat);
   let color;
   if(optical){
-   color=terrain.optical(k,lat,clouds,phase,land,built&&land?urbanFabric(lon,lat,terrain.height[k]):0);
-   if(mode==='night')color=[color[0]*.095+5,color[1]*.115+6,color[2]*.145+12];
+   const coverage=built&&land?urbanFabric(lon,lat,heightAt):0;
+   color=terrain.optical(k,lat,clouds,phase,land,night?0:coverage);
+   if(night)color=AtlasGeography.urbanNight(color,coverage);
   }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
   else if(mode==='cover')color=terrain.cover(k,lat,phase,landCover,land);
@@ -334,6 +339,10 @@ function makeFrameSample(mode,phase){
     name=north?'north':scores[k]<=limit?'open':scores[k]<=1?'seasonal':'ice';
    }else name=north&&mode!=='climate'?'north':'sea';
    color=rgba[name];
+  }
+  if(settlementMap&&land){
+   const cover=urbanFabric(lon,lat,heightAt)*.64;
+   if(cover)color=color.map((value,i)=>value*(1-cover)+[120,102,92][i]*cover);
   }
   const light=optical&&mode!=='night'?.4+.6*depth:1;
   for(let i=0;i<3;i++)pixel[offset+i]=color[i]*light;
@@ -424,10 +433,10 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
   for(const {points,properties} of getWorld().courses)line(points,C.riverOpen,properties.category==='river'?1.2:.75);
  }
  if(settlement){
-  const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/planet.radiusKm;
-  if(['night','transport'].includes(mode)||(['space','day'].includes(mode)&&pixelsPerKm>=.16))
-   settlement.drawRoads(ctx,view,ratio,scale,mode==='space'?'day':mode,season.value,transportMode.value,screen?null:selectedSettlement);
-  if(['night','cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
+  if(['day','space','night','transport'].includes(mode))
+   settlement.drawRoads(ctx,view,ratio,scale,mode==='space'?'day':mode,season.value,transportMode.value,
+    screen?null:selectedSettlement,planet.radiusKm,urbanCoverage);
+  if(['cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
  }
  ctx.restore();
 }

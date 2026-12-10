@@ -431,22 +431,85 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
-  // Sample ground materials in geographic coordinates. Districts extend along
-  // access corridors and occupy separate blocks with open ground between them.
+  function roadHeadings(radiusKm,lon,lat,sections){
+    const degree=radiusKm*radians,longitudeKm=degree*Math.max(.04,Math.cos(lat*radians));
+    const headings=[];
+    for(const points of sections){
+      const offset=([x,y])=>[wrap(x-lon)*longitudeKm,(y-lat)*degree];
+      const first=offset(points[0]),last=offset(points.at(-1));
+      const reverse=Math.hypot(...last)<Math.hypot(...first);
+      if(Math.hypot(...(reverse?last:first))>3)continue;
+      for(let i=1;i<points.length;i++){
+        const [x,y]=offset(points[reverse?points.length-1-i:i]);
+        if(Math.hypot(x,y)<2.5)continue;
+        const angle=Math.atan2(y,x);
+        if(headings.every(other=>Math.cos(angle-other)<.83))headings.push(angle);
+        break;
+      }
+    }
+    return headings;
+  }
+
+  function urbanNoise(x,y,seed){
+    const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+    const a=u*u*(3-2*u),b=v*v*(3-2*v);
+    function hash(col,row){
+      let h=Math.imul(col,374761393)^Math.imul(row,668265263)^seed;
+      h=Math.imul(h^(h>>>13),1274126177);
+      return ((h^(h>>>16))>>>0)/4294967295;
+    }
+    const south=hash(i,j)*(1-a)+hash(i+1,j)*a;
+    const north=hash(i,j+1)*(1-a)+hash(i+1,j+1)*a;
+    return south*(1-b)+north*b;
+  }
+
+  // Compile fixed polygonal district boundaries in each site's local kilometre frame.
+  // An edge index makes the same polygons cheap to sample in every projection.
   function urbanFabric(radiusKm,sites){
     const degree=radiusKm*radians,bands=720,step=360/bands,buckets=new Map();
-    for(const {lon,lat,population,heading,height} of sites){
+    const turn=2*Math.PI;
+    const directions=[8,16,32].map(sides=>Array.from({length:sides},(_,i)=>
+      [Math.cos(i*turn/sides),Math.sin(i*turn/sides)]));
+    for(const {lon,lat,population,headings=[],height} of sites){
       if(!(population>0))continue;
       const radius=Math.sqrt(population/(Math.PI*2200));
-      const metric=Math.max(.08,Math.cos(lat*radians));
-      const seed=Math.sin(lon*12.934+lat*3.724),angle=heading??seed*Math.PI;
-      const district={lon,lat,radius,metric,height,seed,cos:Math.cos(angle),sin:Math.sin(angle)};
-      const reach=2.15*radius/degree,x=(wrap(lon)+180)/step,y=(lat+90)/step;
+      const metric=Math.max(.04,Math.cos(lat*radians)),seed=Math.sin(lon*12.934+lat*3.724);
+      const heading=headings[0]??seed*Math.PI;
+      const districts=[];
+      function add(east,north,size,angle,elongation,strength){
+        const phase=seed*5+districts.length*1.7;
+        const ring=directions[size<1.6?0:size<6?1:2],sides=ring.length;
+        const vertices=ring.map(([x,y],i)=>{
+          const a=i*turn/sides;
+          const shape=1/Math.hypot(Math.cos(a-angle),elongation*Math.sin(a-angle));
+          const r=size*shape*(1+.14*Math.sin(3*a+phase)+.12*Math.sin(5*a-phase)+.06*Math.cos(9*a+phase));
+          return [x*r,y*r];
+        });
+        const edges=new Float32Array(2*sides);
+        for(let i=0;i<sides;i++){
+          const [x,y]=vertices[i],[u,v]=vertices[(i+1)%sides],cross=x*v-y*u;
+          edges[2*i]=(v-y)/cross;
+          edges[2*i+1]=(x-u)/cross;
+        }
+        districts.push({east,north,reach:size*1.32,edges,sides,strength});
+      }
+      add(0,0,radius*.92,heading,1.30,1);
+      const satellites=radius<1.6?0:radius<7?2:radius<15?4:6;
+      for(let i=0;i<satellites;i++){
+        const angle=headings[i]??heading+(i+.3*seed)*2.399963;
+        const offset=radius*(.84+.37*Math.sin(seed*5+i*2.7));
+        const size=radius*(.43+.08*Math.cos(seed*4+i*1.9));
+        add(offset*Math.cos(angle),offset*Math.sin(angle),size,angle,1.46,.74);
+      }
+      const reach=2*radius/degree,x=(wrap(lon)+180)/step,y=(lat+90)/step;
+      const site={lon,lat,radius,metric,height,seed:Math.round(seed*0x7fffffff),districts};
+      const minCol=Math.floor(x-reach/(step*metric));
+      const maxCol=Math.min(minCol+bands-1,Math.floor(x+reach/(step*metric)));
       for(let j=Math.max(0,Math.floor(y-reach/step));j<=Math.min(bands/2-1,Math.floor(y+reach/step));j++){
-        for(let i=Math.floor(x-reach/(step*metric));i<=Math.floor(x+reach/(step*metric));i++){
-          const key=j*bands+(i+bands)%bands;
+        for(let i=minCol;i<=maxCol;i++){
+          const key=j*bands+(i%bands+bands)%bands;
           if(!buckets.has(key))buckets.set(key,[]);
-          buckets.get(key).push(district);
+          buckets.get(key).push(site);
         }
       }
     }
@@ -454,33 +517,73 @@ globalThis.AtlasGeography=(()=>{
       const key=clamp(Math.floor((lat+90)/step),0,bands/2-1)*bands+Math.floor((wrap(lon)+180)/step);
       const candidates=buckets.get(key);
       if(!candidates)return 0;
-      let occupied=0;
-      for(const district of candidates){
-        const {lon:origin,lat:latitude,radius,metric,seed,cos,sin}=district;
-        const east=wrap(lon-origin)*degree*metric,north=(lat-latitude)*degree;
-        const u=(east*cos+north*sin)/radius,v=(north*cos-east*sin)/radius;
-        if(Math.abs(u)>2.15||Math.abs(v)>1.65)continue;
-        const elevation=Math.abs(height-(district.height??height));
-        if(elevation>110+radius*8)continue;
-        const districts=Math.sin(u*11+seed*3+Math.sin(v*9))*.12+
-          Math.sin(v*13-u*3+seed*5)*.11;
-        const channels=Math.max(
-          .83-Math.hypot((u+.18)*1.02,(v-.15)*1.2),
-          .69-Math.hypot((u-.55)*1.09,(v+.27)*1.37),
-          .66-Math.hypot((u-.84)*.67,(v-.16*seed)*2.5),
-          .61-Math.hypot((u+.42)*.88,(v+.52)*1.75))+districts;
-        const spacing=clamp(radius*.08,.16,.72);
-        const a=u*radius/spacing,b=v*radius/spacing;
-        const blockX=Math.floor(a),blockY=Math.floor(b);
-        const mix=Math.sin(blockX*127.1+blockY*311.7+seed*71.3)*43758.5453;
-        const parcel=mix-Math.floor(mix);
-        const open=(a-blockX<.13||b-blockY<.17)?.28:1;
-        const coverage=clamp((channels+.38*(parcel-.55))/.4,0,1)*open*(.37+.55*parcel)*
-          (1-.8*elevation/(110+radius*8));
-        occupied=Math.max(occupied,coverage);
+      let occupied=0,elevationAtPoint=typeof height==='number'?height:undefined;
+      for(const site of candidates){
+        const east=wrap(lon-site.lon)*degree*site.metric,north=(lat-site.lat)*degree;
+        if(Math.abs(east)>site.radius*2||Math.abs(north)>site.radius*2)continue;
+        let density=0;
+        for(const district of site.districts){
+          const x=east-district.east,y=north-district.north;
+          if(Math.abs(x)>district.reach||Math.abs(y)>district.reach)continue;
+          const angle=Math.atan2(y,x);
+          const sides=district.sides;
+          const i=2*(Math.floor((angle<0?angle+turn:angle)*sides/turn)%sides);
+          const fromCentre=district.edges[i]*x+district.edges[i+1]*y;
+          density=Math.max(density,clamp((1-fromCentre)*3.2,0,1)*district.strength);
+        }
+        if(!density)continue;
+        elevationAtPoint??=height(lon,lat);
+        const elevation=Math.abs(elevationAtPoint-(site.height??elevationAtPoint)),limit=100+site.radius*7;
+        if(elevation>=limit)continue;
+        const wards=urbanNoise(east*.14,north*.14,site.seed);
+        const blocks=urbanNoise(east*.72,north*.72,site.seed^524287);
+        const texture=.31+.44*wards+.25*blocks;
+        occupied=Math.max(occupied,density*texture*(1-.76*elevation/limit));
       }
       return occupied;
     };
+  }
+
+  function urbanNight(ground,coverage){
+    const light=Math.pow(clamp(coverage,0,1),1.35);
+    return [
+      ground[0]*.105+4+247*light,
+      ground[1]*.115+5+186*light,
+      ground[2]*.135+9+113*light
+    ];
+  }
+
+  const roadOptics={trunk:[.07,1],regional:[.14,.78],local:[.34,.57],rural:[.72,.38]};
+  function opticalRoad(pixelsPerKm,kind,night=false){
+    const [threshold,importance]=roadOptics[kind];
+    const fade=clamp((pixelsPerKm/threshold-1)/1.8,0,1);
+    if(!fade)return null;
+    const alpha=Math.round(fade*importance*(night?105:145));
+    return {color:(night?'#ffc178':'#64584f')+alpha.toString(16).padStart(2,'0'),
+      width:Math.min(1.05,.34+pixelsPerKm*.50)*importance};
+  }
+
+  // Keep the source road alignment when extracting street-lit portions.
+  function litRoads(radiusKm,sections,coverage){
+    const degree=radiusKm*radians,result=[];
+    for(const road of sections){
+      let lit=[];
+      for(let i=1;i<road.length;i++){
+        const [lon,lat]=road[i-1],[endLon,endLat]=road[i];
+        const dLon=wrap(endLon-lon),dLat=endLat-lat;
+        const steps=Math.max(1,Math.ceil(degree*Math.hypot(dLon*Math.cos((lat+endLat)*radians/2),dLat)/1.25));
+        for(let j=0;j<=steps;j++){
+          const a=wrap(lon+dLon*j/steps),b=lat+dLat*j/steps;
+          if(coverage(a,b)>.36)lit.push([a,b]);
+          else{
+            if(lit.length>1)result.push(lit);
+            lit=[];
+          }
+        }
+      }
+      if(lit.length>1)result.push(lit);
+    }
+    return result;
   }
 
   function create(profile,input) {
@@ -653,5 +756,5 @@ globalThis.AtlasGeography=(()=>{
     ctx.fillRect(cx-radius*1.065,cy-radius*1.065,radius*2.13,radius*2.13);
   }
 
-  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,surfaceCell,urbanFabric,zoomLimit,scaleLabel,raster,renderFrame,motion,atmosphere,air};
+  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,surfaceCell,roadHeadings,urbanFabric,urbanNight,opticalRoad,litRoads,zoomLimit,scaleLabel,raster,renderFrame,motion,atmosphere,air};
 })();

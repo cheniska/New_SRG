@@ -64,9 +64,14 @@ globalThis.BoreaSettlement = (() => {
     const landRoads=Object.fromEntries(['rural','local','regional','trunk'].map(kind=>[kind,[]]));
     const ruralIds=new Set([...Object.values(roads.rural),...roads.village.flat()]);
     for(const id of ruralIds)landRoads.rural.push(...segments[id]);
+    const approaches=city.map(()=>[]);
     for(let i=0;i<data.cityRoads.length;i++){
-      const kind=data.cityRoads[i][2];
-      for(const id of roads.city[i])landRoads[kind].push(...segments[id]);
+      const [a,b,kind]=data.cityRoads[i];
+      for(const id of roads.city[i]){
+        landRoads[kind].push(...segments[id]);
+        approaches[a].push(...segments[id]);
+        approaches[b].push(...segments[id]);
+      }
     }
     function accessRoute(point){
       const path=ruralPaths.get(cell(point));
@@ -101,8 +106,14 @@ globalThis.BoreaSettlement = (() => {
     const candidatePaths=Object.fromEntries(['air','ice'].map(kind=>
       [kind,links[kind].map(({from,to})=>arc(byId.get(from),byId.get(to)))]
     ));
-    function drawRoads(ctx,view,ratio,scale,mode,season,filter,selected) {
-      const day = mode === 'day', map = mode === 'transport';
+    let litLandRoads;
+    function drawRoads(ctx,view,ratio,scale,mode,season,filter,selected,radius,coverage) {
+      const night=mode==='night', map=mode==='transport';
+      const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/radius;
+      if(night&&pixelsPerKm>=.16)litLandRoads??=Object.fromEntries(
+        Object.entries(landRoads).filter(([kind])=>kind==='trunk'||kind==='regional')
+          .map(([kind,paths])=>[kind,AtlasGeography.litRoads(radius,paths,coverage)])
+      );
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -110,15 +121,17 @@ globalThis.BoreaSettlement = (() => {
         AtlasGeography.strokeBatch(ctx,paths,view,{color,width:width*scale,dash:dash.map(d=>d*scale)},ratio);
       }
       if (!map || filter === 'all' || filter === 'land') {
-        for (const [kind, path] of Object.entries(landRoads)) {
+        for (const [kind, path] of Object.entries(night?litLandRoads??{}:landRoads)) {
           const [color, width, opacity] = roadStyles[kind];
           if (map) {
             ctx.globalAlpha = opacity;
             stroke(path, color, width);
             ctx.globalAlpha = 1;
           }
-          else if (day) stroke(path, kind === 'trunk' ? '#33383cab' : '#3a393764', width * .7);
-          else stroke(path, kind === 'trunk' ? '#dba66b55' : '#ae8a5633', width * .55);
+          else {
+            const style=AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
+            if(style)stroke(path,style.color,style.width);
+          }
         }
       }
       if (map) {
@@ -143,12 +156,7 @@ globalThis.BoreaSettlement = (() => {
     function drawPoints(ctx,view,scale,mode) {
       ctx.save();
       for (let i = mode === 'transport' ? 2 : 0; i < types.length; i++) {
-        ctx.fillStyle = mode === 'night' ? (i < 2 ? '#f2bd6d9c' : '#ffda94') :
-          mode === 'day' ? (i < 2 ? '#49474695' : '#55535c') : mode === 'transport' ? colors.small : cityColors[i];
-        if (mode === 'night' && i >= 4) {
-          ctx.shadowColor = '#eeb35b';
-          ctx.shadowBlur = 3 * scale;
-        }
+        ctx.fillStyle=mode==='transport'?colors.small:cityColors[i];
         ctx.beginPath();
         const radius=cityRadii[i]*scale,bounds=view.bounds;
         for(const {lon,lat} of pointGroups[i]){
@@ -164,9 +172,13 @@ globalThis.BoreaSettlement = (() => {
     }
 
     function makeUrban(radius,heightAt){
-      return AtlasGeography.urbanFabric(radius,[...city,...rural].map(site=>({
-        lon:site.lon,lat:site.lat,population:site.population,height:heightAt(site.lon,site.lat),
-      })));
+      const sites=[...city,...rural].map((site,i)=>{
+        const {lon,lat,population}=site;
+        const sections=approaches[i]??roads.village[site.index].flatMap(id=>segments[id]);
+        const headings=AtlasGeography.roadHeadings(radius,lon,lat,sections);
+        return {lon,lat,population,headings,height:heightAt(lon,lat)};
+      });
+      return AtlasGeography.urbanFabric(radius,sites);
     }
 
     const density = {};

@@ -227,7 +227,7 @@ function makeDetail() {
   const cloud0=noise(14,7,73285), cloud1=noise(46,23,14982), cloud2=noise(128,64,63801);
   const hAt=(row,col)=>data.surface.getInt16(2*(row*model.width+col),true);
   return (key,clouds)=>{
-    const built=key==='day'||key==='space';
+    const night=key==='night',built=key!=='surface'&&opticalKeys.has(key);
     return (lon,lat,pixel,k,depth)=>{
     const u=(lon+180)/360,v=lat/180+.5,areaY=(1+Math.sin(lat*Math.PI/180))/2;
     const wet=!isLandGeo(lon,lat);
@@ -267,12 +267,10 @@ function makeDetail() {
       const rock=Math.max(0,Math.min(1,(z-350)/1800));
       color=wet?[20+27*shore,48+61*shore,75+57*shore]:
         cover.map((c,j)=>mix(c,[147,129,120][j],.7*rock)*(1+.3*shade+.24*grain+.3*macro));
-      if(built&&!wet){
-        const coverage=urban(lon,lat,z);
-        if(coverage){
-          const material=[160+36*grain,149+39*grain,139+43*grain];
-          color=color.map((c,i)=>mix(c,material[i],coverage*.88));
-        }
+      const coverage=built&&!wet&&!data.lakeClasses[sourceIndex(lon,lat)]?urban(lon,lat,elevationAt):0;
+      if(coverage&&!night){
+        const material=[177+39*grain,162+41*grain,148+44*grain];
+        color=color.map((c,i)=>mix(c,material[i],coverage*.93));
       }
       if(clouds&&key!=='night'){
         const warp=cloud0(u,v)-.5;
@@ -281,7 +279,7 @@ function makeDetail() {
         const alpha=Math.max(0,Math.min(.92,(field-.48)*4));
         color=color.map((c,j)=>mix(c+[2,5,11][j],[239,235,229][j]+14*grain,alpha));
       }
-      if(key==='night')color=color.map((c,j)=>c*.14+[2,3,7][j]);
+      if(night)color=AtlasGeography.urbanNight(color,coverage);
     }
     const factor=key==='relief'?1+(wet?.12:.23)*shade:key==='night'?1:.72+.28*depth;
     for(let i=0;i<3;i++)pixel[k+i]=color[i]*factor;
@@ -290,12 +288,19 @@ function makeDetail() {
   };
 }
 
+function urbanCoverage(lon,lat){
+  return isLandGeo(lon,lat)&&!data.lakeClasses[sourceIndex(lon,lat)]?urban(lon,lat,elevationAt):0;
+}
+
 function mapSampler(key){
   if(vectorBaseKeys.has(key)){
     const land=rgb(geographyColors.land),ocean=rgb(geographyColors.ocean);
     return (lon,lat,pixel,offset)=>{
       const dry=isLandGeo(lon,lat),color=dry?land:ocean;
-      for(let i=0;i<3;i++)pixel[offset+i]=color[i];
+      const urbanTint=dry&&key==='trunk'&&!data.lakeClasses[sourceIndex(lon,lat)]
+        ?urban(lon,lat,elevationAt)*.63:0;
+      const material=[119,98,84];
+      for(let i=0;i<3;i++)pixel[offset+i]=color[i]+(material[i]-color[i])*urbanTint;
       return dry;
     };
   }
@@ -346,7 +351,10 @@ function mapSampler(key){
       } else {
         color=[231,223,201];
       }
-    for(let i=0;i<3;i++)pixel[offset+i]=color[i];
+    const urbanTint=land&&key==='settlements'&&!showDensity.checked&&!data.lakeClasses[index]
+      ?urban(lon,lat,elevationAt)*.63:0;
+    const material=[119,98,84];
+    for(let i=0;i<3;i++)pixel[offset+i]=color[i]+(material[i]-color[i])*urbanTint;
     if(key!=='food'&&key!=='temperature')return land;
   };
 }
@@ -446,7 +454,8 @@ function chartLine(points){
   }
   return chartedLines.get(points);
 }
-let settlementGroups, settlementByPosition, settlementTiers, localSections, regionalSections, opticalSettlements;
+let settlementGroups, settlementByPosition, settlementTiers, localSections, regionalSections;
+let opticalRoads, litOpticalRoads;
 function visibleSettlements(){
   const tier=byId('settlementTier').value;
   return tier==='all'?settlementGroups.all:settlementGroups[tier];
@@ -536,30 +545,15 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
   }
   const pixelsPerKm=(camera.radius??camera.width/(2*Math.PI))/planet.radiusKm;
   if(opticalKeys.has(view.layer)){
+    if(view.layer==='surface')return;
     const night=view.layer==='night';
-    if(night||(['space','day'].includes(view.layer)&&pixelsPerKm>=.16)){
-      const color=night?'#a8783a62':'#756e5f67',width=night?.85:Math.min(.8,pixelsPerKm*.55);
-      for(const route of [...model.trunkRoutes.roads,...model.majorCities.map(city=>city.primary)])road(route,color,width);
-      if(pixelsPerKm>=.16){
-        AtlasGeography.strokeBatch(ctx,regionalSections,camera,{color,width:width*.78},ratio);
-        if(night||pixelsPerKm>=.48)AtlasGeography.strokeBatch(ctx,localSections.all,camera,{color,width:width*.55},ratio);
-      }
-    }
-    if(night){
-      for(const site of opticalSettlements){
-        const [px,py,visible]=project(site.x,site.y);
-        if(!visible)continue;
-        const major=site.population>=200000;
-        const size=Math.max(.35,Math.min(5,.35+(site.population/170000)**.32*.54));
-        if(camera.bounds&&(px<-size||py<-size||px>camera.bounds[1]+size||py>camera.bounds[3]+size))continue;
-        ctx.beginPath();
-        ctx.shadowColor='#ffad57';
-        ctx.shadowBlur=major?size*2:0;
-        ctx.fillStyle=major?'#ffd18c':'#d3995b9c';
-        ctx.arc(px,py,size*.64,0,fullTurn);
-        ctx.fill();
-      }
-      ctx.shadowBlur=0;
+    if(night&&pixelsPerKm>=.16)litOpticalRoads??=Object.fromEntries(
+      Object.entries(opticalRoads).filter(([kind])=>kind!=='rural')
+        .map(([kind,paths])=>[kind,AtlasGeography.litRoads(planet.radiusKm,paths,urbanCoverage)])
+    );
+    for(const [kind,paths] of Object.entries(night?litOpticalRoads??{}:opticalRoads)){
+      const style=AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
+      if(style)AtlasGeography.strokeBatch(ctx,paths,camera,style,ratio);
     }
     return;
   }
@@ -1232,7 +1226,6 @@ async function start() {
     .flatMap(([tier,sites])=>sites.map(site=>[site,tier])));
   settlementGroups.all=Object.values(settlementGroups).flat();
   settlementByPosition=new Map(settlementGroups.all.map(site=>[[site.x,site.y].join(','),site]));
-  opticalSettlements=settlementGroups.all.slice().sort((a,b)=>a.population-b.population);
   function connectionsFor(sites){
     const unique=new Set(sites.flatMap(site=>model.localRoads.local[site.localRoad]??[]));
     return [...unique].flatMap(id=>model.localRoads.segments[id]);
@@ -1261,23 +1254,25 @@ async function start() {
     basinWater:new DataView(decodeBytes(model.basinWater.index).buffer), basins:decodeBytes(model.basins),
     rain:decodeBytes(model.rain), lowFlow:decodeBytes(model.lowFlow), weakFlow:decodeBytes(model.weakFlow), lakeClasses:decodeBytes(model.lakeClasses),
     regions:decodeBytes(model.regions)};
+  const arterialRoutes=[...model.trunkRoutes.roads,...model.trunkRoutes.crossings.flatMap(route=>route.approaches)];
   const corridors=new Map();
-  for(const road of [...model.trunkRoutes.roads,...model.regionalRoads]){
-    for(const id of road.ends){
-      if(!corridors.has(id))corridors.set(id,road.points);
+  for(const route of [...arterialRoutes,...model.regionalRoads]){
+    for(const id of route.ends??[]){
+      if(!corridors.has(id))corridors.set(id,[]);
+      corridors.get(id).push(...route.vector);
     }
   }
-  urban=AtlasGeography.urbanFabric(planet.radiusKm,opticalSettlements.map(site=>{
-    const point=coastPoint([site.x,site.y]),[lon,lat]=point;
-    const route=site.primary?.points??corridors.get(site.id);
-    let heading;
-    if(route?.length>1){
-      const metric=Math.cos(lat*Math.PI/180);
-      const offsets=route.map(p=>coastPoint(p)).map(([x,y])=>[(x-lon)*metric,y-lat]);
-      const near=Math.hypot(...offsets[0])<Math.hypot(...offsets.at(-1))?offsets[1]:offsets.at(-2);
-      if(Math.hypot(...near)>.002)heading=Math.atan2(near[1],near[0]);
-    }
-    return {lon,lat,heading,population:site.population,height:elevationAt(lon,lat)};
+  opticalRoads={
+    trunk:arterialRoutes.flatMap(route=>route.vector),
+    regional:[...regionalSections,...model.majorCities.flatMap(site=>site.primary.vector)],
+    local:[...localSections.small,...model.mediumCities.flatMap(site=>site.primary.vector)],
+    rural:localSections.rural,
+  };
+  urban=AtlasGeography.urbanFabric(planet.radiusKm,settlementGroups.all.map(site=>{
+    const [lon,lat]=coastPoint([site.x,site.y]);
+    const sections=[...(corridors.get(site.id)??[]),...(site.primary?.vector??[]),...roadSections(site)];
+    const headings=AtlasGeography.roadHeadings(planet.radiusKm,lon,lat,sections);
+    return {lon,lat,headings,population:site.population,height:elevationAt(lon,lat)};
   }));
   const search=new URLSearchParams(location.search),requestedView=search.get('view');
   const legacy=Object.hasOwn(legacySettlementViews,requestedView)?legacySettlementViews[requestedView]:null;

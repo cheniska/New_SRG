@@ -90,15 +90,37 @@ for(let g=0;g<4;g++)for(const k of groups[g])if(RF[k]===g)POP[k]=pweights[g]>0?P
  CENSUS=censusModel();
 }
 const referenceRiverViews=new Set(['geography','regions','historyRegions','clanRoots','transport','landTransport','localAccess','settlements','rural']);
-let urbanLand,urbanShallows;
+const urbanViews=new Set(['day','space','night','cities','settlements','transport','landTransport']);
+let urbanLand,urbanShallows,litLandRoads;
 function prepareUrban(){
  if(urbanLand)return;
- const population=new Map(Object.entries(CENSUS.anchorByRow).map(([row,id])=>[id,CENSUS.people[row]]));
- const sites=SITES.filter(site=>population.has(site.id)).map(site=>({
-  lon:site.lo,lat:site.la,height:site.z,population:population.get(site.id),
- }));
+ const anchors=new Map(SITES.map(site=>[site.id,site]));
+ const approaches=new Map();
+ for(const edge of NET.edges){
+  if(edge.mode!=='land'&&edge.mode!=='under')continue;
+  for(const id of [edge.a,edge.b]){
+   if(!approaches.has(id))approaches.set(id,[]);
+   approaches.get(id).push(...edge.sections);
+  }
+ }
+ const sites=[];
+ for(let i=0;i<CENSUS.stats.count;i++){
+  const id=CENSUS.anchorByRow[i],site=anchors.get(id);
+  if(!site&&CENSUS.cls[i]>2)continue;
+  const cell=CENSUS.cell[i];
+  const lon=site?.lo??(-180+(cell%W+.5)*360/W);
+  const lat=site?.la??(90-(Math.floor(cell/W)+.5)*180/H);
+  const height=at(lon,lat);
+  const headings=AtlasGeography.roadHeadings(radiusKm,lon,lat,approaches.get(id)??[]);
+  sites.push({lon,lat,height,population:CENSUS.people[i],headings});
+ }
  urbanLand=AtlasGeography.urbanFabric(radiusKm,sites.filter(site=>site.height>=0));
  urbanShallows=AtlasGeography.urbanFabric(radiusKm,sites.filter(site=>site.height<0));
+}
+function urbanCoverage(lon,lat,height){
+ if(height>=0)return HY.lake[terrain.cell(lon,lat,geography.baseHeight(lon,lat))]?0:urbanLand(lon,lat,height);
+ if(height< -200)return 0;
+ return urbanShallows(lon,lat,height);
 }
 const hydrologyViews=new Set(['hydrology','basins','salinity','waterSupply','freshwater']);
 function prepareMode(mode){
@@ -106,7 +128,7 @@ function prepareMode(mode){
  if(mode==='relief')return;
  if(hydrologyViews.has(mode)){prepareWater();prepareMarine();return;}
  prepareSociety();
- if(mode==='day'||mode==='space')prepareUrban();
+ if(urbanViews.has(mode))prepareUrban();
  if(mode==='localAccess')ACCESS??=accessModel();
 }
 
@@ -347,8 +369,19 @@ function transportModel(){
  const ix=(x,y)=>y*w+(x+w)%w;
  const ok=(k,mode)=>mode==='land'?MAR.z[k]>=0:MAR.z[k]<0&&MAR.kind[k]!==5&&(mode!=='under'||MAR.z[k]>=-200);
  function near(p,mode){let k=MAR.index(p.lo,p.la),x=k%w,y=Math.floor(k/w),best=-1,d=Infinity;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(y+dy<0||y+dy>=h)continue;let q=ix(x+dx,y+dy);if(!ok(q,mode))continue;let dd=distance(p.lo,p.la,...coord(q));if(dd<d){best=q;d=dd}}return best}
- // Cardinal graph edges only: no diagonal passage across opposing land corners.
- function neighbors(k,fn){let x=k%w,y=Math.floor(k/w);fn(ix(x-1,y));fn(ix(x+1,y));if(y>0)fn(k-w);if(y<h-1)fn(k+w)}
+ function neighbors(k,mode,fn){
+  const x=k%w,y=Math.floor(k/w);
+  for(const dx of [-1,1])fn(ix(x+dx,y));
+  for(const dy of [-1,1]){
+   if(y+dy<0||y+dy>=h)continue;
+   const across=ix(x,y+dy);
+   fn(across);
+   if(mode!=='land'||!ok(across,mode))continue;
+   for(const dx of [-1,1]){
+    if(ok(ix(x+dx,y),mode))fn(ix(x+dx,y+dy));
+   }
+  }
+ }
  function search(start,goal,mode){
  if(start<0||goal<0||start===goal)return null;
  const d=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1),heap=[];
@@ -357,7 +390,7 @@ function transportModel(){
  const gc=coord(goal),heur=k=>distance(...coord(k),...gc);
  d[start]=0;push(start,heur(start));
  while(heap.length){let [k,f]=pop();if(f>d[k]+heur(k)+1e-7)continue;if(k===goal){let path=[];for(let q=k;q>=0;q=prev[q])path.push(q);return path.reverse()}
- neighbors(k,q=>{if(!ok(q,mode))return;let step=distance(...coord(k),...coord(q)),cost=step*(mode==='land'?roadGradeCost(MAR.z[k],MAR.z[q],planet.arcKm(step)):mode==='under'?1+Math.abs(MAR.z[q]-MAR.z[k])/150:1+.2*COAST.exposure[q]+.3*COAST.load[q]);let nd=d[k]+cost;if(nd<d[q]){d[q]=nd;prev[q]=k;push(q,nd+heur(q))}})}
+ neighbors(k,mode,q=>{if(!ok(q,mode))return;let step=distance(...coord(k),...coord(q)),cost=step*(mode==='land'?roadGradeCost(MAR.z[k],MAR.z[q],planet.arcKm(step)):mode==='under'?1+Math.abs(MAR.z[q]-MAR.z[k])/150:1+.2*COAST.exposure[q]+.3*COAST.load[q]);let nd=d[k]+cost;if(nd<d[q]){d[q]=nd;prev[q]=k;push(q,nd+heur(q))}})}
  return null;
  }
  const land=SITES.filter(p=>p.z>=0),water=SITES.filter(p=>p.z<0),ports=SITES.filter(p=>p.z>=0&&p.g===0&&['capital','metro','regional'].includes(p.type));
@@ -368,11 +401,75 @@ function transportModel(){
  if(p.type==='aqua'&&sea>=0&&COAST.exposure[sea]>.85)flags.push('Открытая акватория');
  if(flags.length)audit.push({id:p.id,flags,lo:p.lo,la:p.la});
  }
- // Connect each node to nearest reachable predecessor, trying alternatives; no invented links.
- function network(nodes,mode,limit=Infinity){let degree=new Map();for(let i=1;i<nodes.length;i++){let p=nodes[i],start=near(p,mode);let cand=nodes.slice(0,i).map(q=>[q,distance(p.lo,p.la,q.lo,q.la)]).filter(x=>x[1]<=limit).sort((a,b)=>a[1]-b[1]).slice(0,5);for(let [q] of cand){let goal=near(q,mode),path=search(start,goal,mode);if(!path)continue;edges.push({mode,a:p.id,b:q.id,path});degree.set(p.id,1);degree.set(q.id,1);break}}return degree}
- network(land,'land',25);
+ const router=AtlasRivers.roadRouter(at,planet);
+ function route(a,b,path){return router([[a.lo,a.la],...path.map(coord),[b.lo,b.la]]);}
+ const trunk=p=>p.type==='capital'||p.type==='metro';
+ const regional=p=>trunk(p)||p.type==='regional';
+ function roadKind(a,b){
+  return trunk(a)&&trunk(b)?'trunk':regional(a)&&regional(b)?'regional':'local';
+ }
+ function network(nodes,mode,limit=Infinity){
+  const nearby=new Map(nodes.map(site=>[site.id,near(site,mode)]));
+  for(let i=1;i<nodes.length;i++){
+   const a=nodes[i];
+   const candidates=nodes.slice(0,i).map(b=>[b,distance(a.lo,a.la,b.lo,b.la)])
+    .filter(([,km])=>km<=limit).sort((a,b)=>a[1]-b[1]).slice(0,5);
+   for(const [b] of candidates){
+    const path=search(nearby.get(a.id),nearby.get(b.id),mode);
+    if(!path)continue;
+    edges.push({mode,a:a.id,b:b.id,path,kind:mode==='land'?roadKind(a,b):mode});
+    break;
+   }
+  }
+  return nearby;
+ }
+ const landCells=network(land,'land',25);
+ const byId=new Map(SITES.map(site=>[site.id,site]));
+ const graph=new Map(land.map(site=>[site.id,new Map()]));
+ function length(points){
+  let sum=0;
+  for(let i=1;i<points.length;i++)sum+=distance(...points[i-1],...points[i]);
+  return sum;
+ }
+ function connect(a,b,km){graph.get(a).set(b,km);graph.get(b).set(a,km);}
+ function shortConnection(from,to,budget){
+  const distances=new Map([[from,0]]),frontier=new Set([from]);
+  while(frontier.size){
+   let next,cost=Infinity;
+   for(const id of frontier)if(distances.get(id)<cost){next=id;cost=distances.get(id);}
+   if(next===to)return true;
+   frontier.delete(next);
+   for(const [id,length] of graph.get(next)){
+    const total=cost+length;
+    if(total>=budget||total>=(distances.get(id)??Infinity))continue;
+    distances.set(id,total);frontier.add(id);
+   }
+  }
+  return false;
+ }
+ for(const edge of edges){
+  edge.sections=route(byId.get(edge.a),byId.get(edge.b),edge.path);
+  if(edge.sections.length===1)connect(edge.a,edge.b,length(edge.sections[0]));
+ }
+ const alternatives=land.flatMap((a,i)=>land.slice(0,i).map(b=>[a,b,distance(a.lo,a.la,b.lo,b.la)]))
+  .filter(([a,b,arc])=>arc<=8&&planet.arcKm(arc)>=15&&!graph.get(a.id).has(b.id))
+  .sort((a,b)=>a[2]-b[2]);
+ let added=0;
+ for(const [a,b,arc] of alternatives){
+  if(added>=Math.ceil(land.length*.24))break;
+  if(shortConnection(a.id,b.id,arc*1.65))continue;
+  const path=search(landCells.get(a.id),landCells.get(b.id),'land');
+  if(!path)continue;
+  const sections=route(a,b,path);
+  if(sections.length!==1)continue;
+  const km=length(sections[0]);
+  if(km>arc*1.45||shortConnection(a.id,b.id,km*1.28))continue;
+  edges.push({mode:'land',kind:roadKind(a,b),a:a.id,b:b.id,path,sections,alternate:true});
+  connect(a.id,b.id,km);
+  added++;
+ }
  network([...ports,...water],'sea');
- // Short shelf corridors only. They are candidates for tunnels or short submarine links, not confirmed tunnels.
+ // Short shelf corridors are candidates for tunnels or short submarine links.
  network(water.filter(p=>p.z>=-200&&p.type==='under'),'under',4);
  const majors=SITES.filter(p=>['capital','metro'].includes(p.type));
  for(let p of majors){if(p.type==='capital'||!spaceports.some(q=>q.r===p.r))spaceports.push(p)}
@@ -384,12 +481,8 @@ function transportModel(){
  for(let e of edges)join(e.a,e.b);
  while(true){let best=null,d=Infinity;for(let p of land)for(let q of land){if(find(p.id)===find(q.id))continue;let v=distance(p.lo,p.la,q.lo,q.la);if(v<d){d=v;best=[p,q]}}if(!best)break;let [p,q]=best;edges.push({mode:'air',a:p.id,b:q.id,points:[[p.lo,p.la],[q.lo,q.la]],feeder:true});join(p.id,q.id)}
  const components=new Set(SITES.map(p=>find(p.id))).size;
- const byId=new Map(SITES.map(site=>[site.id,site]));
- const route=AtlasRivers.roadRouter(at,planet);
  for(const edge of edges){
-  if(edge.mode!=='land'){edge.sections=[edge.points??edge.path.map(coord)];continue;}
-  const a=byId.get(edge.a),b=byId.get(edge.b);
-  edge.sections=route([[a.lo,a.la],...edge.path.map(coord),[b.lo,b.la]]);
+  if(edge.mode!=='land')edge.sections=[edge.points??edge.path.map(coord)];
  }
  return {edges,audit,spaceports,coord,ok,components};
 }
@@ -959,7 +1052,7 @@ function fieldSampler(m,clouds,phase,globe){
   let c=color(z);
   if(m==='development')c=z>=0?blend(color(z),[123,145,108],.5):z<-200?[18,36,58]:[[18,36,58],[198,200,202],[191,148,101],[76,174,147],[120,169,173],[34,72,103]][DF[k]];
   if(m==='residence')c=CENSUS.popCell[k]>0?[[165,197,125],[200,170,114],[77,159,202],[226,188,123]][RF[k]]:[53,73,87];
-  if(m==='cities')c=blend(color(z),z>=0?[210,202,165]:[141,198,211],z>=0?clamp(UF[k]*1.3,0,1):DF[k]===1?clamp(UF[k]*1.6,0,1):0);
+
   if(['basins','salinity','waterSupply','freshwater','aquaculture','hydrology'].includes(m)){let q=wk,f=hydro.flow[q],v=m==='salinity'?hydro.saltAt(lo,la,q):0;if(m==='basins'){let id=hydro.basin[q];c=z<0?[27,52,79]:id<0?[120,130,110]:[100+((id*73)%110),125+((id*31)%85),90+((id*17)%90)];if(z>=0&&hydro.lake[q])c=[37,77,147]}if(m==='salinity')c=z>=0?[145,149,122]:v<25?blend([184,228,206],[77,182,192],v/25):blend([57,115,168],[167,132,167],(v-25)/10);if(m==='waterSupply'){let fresh=z>=0?clamp(Math.log1p(f)/5+hydro.wet[q]*.4,0,1):0,marine=z<0&&z>=-200&&water.labels[wk]===water.main?clamp(.4+hydro.coastal[q]*.6,0,1):0;c=blend([39,60,80],fresh>marine?[139,198,155]:[99,182,186],Math.max(fresh,marine))}if(m==='waterSupply'&&z<0&&water.labels[wk]!==water.main)c=[151,111,178];if(m==='freshwater')c=z<0?[22,42,65]:blend([49,117,161],[158,228,196],clamp(Math.log1p(f)/5+hydro.wet[q]*.25,0,1));if(m==='aquaculture')c=z>=0?[123,139,109]:DF[k]===3?[76,174,147]:[34,72,103]}
   if(m==='regions')c=z< -200&&POP[k]===0?[25,49,72]:regionColors[REG[k]];
   if(['species','tassarites','shelahs','nirhs'].includes(m)){let v=speciesShares[REG[k]],pals=[[86,143,182],[93,168,132],[179,138,100]],q=['tassarites','shelahs','nirhs'].indexOf(m);c=POP[k]<=0?blend(color(z),[25,49,69],.75):q<0?[0,1,2].map(t=>v.reduce((sum,p,i)=>sum+p*pals[i][t]/100,0)):blend([26,50,69],pals[q],v[q]/100)}
@@ -994,8 +1087,33 @@ function fieldSampler(m,clouds,phase,globe){
   if(m==='biomes'){if(z>=0)c=[120,153,99];else if(z>-70)c=a===2&&ab<35?pal.reef:[166,73,103];else if(z>-200)c=[103,116,110]}
   if(m==='resources'){c=blend(c,[63,78,92],.6);c=blend(c,GEO.sulfide[k]>=GEO.nodules[k]?pal.heat:[186,155,112],Math.max(GEO.sulfide[k],GEO.nodules[k])*.85)}
   if(m==='origins')c=z>=-200&&a!==4?(a===2?pal.shel:a===3?pal.nir:pal.tass):[113,137,151];
-  if(m==='night'){let att=z<0&&RF[k]!==3?Math.exp(z/18):1;c=blend(c.map(v=>v*.12),[255,224,161],clamp(Math.log10(1+CENSUS.popCell[k])/6,0,1)*att)}
-  if(['surface','space','day'].includes(m)){let [sx,sy,sz]=sphere(lo,la),fine=noise(sx*190,sy*190,sz*190),mid=noise(sx*57,sy*57,sz*57);const dx=at(lo+step,la)-at(lo-step,la),dy=at(lo,la-step)-at(lo,la+step);let sh=clamp((-dx+dy)*modelWidth/1536/420,-.30,.30);if(z>=0){let vegetation=blend([69,91,61],[119,145,89],clamp(.55+NF[k]+mid*.22,0,1));c=blend(vegetation,[151,130,104],clamp((z-350)/1900,0,.85));if(z<22)c=blend(c,[192,178,135],.6);if(m==='day'||m==='space')c=blend(c,[144+fine*20,129+fine*20,120+fine*20],urbanLand(lo,la,z)*.88);c=c.map(v=>v*(1+sh+fine*.10))}else{let shallow=clamp(1+z/155,0,1);c=blend([12,39,69],[48,151,153],Math.pow(shallow,1.5));if(z>-65&&a===2)c=blend(c,[89,184,159],.48);if(z>-45&&a!==2)c=blend(c,[116,65,92],.24*clamp(mid+.5,0,1));if(m==='day'||m==='space')c=blend(c,[137,155,157],urbanShallows(lo,la,z)*Math.exp(z/85)*.65);c=c.map(v=>v*(1+mid*.06+fine*.025))}if(clouds){let cloud=clamp((fb(sx+5,sy-2,sz+3,12)-.04)*2.6,0,.86);c=blend(c,[235,241,241],cloud)}}
+  const built=urbanViews.has(m)?urbanCoverage(lo,la,z):0;
+  if(m==='night')c=AtlasGeography.urbanNight(c,built*(z>=0?1:Math.exp(z/23)));
+  if(['cities','settlements','transport','landTransport'].includes(m)&&built)
+   c=blend(c,z>=0?[115,92,75]:[126,187,190],built*.69);
+  if(['surface','space','day'].includes(m)){
+   const [sx,sy,sz]=sphere(lo,la),fine=noise(sx*190,sy*190,sz*190),mid=noise(sx*57,sy*57,sz*57);
+   const dx=at(lo+step,la)-at(lo-step,la),dy=at(lo,la-step)-at(lo,la+step);
+   const shade=clamp((-dx+dy)*modelWidth/1536/420,-.30,.30);
+   if(z>=0){
+    const vegetation=blend([69,91,61],[119,145,89],clamp(.55+NF[k]+mid*.22,0,1));
+    c=blend(vegetation,[151,130,104],clamp((z-350)/1900,0,.85));
+    if(z<22)c=blend(c,[192,178,135],.6);
+    c=blend(c,[164+fine*28,149+fine*28,136+fine*28],built*.93);
+    c=c.map(v=>v*(1+shade+fine*.10));
+   }else{
+    const shallow=clamp(1+z/155,0,1);
+    c=blend([12,39,69],[48,151,153],Math.pow(shallow,1.5));
+    if(z>-65&&a===2)c=blend(c,[89,184,159],.48);
+    if(z>-45&&a!==2)c=blend(c,[116,65,92],.24*clamp(mid+.5,0,1));
+    c=blend(c,[137,155,157],built*Math.exp(z/85)*.65);
+    c=c.map(v=>v*(1+mid*.06+fine*.025));
+   }
+   if(clouds){
+    const cloud=clamp((fb(sx+5,sy-2,sz+3,12)-.04)*2.6,0,.86);
+    c=blend(c,[235,241,241],cloud);
+   }
+  }
   const light=globe&&optical?(clouds?.65+.35*depth:.75+.25*depth):1;
   const factor=optical?(1+n)*light:1;
   for(let t=0;t<3;t++)pixel[offset+t]=c[t]*factor;
@@ -1020,13 +1138,19 @@ function otherVectors(ctx,view,m,ratio,scale){
  ctx.save();
  ctx.setLineDash([]);
  const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/radiusKm;
- if(transportViews.has(m)&&(!['space','day'].includes(m)||pixelsPerKm>=.16)){
+ if(transportViews.has(m)){
+  if(m==='night'&&pixelsPerKm>=.16)litLandRoads??=new Map(NET.edges.filter(e=>e.mode==='land')
+   .map(e=>[e,AtlasGeography.litRoads(radiusKm,e.sections,(lon,lat)=>urbanCoverage(lon,lat,at(lon,lat)))]));
   if(m!=='siteAudit')for(const e of NET.edges){
    if(transportModes[m]&&e.mode!==transportModes[m])continue;
-   if((m==='space'||m==='day'||m==='night')&&e.mode!=='land')continue;
-   const color=m==='night'?'#d6a86a66':m==='day'||m==='space'?'#b0a79688':routeColors[e.mode];
-   AtlasGeography.strokeBatch(ctx,e.sections,view,
-    {color,width:(['space','day'].includes(m)?Math.min(.8,pixelsPerKm*.55):1.1*scale),dash:e.mode==='air'?[3.84*scale,2.56*scale]:[]},ratio);
+   const optical=['space','day','night'].includes(m);
+   if(optical&&e.mode!=='land')continue;
+   const style=optical?AtlasGeography.opticalRoad(pixelsPerKm,e.kind,m==='night'):
+    {color:routeColors[e.mode],width:(e.kind==='trunk'?1.5:e.kind==='local'?.75:1.1)*scale,
+     dash:e.mode==='air'?[3.84*scale,2.56*scale]:[]};
+   if(!style)continue;
+   const sections=m==='night'?litLandRoads?.get(e):e.sections;
+   if(sections)AtlasGeography.strokeBatch(ctx,sections,view,style,ratio);
   }
   ctx.setLineDash([]);
   if(m==='airTransport')for(const p of NET.spaceports)point(p.lo,p.la,4.4,'#ffe176');
