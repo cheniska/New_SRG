@@ -59,6 +59,7 @@
 <script>
 __ATLAS_SCALES__
 __ATLAS_RIVERS__
+__ATLAS_PLANET__
 </script>
 <script>
 'use strict';
@@ -177,7 +178,7 @@ const sphere = document.createElement('canvas');
 const sphereContext = sphere.getContext('2d');
 const fullTurn = Math.PI*2;
 let scheduled = false;
-let model, data, frame;
+let model, data, frame, planet;
 const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Физическая география': ['geography', 'relief', 'tectonic'],
@@ -1185,7 +1186,9 @@ function changeLayer(key) {
   byId('grid').disabled=opticalKeys.has(key);
   byId('resolution').options[1].textContent=detail?'3072 × 1536 · HD':
     vectorBaseKeys.has(key)?'3072 × 1536 · PNG':'3072 × 1536 · масштаб экспорта';
-  byId('note').textContent=era?era.description:description;
+  byId('note').textContent=key==='tectonic'
+    ? planet.tectonicLabel+' · '+planet.tectonics.summary+' '+description
+    : era?era.description:description;
   byId('legend').replaceChildren(...legend.map(([color,label,shape='area'])=>{
     const item=document.createElement('span'),chip=document.createElement('i');
     item.className='key';
@@ -1332,6 +1335,7 @@ async function start() {
   const packed=decodeBytes(byId('atlas-data').textContent.trim());
   const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
   model=JSON.parse(await new Response(stream).text());
+  planet=AtlasPlanet.from(model.planetProfile,'tsremin');
   trunkSites=[...model.agglomerations,model.majorCities.find(site=>site.id==='B4')];
   const metres=decodeBytes(model.surface);
   data={surface:new DataView(metres.buffer),

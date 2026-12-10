@@ -11,6 +11,7 @@ import runpy
 import numpy as np
 
 from coastal_model import refined_coasts
+from planet_profile import CATALOGUE, PROFILE
 from climate_resources import climate_resources, natural_cover
 from food_suitability import food_suitability
 from thematic_grid import detail_model, detailed_access, fixed_site_cells
@@ -199,6 +200,7 @@ for name, point in fine['estuaries'].items():
     })
 outlets = [cell_xy(i,columns) for i in fine['large_outlets']]
 payload = {
+    'planetProfile': {'planets':{'tsremin':PROFILE}, 'earthRadiusKm':CATALOGUE['earthRadiusKm']},
     'width':columns, 'height':rows, 'surface':pack(surface), 'basins':pack(fine['basin_num']),
     'regions': pack(regions),
     'regionNames': {code: list(region) for code, region in REGIONS.items()},
@@ -241,6 +243,9 @@ scales = (wiki_source / 'atlas-scales.js').read_text(encoding='utf-8')
 rivers = (wiki_source / 'atlas-rivers.js').read_text(encoding='utf-8')
 assert template.count('__ATLAS_PAYLOAD__') == template.count('__ATLAS_SCALES__') == template.count('__ATLAS_RIVERS__') == 1
 template = template.replace('__ATLAS_RIVERS__', rivers)
+planet = (wiki_source / 'atlas-planet.js').read_text(encoding='utf-8')
+assert template.count('__ATLAS_PLANET__') == 1
+template = template.replace('__ATLAS_PLANET__', planet)
 template = template.replace('__ATLAS_SCALES__', scales)
 output = directory / 'tsremin-atlas.html'
 output.write_text(template.replace('__ATLAS_PAYLOAD__', embedded), encoding='utf-8')

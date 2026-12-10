@@ -1,5 +1,6 @@
 'use strict';
 (()=>{
+const planet=AtlasPlanet.from(ATLAS_PLANETS,'scylla'), radiusKm=planet.radiusKm;
 const $=x=>document.getElementById(x), R=Math.PI/180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), wrap=x=>((x+180)%360+360)%360-180, mix=(a,b,t)=>a+(b-a)*t;
 const modes={geography:'География',relief:'Высоты и глубины',tectonics:'Тектоника и геотермальные поля',climate:'Температура поверхности',currents:'Океанические течения (схема)',tides:'Приливная зона (индекс)',biomes:'Биомы',resources:'Минеральные ресурсы (потенциал)',origins:'Исторические ареалы видов',cities:'Поселения (кандидаты)',population:'Пригодность для расселения',transport:'Морские связи (кандидаты)',surface:'Поверхность без атмосферы',space:'Вид с атмосферой',day:'Дневная поверхность',night:'Ночная поверхность',hydrology:'Гидрография и прибрежные зоны',precipitation:'Осадки (потенциал)',agriculture:'Аквакультура и сельское хозяйство',heat:'Геотермальные поля',storms:'Штормовые пояса',historyRegions:'Исторические региональные ядра (кандидаты)',development:'Хозяйственное освоение шельфа',residence:'Среда постоянного проживания',basins:'Водосборы и реки',salinity:'Солёность океана',waterSupply:'Питьевое водоснабжение',freshwater:'Пресноводные ресурсы',aquaculture:'Морская аквакультура',regions:'Макрорегионы 3290',species:'Видовой состав · смешение',tassarites:'Тассариты · доля населения',shelahs:'Шелахи · доля населения',nirhs:'Нирхи · доля населения',settlements:'Иерархия поселений',rural:'Сельские и хозяйственные узлы',residences:'Закрытые клановые резиденции',kinematics:'Кинематика плит',seismic:'Сейсмический потенциал',crust:'Типы коры',hydrothermal:'Гидротермальный потенциал',geologicalHeritage:'Геологическое наследие',orePotential:'Рудный потенциал',seafloor:'Морфология океанического дна',seafloorGenesis:'Генезис структур дна (гипотеза)',marineBasins:'Океанические бассейны',marineCoasts:'Моря, заливы и проливы (кандидаты)',coastalExposure:'Защищённость побережий',tidalLoad:'Приливная нагрузка (индекс)',landTransport:'Наземные магистрали',seaTransport:'Морские маршруты',underTransport:'Подводные связи',airTransport:'Авиация и космопорты',siteAudit:'Сверка поселений',localAccess:'Местная транспортная доступность',censusHierarchy:'Реестр поселений · классы',censusDensity:'Плотность населения по реестру',censusLand:'Плотность · прибрежная суша',censusInland:'Плотность · внутренняя суша',censusUnder:'Плотность · подводное проживание',censusSurface:'Плотность · надводное проживание',clanRoots:'Исторические ядра кланов',clanEarly:'Ранняя оседлость',clanCopper:'Медный век и обмен',clanCouncil:'Становление Совета',clanIndustrial:'Индустриализация',clanPresence:'Современное клановое присутствие'};
 // Grouped menu is populated after layer metadata is defined.
@@ -17,12 +18,15 @@ const plates=[[-120,45,0],[-35,58,1],[65,40,2],[155,25,3],[-100,-35,4],[-5,-12,5
 function plate(lo,la){let a=Infinity,b=Infinity,id=0;for(let p of plates){let d=distance(lo,la,p[0],p[1]);if(d<a){b=a;a=d;id=p[2]}else if(d<b)b=d}return [id,b-a]}
 function heat(lo,la){let v=0;for(const c of centers.slice(8,11)){let d=rad(lo,la,c);v=Math.max(v,Math.exp(-d*d*3))}return v}
 function climate(lo,la,z,n){let ab=Math.abs(la),t=27-18*Math.pow(ab/90,1.25);return t-Math.max(0,z)*.0055+2.2*n+1.3*Math.sin(lo*R*2)*Math.sin(la*R*2)}
-const bands=[[-200,0,.35],[-1000,-200,.025],[-2000,-1000,.025],[-4000,-2000,.05],[-6000,-4000,.15],[-7000,-6000,.35],[-8000,-7000,.05]];
+// Retain the shape of the bathymetric distribution when the depth limit changes.
+const depthEdges=[0,200,1000,2000,4000,6000,7000,8000]
+  .map(depth=>-depth*(planet.surface.oceanMaximumDepthM/8000));
 let W,H,Z,F,A,NF,PF,EF,HF,TF,UF,DF,RF,POP,capital,HY,REG,regionalTotals,SITES,TECT,GEO,MORPH,MAR,COAST,NET,CENSUS,ACCESS,WATER,tex=document.createElement('canvas'),tc=tex.getContext('2d',{willReadFrequently:true}),pixels,thresholds,area,mean,counts,cities=[],routes=[];
 function make(){W=1536;H=W/2;tex.width=W;tex.height=H;let N=W*H;Z=new Float32Array(N);F=new Float32Array(N);A=new Uint8Array(N);NF=new Float32Array(N);PF=new Uint8Array(N);EF=new Float32Array(N);HF=new Float32Array(N);TF=new Float32Array(N);UF=new Float32Array(N);DF=new Uint8Array(N);RF=new Uint8Array(N);POP=new Float32Array(N);let hist=new Float64Array(16000),total=0;
 for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,lo=-180+(i+.5)*360/W,[f,a,n]=field(lo,la),[id,edge]=plate(lo,la);F[k]=f;A[k]=a;NF[k]=n;PF[k]=id;EF[k]=edge;HF[k]=heat(lo,la);hist[clamp(Math.floor((f+5)*1500),0,15999)]+=w;total+=w}}
-let cuts=[.12,.12+.88*.35,.12+.88*.375,.12+.88*.40,.12+.88*.45,.12+.88*.60,.12+.88*.95,1],sum=0,b=15999;thresholds=cuts.map(q=>{while(b>0&&sum<total*q){sum+=hist[b];b--}return (b+1)/1500-5});
-let land=0,sea=0,depth=0,shelf=0;for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,f=F[k],v;if(f>=thresholds[0]){v=clamp((f-thresholds[0])*2200*(.8+Math.abs(NF[k]))+HF[k]*Math.max(0,f-thresholds[0])*1800,0,3600);land+=w}else{let n=0;while(n<6&&f<thresholds[n+1])n++;let hi=thresholds[n],low=n===6?Math.min(thresholds[7],hi-.01):thresholds[n+1];let t=clamp((hi-f)/(hi-low),0,1);v=mix(bands[n][1],bands[n][0],t);sea+=w;depth-=v*w;if(v>=-200)shelf+=w}Z[k]=v;TF[k]=climate(-180+(i+.5)*360/W,la,v,NF[k])}}
+const dryFraction=planet.surface.landFraction;
+let cuts=[0,.35,.375,.40,.45,.60,.95,1].map(f=>dryFraction+(1-dryFraction)*f),sum=0,b=15999;thresholds=cuts.map(q=>{while(b>0&&sum<total*q){sum+=hist[b];b--}return (b+1)/1500-5});
+let land=0,sea=0,depth=0,shelf=0;for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++){let k=j*W+i,f=F[k],v;if(f>=thresholds[0]){v=clamp((f-thresholds[0])*2200*(.8+Math.abs(NF[k]))+HF[k]*Math.max(0,f-thresholds[0])*1800,0,3600);land+=w}else{let n=0;while(n<6&&f<thresholds[n+1])n++;let hi=thresholds[n],low=n===6?Math.min(thresholds[7],hi-.01):thresholds[n+1];let t=clamp((hi-f)/(hi-low),0,1);v=mix(depthEdges[n],depthEdges[n+1],t);sea+=w;depth-=v*w;if(v>=-200)shelf+=w}Z[k]=v;TF[k]=climate(-180+(i+.5)*360/W,la,v,NF[k])}}
 area=land/total;mean=depth/sea;counts=shelf/sea;cities=[];capital=null;
 // Candidate sites, ranked within each geological region. A shore site requires nearby sea and positive elevation.
 function choose(c,type){let best=-Infinity,p=null;for(let d=-1;d<=1.001;d+=.10)for(let e=-1;e<=1.001;e+=.10){let lo=wrap(c[0]+d*c[2]),la=c[1]+e*c[3],z=at(lo,la),k=index(lo,la);let near=Infinity;for(let dx of [-1,0,1])for(let dy of [-1,0,1]){if(!dx&&!dy)continue;let v=at(lo+dx*1.3/Math.max(.35,Math.cos(la*R)),la+dy*1.3);if((v>=0)!==(z>=0))near=1}
@@ -43,7 +47,7 @@ shelfCells.sort((a,b)=>b[1]-a[1]);let sw=shelfCells.reduce((v,c)=>v+c[2],0),acc=
 for(const [k,u,w] of shelfCells){let q=acc/sw;DF[k]=q<.05?1:q<.15?2:q<.30?3:q<.45?4:5;acc+=w;if(DF[k]===1&&Z[k]>-18&&NF[k]>.05){RF[k]=3;groups[3].push(k)}}
 for(let k of groups[2])if(RF[k]===3)continue;else if(DF[k]>2)UF[k]*=.08;
 for(let g=0;g<4;g++)for(const k of groups[g]){if(RF[k]!==g)continue;let w=Math.cos((90-(Math.floor(k/W)+.5)*180/H)*R);let q=Math.pow(UF[k],2.4);if(g===2&&DF[k]!==1)q*=.035;pweights[g]+=q*w;POP[k]=q}
-let cellArea=4*Math.PI*5606*5606/(W*H*2/Math.PI);
+let cellArea=4*Math.PI*radiusKm*radiusKm/(W*H*2/Math.PI);
 for(let g=0;g<4;g++)for(const k of groups[g])if(RF[k]===g)POP[k]=pweights[g]>0?POP[k]*target[g]/pweights[g]/cellArea:0;
 HY=hydrology();regionalize();settlementNetwork();TECT=tectonicModel();GEO=geologicalAudit();MORPH=seafloorModel();MAR=marineModel();WATER=waterConnectivity(Z,W,H);COAST=coastalModel();NET=transportModel();CENSUS=censusModel();ACCESS=accessModel();selectResolution($('resolution').value);paint()}
 
@@ -73,7 +77,7 @@ const regionColors=[[98,157,191],[184,158,104],[128,175,104],[70,182,163],[172,1
 const regionTarget=[[160,17.5,215,17.5],[225,20,90,10],[0,170,0,0],[145,7.5,115,20],[45,2.5,35,2.5],[70,2.5,42.5,12.5],[30,5,20,7.5],[0,0,7.5,5]];
 const speciesShares=[[70,20,10],[63,27,10],[72,18,10],[35,55,10],[25,15,60],[50,35,15],[50,25,25],[45,20,35]];
 function regionalize(){
- const N=W*H,weights=Array.from({length:8},()=>[0,0,0,0]),cellArea=2*Math.PI*Math.PI*5606*5606/N;
+ const N=W*H,weights=Array.from({length:8},()=>[0,0,0,0]),cellArea=2*Math.PI*Math.PI*radiusKm*radiusKm/N;
  REG=new Uint8Array(N);
  // R06 is a set of candidate transport nodes, not a continuous territory.
  const ports=cities.filter(p=>p[3]==='coast'&&p[2]!==3).filter((p,i)=>i%3===1);
@@ -153,21 +157,21 @@ const plateMotion=[
  [0,0.8,-0.5], [1,-0.3,0.9], [2,0.6,0.3], [3,-0.5,-0.6],
  [4,-0.2,0.5], [5,0.2,1.1], [6,0.1,-1.7], [7,0.7,0.7], [8,-0.4,0.2]
 ];
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-const norm=a=>Math.hypot(...a);
-const unit=a=>a.map(v=>v/Math.max(1e-12,norm(a)));
-const diff=(a,b)=>a.map((v,i)=>v-b[i]);
+const {dot,subtract,scaledRotation,boundaryRates}=AtlasPlanet;
 const plateOmega=plates.map((p,i)=>{
- let lo=p[0]*R,la=p[1]*R,r=sphere(p[0],p[1]),east=[-Math.sin(lo),Math.cos(lo),0],north=[-Math.sin(la)*Math.cos(lo),-Math.sin(la)*Math.sin(lo),Math.cos(la)],m=plateMotion[i],v=east.map((e,j)=>e*m[1]+north[j]*m[2]);
- return cross(r,v);
+ const lo=p[0]*R,la=p[1]*R,r=sphere(p[0],p[1]),m=plateMotion[i];
+ const east=[-Math.sin(lo),Math.cos(lo),0];
+ const north=[-Math.sin(la)*Math.cos(lo),-Math.sin(la)*Math.sin(lo),Math.cos(la)];
+ return scaledRotation(r,east,north,m[1],m[2],planet.tectonics.referenceSpinMmPerYear);
 });
 function tectonicModel(){
  const N=W*H,boundary=new Uint8Array(N),seis=new Float32Array(N),crust=new Uint8Array(N),hydro=new Float32Array(N),edges=[],pairs={};
  const centers3=plates.map(p=>sphere(p[0],p[1]));
- function classify(a,b,lo,la){let r=sphere(lo,la),axis=diff(centers3[b],centers3[a]),n=unit(diff(axis,r.map(v=>v*dot(axis,r)))),t=cross(r,n),dv=cross(diff(plateOmega[b],plateOmega[a]),r),normal=dot(dv,n),shear=dot(dv,t),speed=norm(dv);
- let type=speed<.25?4:Math.abs(normal)<Math.abs(shear)*.65?3:normal>0?1:2;
- return {type,normal,shear,speed};
+ function classify(a,b,lo,la){
+  const r=sphere(lo,la),axis=subtract(centers3[b],centers3[a]);
+  const projection=dot(axis,r), tangent=subtract(axis,r.map(v=>v*projection));
+  const length=Math.max(1e-12,Math.hypot(...tangent));
+  return boundaryRates(plateOmega[a],plateOmega[b],r,tangent.map(v=>v/length),planet.tectonics);
  }
  const areaByType=[0,0,0,0,0];let maxSpeed=0;
  for(let j=0;j<H;j++){let la=90-(j+.5)*180/H;
@@ -219,7 +223,7 @@ function seafloorModel(){
  let sea=0,deep=0,deepLinear=0,deepBasin=0;
  const indexAt=(lo,la)=>Math.min(h-1,Math.max(0,Math.floor(90-la)))*w+Math.floor(wrap(lo)+180);
  // Approximate great-circle destination; sample 200 and 500 km about each point.
- function dest(lo,la,bearing,km){let a=la*R,b=bearing*R,d=km/5606,p=Math.asin(clamp(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(b),-1,1));let l=lo+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(p))/R;return [wrap(l),p/R]}
+ function dest(lo,la,bearing,km){let a=la*R,b=bearing*R,d=km/radiusKm,p=Math.asin(clamp(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(b),-1,1));let l=lo+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(p))/R;return [wrap(l),p/R]}
  for(let j=0;j<h;j++){let la=89.5-j,weight=Math.cos(la*R);for(let i=0;i<w;i++){let k=j*w+i,lo=i-179.5,z=at(lo,la),p=index(lo,la);
  if(z>=0)continue;sea+=weight;
  let far=[],near=[],axes=[];
@@ -316,7 +320,7 @@ function transportModel(){
  const gc=coord(goal),heur=k=>distance(...coord(k),...gc);
  d[start]=0;push(start,heur(start));
  while(heap.length){let [k,f]=pop();if(f>d[k]+heur(k)+1e-7)continue;if(k===goal){let path=[];for(let q=k;q>=0;q=prev[q])path.push(q);return path.reverse()}
- neighbors(k,q=>{if(!ok(q,mode))return;let step=distance(...coord(k),...coord(q)),cost=step*(mode==='land'?roadGradeCost(MAR.z[k],MAR.z[q],step*5606*R):mode==='under'?1+Math.abs(MAR.z[q]-MAR.z[k])/150:1+.2*COAST.exposure[q]+.3*COAST.load[q]);let nd=d[k]+cost;if(nd<d[q]){d[q]=nd;prev[q]=k;push(q,nd+heur(q))}})}
+ neighbors(k,q=>{if(!ok(q,mode))return;let step=distance(...coord(k),...coord(q)),cost=step*(mode==='land'?roadGradeCost(MAR.z[k],MAR.z[q],planet.arcKm(step)):mode==='under'?1+Math.abs(MAR.z[q]-MAR.z[k])/150:1+.2*COAST.exposure[q]+.3*COAST.load[q]);let nd=d[k]+cost;if(nd<d[q]){d[q]=nd;prev[q]=k;push(q,nd+heur(q))}})}
  return null;
  }
  const land=SITES.filter(p=>p.z>=0),water=SITES.filter(p=>p.z<0),ports=SITES.filter(p=>p.z>=0&&p.g===0&&['capital','metro','regional'].includes(p.type));
@@ -458,7 +462,7 @@ function accessModel(){
  for(let p of SITES){if(!connected.has(p.id))continue;let k=index(p.lo,p.la);seed(k,p.id,Z[k]>=0?'land':'sea');
  if(Z[k]>=0&&p.g===0&&['capital','metro','regional'].includes(p.type))eachNeighbor(k,q=>{if(Z[q]<0)seed(q,p.id,'port')});
  }
- const dy=5606*Math.PI/H,dx=Array.from({length:H},(_,j)=>dy*Math.cos((90-(j+.5)*180/H)*R));
+ const dy=radiusKm*Math.PI/H,dx=Array.from({length:H},(_,j)=>dy*Math.cos((90-(j+.5)*180/H)*R));
  // Candidate shore transfer at occupied coastal land cells, including small island villages.
  for(let k=0;k<n;k++)if(Z[k]>=0&&CENSUS.popCell[k]&&RF[k]===0)eachNeighbor(k,q=>{if(Z[q]<0)transfers[k]=1});
  for(let p of SITES)if(connected.has(p.id)&&p.z>=0&&p.g===0){let k=index(p.lo,p.la);eachNeighbor(k,q=>{if(Z[q]<0)transfers[k]=1})}
@@ -532,7 +536,7 @@ function supplyAudit(){
 
 function supplyDetails(){
  const a=supplyAudit(),by=new Map(),regions=Array.from({length:8},(_,i)=>({region:i+1,count:0,population:0})),env=Array.from({length:4},(_,i)=>({environment:i+1,count:0,population:0}));
- const dx=2*Math.PI*5606/W,dy=Math.PI*5606/H;
+ const dx=2*Math.PI*radiusKm/W,dy=Math.PI*radiusKm/H;
  function neighbors(k,fn){let x=k%W,y=Math.floor(k/W);fn(y*W+(x+W-1)%W);fn(y*W+(x+1)%W);if(y>0)fn(k-W);if(y<H-1)fn(k+W)}
  function coord(k){return [-180+(k%W+.5)*360/W,90-(Math.floor(k/W)+.5)*180/H]}
  function crossing(k,prev){let n=0,steps=0;while(prev[k]>=0){let q=prev[k];if((Z[k]>=0)!==(Z[q]>=0))n++;k=q;if(++steps>W*H)throw Error('Cycle in transport path')}return n}
@@ -611,7 +615,7 @@ function detailedHydrology(d){
  let riverCount=0,lakeCount=0,lakeArea=0,maxFill=0,invalid=0,maxFlow=0;
  const outlets=new Map(),receiver=new Map();
  for(let i=used-1;i>=0;i--){let k=order[i],p=parent[k];if(p<0||filled[p]>filled[k]+1e-5||basin[k]<0){invalid++;continue}
- flow[p]+=flow[k];if(flow[k]>=14)riverCount++;maxFlow=Math.max(maxFlow,flow[k]);let depth=filled[k]-z[k];maxFill=Math.max(maxFill,depth);if(depth>8){lake[k]=1;lakeCount++;let y=Math.floor(k/w);lakeArea+=2*Math.PI*5606**2/w*(Math.sin((90-y*step)*R)-Math.sin((90-(y+1)*step)*R))}
+ flow[p]+=flow[k];if(flow[k]>=14)riverCount++;maxFlow=Math.max(maxFlow,flow[k]);let depth=filled[k]-z[k];maxFill=Math.max(maxFill,depth);if(depth>8){lake[k]=1;lakeCount++;let y=Math.floor(k/w);lakeArea+=2*Math.PI*radiusKm**2/w*(Math.sin((90-y*step)*R)-Math.sin((90-(y+1)*step)*R))}
  if(z[p]<0){outlets.set(p,(outlets.get(p)||0)+flow[k]);let id=water.labels[p];receiver.set(id,(receiver.get(id)||0)+flow[k])}
  }
  const outletRunoff=[...outlets.values()].reduce((a,b)=>a+b,0),error=Math.abs(sourceRunoff-outletRunoff),oceanRunoff=receiver.get(water.main)||0,closedRunoff=outletRunoff-oceanRunoff;
@@ -648,7 +652,7 @@ Object.assign(keys,{censusHierarchy:censusClasses.map(v=>v[5]+' '+v[1]),censusDe
 const opticalModes=['surface','space','day','night'];
 const densityModes=['censusDensity','censusLand','censusInland','censusUnder','censusSurface'];
 const densityColors=AtlasScales.density.legend.map(([hex])=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
-function cellAreaAt(j){return 2*Math.PI*5606*5606/W*(Math.sin((90-j*180/H)*R)-Math.sin((90-(j+1)*180/H)*R))}
+function cellAreaAt(j){return 2*Math.PI*radiusKm*radiusKm/W*(Math.sin((90-j*180/H)*R)-Math.sin((90-(j+1)*180/H)*R))}
 const rootPoints=[['K01',53,37],['K02',-112,36],['K03',-53,-17],['K04',88,-62],['K05',-45,40],['K06',-100,-12],['K07',110,22]];
 const clanHistory=[{"code":"clanEarly","year":"около −14 000","name":"Ранняя оседлость","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62]],"links":[],"note":"Природные очаги оседлости; протокланы не отождествляются с нынешними K01–K07."},{"code":"clanCopper","year":"около −5000","name":"Медный век и обмен","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62],["H06",-100,-12]],"links":[[0,2],[1,2],[2,3],[2,4],[1,4]],"note":"Условные направления межрегионального обмена, не реконструированные древние морские трассы."},{"code":"clanCouncil","year":"около −850","name":"Становление Совета","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62],["H05",-45,40],["H06",-100,-12]],"links":[[0,5],[1,5],[2,5],[3,5],[4,5]],"note":"Рабочий ориентир становления Совета; связи представительства и договоров, не границы."},{"code":"clanIndustrial","year":"1700–2150","name":"Индустриализация","points":[["H01",53,37],["H02",-112,36],["H03",-53,-17],["H04",88,-62],["H05",-45,40],["H06",-100,-12],["H07",110,22]],"links":[[0,3],[0,4],[1,4],[2,4],[2,5],[0,6],[4,6]],"note":"Рабочие направления промышленного обмена. H07 — поздний очаг, не дата вступления K07 в Совет."}], regionalClanRoles=[[0,6,3,4],[1,4,0,2],[1,5],[2,5,1,4],[3,0,4,6],[4,2,5,0],[4,1,3],[4,3,6]];
 const rootColors=['#edb75d','#bdcc85','#64c7b1','#c4a0df','#f18e78','#94b9ee','#d7d1a5'];
@@ -849,7 +853,7 @@ if(m==='historyRegions'||m==='clanRoots'){for(let i=0;i<rootPoints.length;i++){i
 let historic=clanHistory.find(h=>h.code===m);
 if(historic){tc.strokeStyle='#8ebacb';tc.lineWidth=Math.max(.7,W/1200);tc.setLineDash([W/220,W/350]);for(let [a,b] of historic.links){let p=historic.points[a],q=historic.points[b],x=xy(p[1],p[2]),y=xy(q[1],q[2]);if(Math.abs(x[0]-y[0])>W/2)continue;tc.beginPath();tc.moveTo(...x);tc.lineTo(...y);tc.stroke()}tc.setLineDash([]);for(let p of historic.points){tc.fillStyle='#e3bf79';tc.beginPath();tc.arc(...xy(p[1],p[2]),W/230,0,Math.PI*2);tc.fill()}}
 if(m==='clanPresence'){for(let r=0;r<8;r++){let p=SITES.find(p=>p.r===r&&['capital','metro','regional','inland','under','offshore'].includes(p.type))||SITES.find(p=>p.r===r);if(!p)continue;let [x,y]=xy(p.lo,p.la),roles=regionalClanRoles[r];tc.fillStyle='#dde3e8';tc.beginPath();tc.arc(x,y,W/420,0,Math.PI*2);tc.fill();for(let j=0;j<roles.length;j++){let a=2*Math.PI*j/roles.length;tc.fillStyle=rootColors[roles[j]];tc.beginPath();tc.arc(x+Math.cos(a)*W/130,y+Math.sin(a)*W/130,W/300,0,Math.PI*2);tc.fill()}}}
-tc.restore();pixels=tc.getImageData(0,0,rw,rh).data;let mapKeys=keys[m]||['#8e9964 Суша','#4ca7b7 Мелководье','#142c50 Океан'];let hasDelta=['hydrology','basins','freshwater'].includes(m)&&riverLines(hydro).some(p=>p.candidate);if(hasDelta)mapKeys=[...mapKeys,'#6a536b Кандидат рукава дельты'];$('legend').replaceChildren(...mapKeys.map((s,i)=>{let e=document.createElement('span');e.className='key';let sw=document.createElement('i');sw.className='swatch swatch-'+(hasDelta&&i===mapKeys.length-1?'dash':legendKind(m,i));sw.style.setProperty('--swatch',s.slice(0,7));e.append(sw,s.slice(8));return e}));$('stats').textContent='Суша '+(100*area).toFixed(2)+'% · шельф '+(100*counts).toFixed(2)+'% океана · средняя глубина '+(mean/1000).toFixed(2)+' км';if(m==='censusHierarchy'||densityModes.includes(m)){let g=densityModes.indexOf(m)-1,v=g>=0?CENSUS.budget.environments[g]:CENSUS.stats;$('stats').textContent+=' · '+v.count.toLocaleString('ru-RU')+' учётных единиц · '+v.population.toLocaleString('ru-RU')+' жителей'}if(m==='localAccess'){let a=ACCESS.stats;$('stats').textContent=a.within.count.toLocaleString('ru-RU')+' в радиусе · '+a.long.count.toLocaleString('ru-RU')+' далеко · '+a.remote.count.toLocaleString('ru-RU')+' океанических · '+a.unreachable.count.toLocaleString('ru-RU')+' без пути · '+a.serviceCentres.toLocaleString('ru-RU')+' обслуживающих центров';}let meta=layerMeta(m);$('layerMeta').textContent=meta.time+' · '+meta.status+' · '+meta.unit+' · '+meta.resolution+' · '+meta.source;$('note').textContent=(notes[m]||'Единая процедурная сетка; рабочая география.')+(hasDelta?' · Пунктир показывает сценарный рукав на мелководном берегу. Баланс наносов не рассчитан.':'')+' · Рельеф/связность '+rw+'×'+rh+'; реестр и транспорт '+W+'×'+H+'; остальные исходные слои — по паспорту карты.';$('phase').disabled=m!=='tides';$('phaseControl').hidden=m!=='tides';draw()}
+tc.restore();pixels=tc.getImageData(0,0,rw,rh).data;let mapKeys=keys[m]||['#8e9964 Суша','#4ca7b7 Мелководье','#142c50 Океан'];let hasDelta=['hydrology','basins','freshwater'].includes(m)&&riverLines(hydro).some(p=>p.candidate);if(hasDelta)mapKeys=[...mapKeys,'#6a536b Кандидат рукава дельты'];$('legend').replaceChildren(...mapKeys.map((s,i)=>{let e=document.createElement('span');e.className='key';let sw=document.createElement('i');sw.className='swatch swatch-'+(hasDelta&&i===mapKeys.length-1?'dash':legendKind(m,i));sw.style.setProperty('--swatch',s.slice(0,7));e.append(sw,s.slice(8));return e}));$('stats').textContent='Суша '+(100*area).toFixed(2)+'% · шельф '+(100*counts).toFixed(2)+'% океана · средняя глубина '+(mean/1000).toFixed(2)+' км';if(m==='censusHierarchy'||densityModes.includes(m)){let g=densityModes.indexOf(m)-1,v=g>=0?CENSUS.budget.environments[g]:CENSUS.stats;$('stats').textContent+=' · '+v.count.toLocaleString('ru-RU')+' учётных единиц · '+v.population.toLocaleString('ru-RU')+' жителей'}if(m==='localAccess'){let a=ACCESS.stats;$('stats').textContent=a.within.count.toLocaleString('ru-RU')+' в радиусе · '+a.long.count.toLocaleString('ru-RU')+' далеко · '+a.remote.count.toLocaleString('ru-RU')+' океанических · '+a.unreachable.count.toLocaleString('ru-RU')+' без пути · '+a.serviceCentres.toLocaleString('ru-RU')+' обслуживающих центров';}let meta=layerMeta(m);$('layerMeta').textContent=meta.time+' · '+meta.status+' · '+meta.unit+' · '+meta.resolution+' · '+meta.source;$('note').textContent=(['tectonics','kinematics'].includes(m)?planet.tectonicLabel+' · '+planet.tectonics.summary+' ':'')+(notes[m]||'Единая процедурная сетка; рабочая география.')+(hasDelta?' · Пунктир показывает сценарный рукав на мелководном берегу. Баланс наносов не рассчитан.':'')+' · Рельеф/связность '+rw+'×'+rh+'; реестр и транспорт '+W+'×'+H+'; остальные исходные слои — по паспорту карты.';$('phase').disabled=m!=='tides';$('phaseControl').hidden=m!=='tides';draw()}
 let lon=-75,lat=22,zoom=1,canvas=$('globe'),ctx=canvas.getContext('2d'),geom,drag=null;
 function draw(){
  if(!pixels)return;

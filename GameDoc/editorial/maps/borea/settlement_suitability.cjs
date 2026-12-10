@@ -1,6 +1,7 @@
 // Preliminary Borea settlement screening, no external dependencies. Run node settlement_suitability.cjs.
+const {earthRadiusKm,planets}=require('../planet_profiles.json');
 function calculate(reg,base,tect,hydro,nodes){
- const [W,H]=reg.grid,N=W*H,step=2*Math.PI*1.3*6371/W,clamp=x=>Math.max(0,Math.min(1,x));
+ const [W,H]=reg.grid,N=W*H,step=2*Math.PI*planets.borea.radiusEarth*earthRadiusKm/W,clamp=x=>Math.max(0,Math.min(1,x));
  const decode=k=>{let a=new Uint8Array(N),i=0;for(const [v,n] of reg.layers[k].runs){a.fill(v,i,i+n);i+=n}if(i!==N)throw Error(k);return a};
  const ag=decode("agriculture"),water=decode("waterResources"),res=decode("mineralResources");
  const cont=new Uint8Array(N),polys=base.features.filter(f=>f.properties.category==="continent");

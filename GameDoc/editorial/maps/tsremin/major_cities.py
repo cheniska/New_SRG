@@ -6,9 +6,9 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
+from planet_profile import RADIUS_KM
 from regional_model import REGIONS
 
-RADIUS_KM = 0.92 * 6371
 PROFILE_NAMES = {
     'inland': 'Речной и внутренний город',
     'coastal': 'Прибрежный город',

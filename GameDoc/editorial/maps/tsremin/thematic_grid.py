@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 from major_cities import globe_positions, land_graph
 from medium_cities import ACCESS_LIMITS, COST_UNIT_KM, NO_CONNECTION
 from regional_model import REGIONS, regional_layers
+from planet_profile import PROFILE
 
 
 def detail_model(base, base_regions, coasts=None, width=800):
@@ -21,7 +22,8 @@ def detail_model(base, base_regions, coasts=None, width=800):
              for p in lands + islands]
     land = np.logical_or.reduce(masks)
     assert sum(mask.sum() for mask in masks) == land.sum()
-    assert abs(100*land.mean()-45) < .12
+    surface = PROFILE['surface']
+    assert abs(land.mean()-surface['landFraction']) < .0012
     uv = [y * base['height'] / 50 - .5, x * base['width'] / 100 - .5]
     coarse_land = base['land']
     nearest = distance_transform_edt(~coarse_land, return_distances=False, return_indices=True)
@@ -53,15 +55,17 @@ def detail_model(base, base_regions, coasts=None, width=800):
     shelf_width = 12 * np.clip(1.14-inland_relief[coast_rows, coast_cols]/1600, .76, 1.14)
     shelf_width = gaussian_filter(shelf_width, sigma=(step/2, step/2), mode=('nearest', 'wrap'))
     shape = np.clip(sea_distance / shelf_width, 0, 1.8)**1.35
-    lo, hi = 0., 3000.
+    depth_limit = surface['oceanMaximumDepthM']
+    depth_mean = surface['oceanMeanDepthM']
+    lo, hi = 0., 1.5*depth_limit
     for _ in range(32):
         scale = (lo + hi) / 2
-        if np.minimum(2000., scale * shape[sea]).mean() < 500:
+        if np.minimum(depth_limit, scale * shape[sea]).mean() < depth_mean:
             lo = scale
         else:
             hi = scale
-    depth = np.where(sea, np.minimum(2000., ((lo + hi) / 2) * shape), 0)
-    assert abs(depth[sea].mean() - 500) < .01
+    depth = np.where(sea, np.minimum(depth_limit, ((lo + hi) / 2) * shape), 0)
+    assert abs(depth[sea].mean() - depth_mean) < .01
     parent, outlet, runoff, exits, order, filled = base['route_drainage'](elev, land)
     uplift = np.clip(elev / 2000, 0, 1)
     maritime = np.exp(-coast / 4.5)

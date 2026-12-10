@@ -1,6 +1,7 @@
 // Borea small-city screening. Run node small_centres_3290.cjs.
+const {earthRadiusKm,planets}=require('../planet_profiles.json');
 function generate(reg,suit,base,major,medium){
- const [W,H]=reg.grid,N=W*H,R=1.3*6371,rad=Math.PI/180;
+ const [W,H]=reg.grid,N=W*H,R=planets.borea.radiusEarth*earthRadiusKm,rad=Math.PI/180;
  const dec=l=>{const a=new Uint8Array(N);let i=0;for(const [v,c] of l.runs){a.fill(v,i,i+c);i+=c}if(i!==N)throw Error("bad grid");return a};
  const u=dec(suit.layers.urban),a=dec(suit.layers.agrarian),i=dec(suit.layers.industrial),t=dec(suit.layers.transport),water=dec(reg.layers.waterResources),ag=dec(reg.layers.agriculture);
  const budgets=[70,6,8,10,6,390,450,60].map(x=>x*1e6),prior=[...major.features,...medium.features];

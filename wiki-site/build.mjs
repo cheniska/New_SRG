@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import './atlas-planet.js';
 import path from 'node:path';
 import {writeBorea3290} from './borea-atlas-data.mjs';
 import {marked} from './vendor/marked.mjs';
@@ -59,7 +60,12 @@ fs.writeFileSync(path.join(out,'search.json'),JSON.stringify(docs.map(d=>({title
 for(const n of ['style.css','wiki-theme.css','app.js'])fs.copyFileSync(n,path.join(out,n));
 // Borea atlas: use the authoritative, separately editable working layers.
 // Generated assets are included in the same flat publication as the article.
-const boreaMapDir=path.join(input,'editorial','maps','borea');
+const atlasMaps=path.join(input,'editorial','maps');
+const planetProfiles=JSON.parse(fs.readFileSync(path.join(atlasMaps,'planet_profiles.json'),'utf8'));
+if(planetProfiles.schemaVersion!==1)throw Error('Unsupported atlas profile schema');
+for(const id of Object.keys(planetProfiles.planets))AtlasPlanet.from(planetProfiles,id);
+fs.writeFileSync(path.join(out,'atlas-planet-data.js'),'globalThis.ATLAS_PLANETS = '+JSON.stringify(planetProfiles)+';\n');
+const boreaMapDir=path.join(atlasMaps,'borea');
 const boreaData={
   continents:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'continents_draft.geojson'),'utf8')),
   tectonics:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'tectonics_draft.geojson'),'utf8')),
@@ -70,7 +76,7 @@ const boreaData={
   history:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'history_draft.json'),'utf8')),
   politics:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'regions_3290.json'),'utf8'))
 };
-for(const n of [...atlasPages,'atlas-scales.js','atlas-rivers.js','borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
+for(const n of [...atlasPages,'atlas-scales.js','atlas-rivers.js','atlas-planet.js','borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
 const tsreminAtlas=fs.readFileSync(path.join(input,'editorial','maps','tsremin','tsremin-atlas.html'),'utf8');
 fs.writeFileSync(path.join(out,'tsremin-atlas.html'),tsreminAtlas
   .replace('href="../../../../wiki-site/borea-globe.css"', 'href="borea-globe.css"')

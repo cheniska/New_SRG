@@ -1,7 +1,8 @@
 // Rural access and candidate multimodal connections. Run after rural_centres_3290.cjs.
+const {earthRadiusKm,planets}=require('../planet_profiles.json');
 const {terrainSampler,gradeCost}=require('./road_grade.cjs');
 function generate(reg,suit,base,major,medium,small,climate,rural,roadTerrain){
- const [W,H]=reg.grid,N=W*H,R=1.3*6371,rad=Math.PI/180;
+ const [W,H]=reg.grid,N=W*H,R=planets.borea.radiusEarth*earthRadiusKm,rad=Math.PI/180;
  const elevation=terrainSampler(roadTerrain,reg.grid);
  const dec=l=>{let a=new Uint8Array(N),j=0;for(const [v,c] of l.runs){a.fill(v,j,j+c);j+=c}if(j!==N)throw Error("grid");return a};
  const ag=dec(reg.layers.agriculture),water=dec(reg.layers.waterResources),u=dec(suit.layers.urban),t=dec(suit.layers.transport);
