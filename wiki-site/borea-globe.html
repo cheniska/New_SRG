@@ -28,7 +28,7 @@
 <optgroup label="Виды поверхности"><option value="space">Вид из космоса · с атмосферой</option><option value="surface">Природная поверхность · без атмосферы</option><option value="day">Дневная поверхность · города и дороги</option><option value="night">Ночная поверхность · города и дороги</option></optgroup>
 </select></label>
 <label>Сезон<select id="season"><option value="overview">Годовой обзор</option><option value="spring">Весна на севере</option><option value="summer">Лето на севере</option><option value="autumn">Осень на севере</option><option value="winter">Зима на севере</option></select></label>
-<label>Разрешение<select id="resolution"><option value="standard">1536×768 · быстро</option><option value="high">3072×1536 · HD (тяжелее)</option></select></label><label class="grid-toggle"><input id="grid" type="checkbox" checked> Координатная сетка</label><label class="grid-toggle"><input id="oasisMarks" type="checkbox"> Метки оазисов</label>
+<label>Размер PNG<select id="resolution"><option value="standard">1536×768</option><option value="high">3072×1536 · HD</option></select></label><label class="grid-toggle"><input id="grid" type="checkbox" checked> Координатная сетка</label><label class="grid-toggle"><input id="oasisMarks" type="checkbox"> Метки оазисов</label>
 </div>
 <div class="map-filters">
 <div class="controls" id="transportOptions" hidden>
@@ -43,7 +43,7 @@
 <button type="submit">Найти на карте</button>
 </form>
 </div>
-<div class="texture-action"><button id="atmosphere" type="button" aria-pressed="false">Атмосфера</button><button id="downloadTexture" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
+<div class="texture-action"><button id="atmosphere" type="button" aria-pressed="false">Атмосфера</button><button id="downloadView" type="button" hidden>Скачать видимый участок PNG</button><button id="downloadTexture" hidden>Скачать плоскую карту (PNG, 2:1)</button></div>
 <div class="stage" id="stage">
 <canvas id="globe" aria-hidden="true"></canvas>
 <canvas id="overlay" tabindex="0" role="img" aria-label="Интерактивный глобус Бореи. Перетаскивание вращает планету; стрелки и клавиши плюс и минус управляют видом."></canvas>

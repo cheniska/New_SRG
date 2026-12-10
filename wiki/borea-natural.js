@@ -75,33 +75,65 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
  let cloud=.5*c2(u2,v2)+.25*c3(u2*1.0,v2)+.15*c4(u2,v2)+.10*c5(u2,v2);
  cloud+=.035*Math.cos(lat*Math.PI/30)+.025*Math.cos(lat*Math.PI/11+4*a);cloudField[k]=cloud;
  }}
- function relief(buf){for(let k=0;k<N;k++){const c=AtlasScales.heightColor(dat[k]),q=4*k,f=1+.13*shade[k];buf[q]=c[0]*f;buf[q+1]=c[1]*f;buf[q+2]=c[2]*f;buf[q+3]=255}}
+ let reliefHeight;
+ function relief(k,lon,lat,land){
+  reliefHeight??=AtlasGeography.elevationField(dat,W,H);
+  const height=reliefHeight(lon,lat),z=land?Math.max(0,height):Math.min(-.01,height);
+  const c=AtlasScales.heightColor(z),f=1+.13*shade[k];
+  return c.map(channel=>channel*f);
+ }
  const hems={spring:-.32,summer:1,autumn:.50,winter:-1};
  function seasonSnow(k,lat,p){const a=Math.abs(lat),seasonal=hems[p]*Math.sin(lat*Math.PI/180);let v=(a-13)/48+dat[k]/5300-.32*seasonal+.5*(macro[k]-.48)+.36*(detail[k]-.48);return Math.max(glaciers[k]?.93:0,smooth(.11,.85,v))*(1-.94*warm[k])}
- function cryosphere(buf,phase){const overview=phase==='overview',p=overview?'summer':phase,ph=phases[p];let sea=0,open=0,land=0,g=0,snow=0;
-  for(let y=0;y<H;y++){let lat=lats[y],limit=overview?1:clamp(ph.bias+ph.hem*clamp(lat/20,-1,1),.18,1);for(let x=0;x<W;x++){let k=y*W+x,q=k*4,c;const w=weights[y];
-   if(isLand[k]){land+=w;let n=overview?Math.max(seasonSnow(k,lat,'summer'),seasonSnow(k,lat,'winter')):seasonSnow(k,lat,p);if(glaciers[k]){c=[164,202,229];g+=w}else if(n>.52){c=[249,250,247];snow+=w}else c=[241,235,215];if(warm[k]>.35)c=[197,225,182]}else{sea+=w;if(isNorth[k]||scores[k]>1)c=[218,233,246];else if(scores[k]<=limit){c=[111,177,214];open+=w}else c=[184,215,238]}
-   buf[q]=c[0];buf[q+1]=c[1];buf[q+2]=c[2];buf[q+3]=255;
-  }}return {sea,open,land,glacier:g,snow}
+ const cryoColors=[[241,235,215],[164,202,229],[249,250,247],[197,225,182],
+                   [218,233,246],[111,177,214],[184,215,238]];
+ const statsCache=new Map();
+ function iceLimit(lat,phase){
+   if(phase==='overview')return 1;
+   const ph=phases[phase];
+   return clamp(ph.bias+ph.hem*clamp(lat/20,-1,1),.18,1);
  }
- function cover(buf,phase,colors){
-  const current=phase==='overview'?'summer':phase;
-  for(let k=0;k<N;k++){
-   const latitude=lats[Math.floor(k/W)];
-   const category=!isLand[k]?0:warm[k]>.35?1:glaciers[k]?2:seasonSnow(k,latitude,current)>.52?3:
-    dat[k]>2000||Math.abs(latitude)>72?4:5;
-   const q=k*4,c=colors[category];
-   buf[q]=c[0];buf[q+1]=c[1];buf[q+2]=c[2];buf[q+3]=255;
+ function cryoClass(k,lat,phase,land){
+  if(!land){
+   if(isNorth[k]||scores[k]>1)return 4;
+   return scores[k]<=iceLimit(lat,phase)?5:6;
   }
+  if(warm[k]>.35)return 3;
+  if(glaciers[k])return 1;
+  const snow=phase==='overview'?Math.max(seasonSnow(k,lat,'summer'),seasonSnow(k,lat,'winter')):
+    seasonSnow(k,lat,phase);
+  return snow>.52?2:0;
  }
- function optical(buf,mode,phase){
-  // An annual envelope is not a physical snapshot. Use northern summer for the optical overview.
-  const p=phase==='overview'?'summer':phase,ph=phases[p];let visible=0,cloudCount=0;
-  const cloudMode=mode==='space',cloudAlpha=new Float32Array(N);
-  for(let y=0;y<H;y++){const lat=lats[y],ab=Math.abs(lat),seasonal=hems[p]*Math.sin(lat*Math.PI/180),limit=clamp(ph.bias+ph.hem*clamp(lat/20,-1,1),.18,1);for(let x=0;x<W;x++){
-   const k=y*W+x,q=k*4,m=macro[k],d=detail[k],z=dat[k],sh=shade[k];let R,G,B;
-   if(isLand[k]){
-    let snowPotential=(ab-13)/48+z/5300-.32*seasonal+.5*(m-.48)+.36*(d-.48);
+ function cryosphere(k,lat,phase,land){return cryoColors[cryoClass(k,lat,phase,land)]}
+ function cryosphereStats(phase){
+  if(statsCache.has(phase))return statsCache.get(phase);
+  let sea=0,open=0,land=0,glacier=0;
+  for(let y=0;y<H;y++){
+   const lat=lats[y],weight=weights[y],limit=iceLimit(lat,phase);
+   for(let x=0;x<W;x++){
+    const k=y*W+x;
+    if(isLand[k]){land+=weight;if(glaciers[k])glacier+=weight;}
+    else{sea+=weight;if(!isNorth[k]&&scores[k]<=limit)open+=weight;}
+   }
+  }
+  const stats={sea,open,land,glacier};
+  statsCache.set(phase,stats);
+  return stats;
+ }
+ function cover(k,lat,phase,colors,land){
+  const current=phase==='overview'?'summer':phase;
+  const category=!land?0:warm[k]>.35?1:glaciers[k]?2:seasonSnow(k,lat,current)>.52?3:
+   dat[k]>2000||Math.abs(lat)>72?4:5;
+  return colors[category];
+ }
+ function cloudAt(k,lat,limit){
+   const thresh=.49+.018*smooth(55,88,Math.abs(lat))+(isLand[k]?.025:0)-(!isLand[k]&&scores[k]<=limit?.025:0);
+   return .87*smooth(thresh,thresh+.16,cloudField[k]);
+ }
+ function optical(k,lat,cloudMode,phase,land){
+  const p=phase==='overview'?'summer':phase,limit=iceLimit(lat,p),ab=Math.abs(lat);
+  const m=macro[k],d=detail[k],z=land?Math.max(0,dat[k]):Math.min(0,dat[k]),sh=shade[k];
+  let R,G,B;
+   if(land){
     const snow=seasonSnow(k,lat,p);
     const rock=smooth(.25,.85,z/3200),wet=smooth(0,1,(m-.3)*2.2),earth=[mix(118,105,rock)-12*wet,mix(86,99,rock)-7*wet,mix(84,102,rock)-2*wet];
     let speck=1+(d-.5)*.66+.22*sh;
@@ -115,7 +147,6 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
     R=mix(earth[0]*speck,snowTone[0]*(1+.20*sh),snow);G=mix(earth[1]*speck,snowTone[1]*(1+.16*sh),snow);B=mix(earth[2]*speck,snowTone[2]*(1+.11*sh),snow);
    }else{
     const open=!isNorth[k]&&scores[k]<=limit;
-    if(open)visible+=weights[y];
     const coast=smooth(-2200,-60,z),blue=[mix(24,54,coast),mix(47,103,coast),mix(69,118,coast)];
     const waterNoise=.84+.28*d+.07*(m-.5);blue[0]*=waterNoise;blue[1]*=waterNoise;blue[2]*=waterNoise;
     let ice= isNorth[k]?1:open?0:1;
@@ -127,17 +158,17 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights})
     const decor=clamp(crack+edgeCool*(.18+.44*(1-d))+.20*smooth(.45,.78,m)*smooth(.4,.75,filament[k]),0,.46);
     R=mix(blue[0],mix(packed[0],111,decor),ice);G=mix(blue[1],mix(packed[1],157,decor),ice);B=mix(blue[2],mix(packed[2],175,decor),ice);
    }
-   const thresh=.49+.018*smooth(55,88,ab)+(isLand[k]?.025:0)-(!isLand[k]&&scores[k]<=limit?.025:0);
-   const clouds=.87*smooth(thresh,thresh+.16,cloudField[k]);cloudAlpha[k]=clouds;cloudCount+=clouds*weights[y];
-   buf[q]=clamp(R,0,255);buf[q+1]=clamp(G,0,255);buf[q+2]=clamp(B,0,255);buf[q+3]=255;
-  }}
-  if(cloudMode){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=y*W+x,q=4*k,c=cloudAlpha[k],shadow=cloudAlpha[Math.max(0,y-2)*W+(x+W-4)%W]*(1-c)*.14;
-   const cR=239+12*detail[k],cG=243+8*detail[k],cB=247+5*detail[k];
-   buf[q]=mix(buf[q]*(1-shadow),cR,c);buf[q+1]=mix(buf[q+1]*(1-shadow),cG,c);buf[q+2]=mix(buf[q+2]*(1-shadow),cB,c);
-  }}
-  return {visible,cloudCount,phase:p,cloudAlpha};
+  if(cloudMode){
+   const x=k%W,y=Math.floor(k/W),above=Math.max(0,y-2)*W+(x+W-4)%W;
+   const cloud=cloudAt(k,lat,limit),shadow=cloudAt(above,lats[Math.max(0,y-2)],limit)*(1-cloud)*.14;
+   R=mix(R*(1-shadow),239+12*d,cloud);
+   G=mix(G*(1-shadow),243+8*d,cloud);
+   B=mix(B*(1-shadow),247+5*d,cloud);
+  }
+  return [clamp(R,0,255),clamp(G,0,255),clamp(B,0,255)];
  }
- return {relief,cover,optical,cryosphere,height:dat,hazard,warm,glaciers,range:[min,max],meanLand:sumLand/landCount};
+
+ return {relief,cover,optical,cryosphere,cryosphereStats,height:dat,hazard,warm,glaciers,range:[min,max],meanLand:sumLand/landCount};
 }
 return {create};
 })();

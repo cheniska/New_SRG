@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "earthRadiusKm": 6371,
+  "minKmPerPixel": 0.5,
   "planets": {
     "borea": {
       "name": "Борея",
@@ -25,6 +26,7 @@
       ],
       "geography": {
         "coast": "polygons",
+        "modelWidth": 3072,
         "maps": {
           "G01": [
             "geography"
@@ -78,6 +80,7 @@
       },
       "geography": {
         "coast": "elevation_zero",
+        "modelWidth": 3072,
         "maps": {
           "G01": [
             "geography"
@@ -138,6 +141,7 @@
       },
       "geography": {
         "coast": "polygons",
+        "modelWidth": 3072,
         "maps": {
           "G01": [
             "geography"

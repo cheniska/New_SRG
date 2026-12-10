@@ -29,6 +29,7 @@ globalThis.AtlasPlanet=(()=>{
     return {
       ...profile,
       radiusKm,
+      minKmPerPixel: profile.minKmPerPixel ?? catalogue.minKmPerPixel ?? 0.5,
       arcKm: degrees=>radiusKm*degrees*radians,
       tectonicLabel: 'Возраст ≈ '+number.format(profile.ageGyr)+' млрд лет · радиус ≈ '+
         number.format(Math.round(radiusKm))+' км',

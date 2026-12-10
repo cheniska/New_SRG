@@ -1,7 +1,7 @@
 /* Shared reference geometry and screen rasterization for physical maps. */
 'use strict';
 globalThis.AtlasGeography=(()=>{
-  const radians=Math.PI/180, turn=2*Math.PI;
+  const radians=Math.PI/180;
   const wrap=lon=>lon-360*Math.floor((lon+180)/360);
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
@@ -18,7 +18,7 @@ globalThis.AtlasGeography=(()=>{
         const u=(x-cx)/radius,v=(cy-y)/radius,d=1-u*u-v*v;
         if(d<=0)return null;
         const z=Math.sqrt(d);
-        return [wrap(longitude+Math.atan2(u,z*cos-v*sin)/radians),Math.asin(clamp(v*cos+z*sin,-1,1))/radians];
+        return [wrap(longitude+Math.atan2(u,z*cos-v*sin)/radians),Math.asin(clamp(v*cos+z*sin,-1,1))/radians,z];
       }
     };
   }
@@ -54,6 +54,13 @@ globalThis.AtlasGeography=(()=>{
     }
     let previous=null;
     function segment(a,b,depth=0) {
+      const bounds=view.bounds;
+      if(bounds&&view.radius){
+        const span=(Math.abs(b.lon-a.lon)+Math.abs(b.lat-a.lat))*radians;
+        const margin=view.radius*span;
+        if(a.z < -span||a.x < bounds[0]-margin||a.x > bounds[1]+margin||
+            a.y < bounds[2]-margin||a.y > bounds[3]+margin){previous=null;return;}
+      }
       const m=midpoint(a,b);
       const error=Math.hypot(m.x-(a.x+b.x)/2,m.y-(a.y+b.y)/2);
       if(depth<15&&(Math.abs(b.lon-a.lon)>4||Math.abs(b.lat-a.lat)>4||
@@ -120,6 +127,38 @@ globalThis.AtlasGeography=(()=>{
     return lines;
   }
 
+  // Prepare the world polygons once. Frame sampling only inspects edges in
+  // the latitude band of the point being displayed.
+  function polygonClassifier(rings) {
+    const bands=64,items=rings.map(points=>{
+      const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
+      const left=Math.min(...xs),right=Math.max(...xs),bottom=Math.min(...ys),top=Math.max(...ys);
+      const step=(top-bottom)/bands||1,buckets=Array.from({length:bands},()=>[]);
+      for(let i=0,j=points.length-1;i<points.length;j=i++){
+        const [ax,ay]=points[j],[bx,by]=points[i];
+        if(ay===by)continue;
+        const low=Math.min(ay,by),high=Math.max(ay,by);
+        const first=clamp(Math.floor((low-bottom)/step),0,bands-1);
+        const last=clamp(Math.floor((high-bottom)/step),0,bands-1);
+        const edge={ax,ay,slope:(bx-ax)/(by-ay),low,high};
+        for(let band=first;band<=last;band++)buckets[band].push(edge);
+      }
+      return {left,right,bottom,top,step,buckets};
+    });
+    return (x,y)=>{
+      for(const {left,right,bottom,top,step,buckets} of items){
+        if(x<left||x>right||y<bottom||y>=top)continue;
+        const band=clamp(Math.floor((y-bottom)/step),0,bands-1);
+        let inside=false;
+        for(const edge of buckets[band]){
+          if(y>=edge.low&&y<edge.high&&x<edge.ax+(y-edge.ay)*edge.slope)inside=!inside;
+        }
+        if(inside)return true;
+      }
+      return false;
+    };
+  }
+
   function polygonFill(rings,view,ratio) {
     const path=new Path2D(),tolerance=.4/ratio,radius=view.radius??0;
     for(const ring of rings){
@@ -183,6 +222,35 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
+  // Categories follow the sign of the surface, even where an interpolation
+  // triangle crosses sea level. The lookup stays within that same triangle.
+  function surfaceCell(heights,width,height) {
+    return (lon,lat,z)=>{
+      const x=(wrap(lon)+180)*width/360-.5;
+      const y=clamp((90-lat)*height/180-.5,0,height-1);
+      const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy;
+      const left=(ix+width)%width,right=(ix+1)%width;
+      const top=iy*width,bottom=Math.min(iy+1,height-1)*width;
+      const lower=u+v>1;
+      const a=lower?bottom+right:top+left,b=top+right,c=bottom+left;
+      const wb=lower?1-v:u,wc=lower?1-u:v,wa=1-wb-wc;
+      const dry=z>=0;
+      let best=-1,weight=-1;
+      if((heights[a]>=0)===dry){best=a;weight=wa;}
+      if((heights[b]>=0)===dry&&wb>weight){best=b;weight=wb;}
+      if((heights[c]>=0)===dry&&wc>weight)best=c;
+      return best===-1?a:best;
+    };
+  }
+
+  function zoomLimit(radiusKm,baseRadius,ratio,minKmPerPixel){
+    return radiusKm/(baseRadius*ratio*minKmPerPixel);
+  }
+
+  function scaleLabel(km){
+    return (km<1?Math.round(km*1000)+' м':km.toFixed(1)+' км')+'/пиксель в центре';
+  }
+
   function create(profile,input) {
     const settings=profile.geography;
     const mapIds=new Map();
@@ -206,34 +274,17 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
-  function stroke(ctx,points,view,style,ratio=1) {
+  function strokeBatch(ctx,lines,view,style,ratio=1) {
     const path=new Path2D();
-    trace(points,view,ratio,path,style.closed);
+    for(const points of lines)trace(points,view,ratio,path,style.closed);
     ctx.strokeStyle=style.color;
     ctx.lineWidth=style.width;
     ctx.setLineDash(style.dash??[]);
     ctx.stroke(path);
   }
 
-  // Sample an indexed mesh in geographic coordinates. Continuous color fields
-  // interpolate vertex attributes inside a triangle. Classes cover cell faces.
-  function field(colors,width,height,{continuous=false,equalArea=false}={}) {
-    return (lon,lat,out,index)=>{
-      const x=(wrap(lon)+180)*width/360;
-      const y=(equalArea?(1-Math.sin(lat*radians))/2:(90-lat)/180)*height;
-      if(!continuous){
-        const i=(clamp(Math.floor(y),0,height-1)*width+Math.floor(x)%width)*4;
-        out[index]=colors[i];out[index+1]=colors[i+1];out[index+2]=colors[i+2];
-        return;
-      }
-      const fx=x-.5,fy=clamp(y-.5,0,height-1),ix=Math.floor(fx),iy=Math.floor(fy);
-      const dx=fx-ix,dy=fy-iy,left=(ix+width)%width,right=(ix+1)%width;
-      const top=iy*width,bottom=Math.min(iy+1,height-1)*width;
-      const lower=dx+dy>1;
-      const a=lower?(bottom+right)*4:(top+left)*4,b=(top+right)*4,c=(bottom+left)*4;
-      const wb=lower?1-dy:dx,wc=lower?1-dx:dy,wa=1-wb-wc;
-      for(let t=0;t<3;t++)out[index+t]=colors[a+t]*wa+colors[b+t]*wb+colors[c+t]*wc;
-    };
+  function stroke(ctx,points,view,style,ratio=1){
+    strokeBatch(ctx,[points],view,style,ratio);
   }
 
   function raster(ctx,width,height,ratio,view,at) {
@@ -247,11 +298,21 @@ globalThis.AtlasGeography=(()=>{
         const position=view.lookup((x+.5)/ratio,(y+.5)/ratio);
         if(!position)continue;
         const k=(y*width+x)*4;
-        at(position[0],position[1],pixels,k);
+        at(position[0],position[1],pixels,k,position[2]??1);
         pixels[k+3]=255;
       }
     }
     ctx.putImageData(image,0,0);
+  }
+
+  function renderFrame(ctx,view,{ratio=1,sample,overlay}){
+    view.bounds=[-32,ctx.canvas.width/ratio+32,-32,ctx.canvas.height/ratio+32];
+    raster(ctx,ctx.canvas.width,ctx.canvas.height,ratio,view,sample);
+    if(!overlay)return;
+    ctx.save();
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    overlay(ctx,view);
+    ctx.restore();
   }
 
   function atmosphere(button,mode,changed) {
@@ -283,5 +344,5 @@ globalThis.AtlasGeography=(()=>{
     ctx.fillRect(cx-radius*1.065,cy-radius*1.065,radius*2.13,radius*2.13);
   }
 
-  return {create,globe,flat,stroke,polygonFill,field,raster,atmosphere,air};
+  return {create,globe,flat,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,surfaceCell,zoomLimit,scaleLabel,raster,renderFrame,atmosphere,air};
 })();

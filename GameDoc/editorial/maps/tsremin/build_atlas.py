@@ -200,7 +200,8 @@ for name, point in fine['estuaries'].items():
     })
 outlets = [cell_xy(i,columns) for i in fine['large_outlets']]
 payload = {
-    'planetProfile': {'planets':{'tsremin':PROFILE}, 'earthRadiusKm':CATALOGUE['earthRadiusKm']},
+    'planetProfile': {'planets':{'tsremin':PROFILE}, 'earthRadiusKm':CATALOGUE['earthRadiusKm'],
+                      'minKmPerPixel':CATALOGUE['minKmPerPixel']},
     'width':columns, 'height':rows, 'surface':pack(surface), 'basins':pack(fine['basin_num']),
     'regions': pack(regions),
     'regionNames': {code: list(region) for code, region in REGIONS.items()},
