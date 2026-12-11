@@ -71,6 +71,7 @@ __ATLAS_SCALES__
 __ATLAS_RIVERS__
 __ATLAS_PLANET__
 __ATLAS_GEOGRAPHY__
+__TSREMIN_NIGHT__
 </script>
 <script>
 'use strict';
@@ -139,12 +140,11 @@ const opticalLegend = {
   rings:['#beaa93','Кольца · условная геометрия','line'],
   city:['#a69788','Ткань застройки'],
   road:['#979289','Сухопутные связи','line'],
-  light:['#ffd18c','Условные огни поселений','dot'],
 };
 const unmappedLand = '#c9c4b5';
 const layers = {
   day: ['Дневной вид из космоса', 'Покров суши, поселения и дороги по модели 3290 года. Атмосфера и кольца включаются отдельно.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,coverUse.managed,opticalLegend.road]],
-  night: ['Ночной вид из космоса', 'Яркие огни показывают застройку. Тусклые межгородские коридоры и местные подъезды проявляются при приближении.', [opticalLegend.light,['#86654b','Слабые огни дорожных коридоров','line']]],
+  night: ['Ночной вид из космоса', 'Модель огней 3290 года выделяет порты, городские ядра и подъезды. На реках, в природных разрывах и между узлами свет слабее.', [['#fff4d6','Яркие городские и портовые узлы','dot'],['#ce9b66','Жилые районы и местные подъезды']]],
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
   relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 800 × 400.', AtlasScales.reliefLegend],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
@@ -274,7 +274,7 @@ function makeDetail() {
       color=wet?[20+27*shore,48+61*shore,75+57*shore]:
         cover.map((c,j)=>mix(c,[147,129,120][j],.7*rock)*(1+.3*shade+.24*grain+.3*macro+.27*foliage));
       const lake=!wet&&data.lakeClasses[sourceIndex(lon,lat)];
-      const use=wet||lake?0:night?urban(lon,lat,elevationAt):urban.landUse(lon,lat,elevationAt);
+      const use=day&&!wet&&!lake?urban.landUse(lon,lat,elevationAt):0;
       if(use>0&&!night){
         const material=[177+39*grain+26*foliage,162+41*grain+25*foliage,148+44*grain+22*foliage];
         const built=use>=.18?.80+.17*use:AtlasGeography.urbanOpacity(use);
@@ -297,7 +297,7 @@ function makeDetail() {
         const alpha=Math.max(0,Math.min(.92,(field-.48)*4));
         color=color.map((c,j)=>mix(c+[2,5,11][j],[239,235,229][j]+14*grain,alpha));
       }
-      if(night)color=AtlasGeography.urbanNight(color,use);
+      if(night)color=AtlasGeography.urbanNight(color,0);
     }
     const factor=key==='relief'?1+(wet?.12:.23)*shade:key==='night'?1:.72+.28*depth;
     for(let i=0;i<3;i++)pixel[k+i]=color[i]*factor;
@@ -500,7 +500,17 @@ function chartLine(points){
   return chartedLines.get(points);
 }
 let settlementGroups, settlementByPosition, settlementTiers, localSections, regionalSections;
-let opticalRoads, alternateRoads;
+let opticalRoads, alternateRoads, nightSites, nightLights;
+function nightLighting(layer){
+  if(layer!=='night')return undefined;
+  nightLights??=TsreminNight.build({
+    radiusKm:planet.radiusKm,sites:nightSites,shore:geography.rings,roads:opticalRoads,
+    rivers:riverCourses??=tsreminRivers(),
+    land:(lon,lat)=>isLandGeo(lon,lat)&&!data.lakeClasses[sourceIndex(lon,lat)],
+    coverage:(lon,lat)=>urban(lon,lat,elevationAt),
+  });
+  return nightLights;
+}
 function visibleSettlements(){
   const tier=byId('settlementTier').value;
   return tier==='all'?settlementGroups.all:settlementGroups[tier];
@@ -590,10 +600,10 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
   }
   const pixelsPerKm=(camera.radius??camera.width/(2*Math.PI))/planet.radiusKm;
   const cover=view.layer==='cover';
+  if(view.layer==='night')return;
   if(opticalKeys.has(view.layer)||cover){
-    const night=view.layer==='night';
     for(const [kind,paths] of Object.entries(opticalRoads)){
-      const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
+      const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind);
       if(style)AtlasGeography.strokeBatch(ctx,paths,camera,style,ratio);
     }
     if(!cover)return;
@@ -788,7 +798,7 @@ function draw() {
     frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
   }
   const globe=view.projection==='globe'?frame:null,camera=currentCamera();
-  AtlasGeography.renderFrame(globeContext,camera,{ratio,sample:mapSampler(view.layer),preview:motion.active(),antialiasCoast:true,night:view.layer==='night'});
+  AtlasGeography.renderFrame(globeContext,camera,{ratio,sample:mapSampler(view.layer),preview:motion.active(),antialiasCoast:true,lighting:nightLighting(view.layer)});
   const coast=optical?null:{shore:geography.shore(camera,ratio)};
   if(ringsVisible())drawRings(globeContext,camera,w,h);
   globeCanvas.dataset.renderer='geographic-mesh';
@@ -836,7 +846,7 @@ function downloadMap(viewport){
   const exportFrame=viewport?frame:{left:0,top:0,scale:1536/100};
   const project=viewport?projected:(x,y)=>flatProjection(exportFrame,x,y);
   const camera=viewport?currentCamera():AtlasGeography.flat(0,0,1536,768);
-  AtlasGeography.renderFrame(painter,camera,{ratio:scale,sample:mapSampler(layer),antialiasCoast:true,night:layer==='night'});
+  AtlasGeography.renderFrame(painter,camera,{ratio:scale,sample:mapSampler(layer),antialiasCoast:true,lighting:nightLighting(layer)});
   painter.setTransform(scale,0,0,scale,0,0);
   if(viewport&&ringsVisible())drawRings(painter,camera,out.width/scale,out.height/scale);
   const coast=opticalKeys.has(layer)?null:{shore:geography.shore(camera,scale)};
@@ -1311,12 +1321,13 @@ async function start() {
     rural:localSections.rural,
   };
   alternateRoads=[...model.majorCities,...model.mediumCities].flatMap(site=>site.backup?.vector??[]);
-  urban=AtlasGeography.urbanFabric(planet.radiusKm,settlementGroups.all.map(site=>{
+  nightSites=settlementGroups.all.map(site=>{
     const [lon,lat]=coastPoint([site.x,site.y]);
     const sections=[...(corridors.get(site.id)??[]),...(site.primary?.vector??[]),...roadSections(site)];
     const headings=AtlasGeography.roadHeadings(planet.radiusKm,lon,lat,sections);
-    return {lon,lat,headings,population:site.population,height:elevationAt(lon,lat)};
-  }));
+    return {lon,lat,headings,population:site.population,height:elevationAt(lon,lat),profile:site.profile,name:site.name};
+  });
+  urban=AtlasGeography.urbanFabric(planet.radiusKm,nightSites);
   const search=new URLSearchParams(location.search),requestedView=search.get('view');
   const legacy=Object.hasOwn(legacySettlementViews,requestedView)?legacySettlementViews[requestedView]:null;
   const requested=legacy?'settlements':legacyWaterViews.has(requestedView)?'hydrology':AtlasGeography.opticalView(requestedView);

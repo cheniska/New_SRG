@@ -492,9 +492,8 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
-  function roadClearance(radiusKm,groups){
+  function roadClearance(radiusKm,groups,halfWidth={trunk:.42,regional:.27,local:.145,rural:.08}){
     const degree=radiusKm*radians,bands=1440,step=360/bands,tiles=new Map();
-    const halfWidth={trunk:.42,regional:.27,local:.145,rural:.08};
     for(const [kind,lines] of Object.entries(groups)){
       const width=halfWidth[kind];
       for(const line of lines)for(let i=1;i<line.length;i++){
@@ -734,13 +733,56 @@ globalThis.AtlasGeography=(()=>{
     }
   }
 
-  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false,night=false) {
+  const radianceFrames=new WeakMap();
+  function lightingFrame(ctx,width,height,ratio,view,source,preview){
+    const size=width*height;
+    let field=radianceFrames.get(ctx);
+    if(field?.length!==size){field=new Float32Array(size);radianceFrames.set(ctx,field);}
+    else field.fill(0);
+    const km=source.radiusKm/((view.radius??view.width/(2*Math.PI))*ratio);
+    const grid=preview||km<1.6?1:km<10?2:3;
+    const point=[];
+    function sample(x,y,lon,lat){
+      if(!source.near(lon,lat))return 0;
+      if(grid===1)return source.sample(lon,lat);
+      let light=0;
+      for(let j=0;j<grid;j++)for(let i=0;i<grid;i++){
+        if(view.lookup((x+(i+.5)/grid)/ratio,(y+(j+.5)/grid)/ratio,point)){
+          light+=source.sample(point[0],point[1]);
+        }
+      }
+      return light/(grid*grid);
+    }
+    const reach=clamp(Math.round(1.7/km),1,4);
+    function apply(pixels,left,right,top,bottom){
+      for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+        const i=y*width+x,k=i*4;
+        if(!pixels[k+3])continue;
+        const a=x-reach>=left?field[i-reach]:0,b=x+reach<right?field[i+reach]:0;
+        const c=y-reach>=top?field[i-reach*width]:0,d=y+reach<bottom?field[i+reach*width]:0;
+        const glow=(a+b+c+d)*.104;
+        const light=field[i]+glow;
+        if(light<=0)continue;
+        const exposure=1-Math.exp(-2.04*light);
+        // Keep faint light warm while the strongest transport and port lights
+        // approach white. Colours are mapped only after area integration.
+        const white=clamp((exposure-.35)/.56,0,1);
+        pixels[k]+=(255-pixels[k])*exposure;
+        pixels[k+1]+=(241-pixels[k+1])*exposure*(.76+.22*white);
+        pixels[k+2]+=(224-pixels[k+2])*exposure*(.54+.43*white);
+      }
+    }
+    return {field,sample,apply};
+  }
+
+  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false,night=false,source,preview=false) {
     let image=frames.get(ctx);
     if(!image||image.width!==width||image.height!==height){
       image=ctx.createImageData(width,height);
       frames.set(ctx,image);
     }
     const pixels=image.data,point=[];
+    const light=source&&lightingFrame(ctx,width,height,ratio,view,source,preview);
     let shore;
     if(antialiasCoast){
       shore=coastMasks.get(ctx);
@@ -759,6 +801,7 @@ globalThis.AtlasGeography=(()=>{
         }
         const land=at(point[0],point[1],pixels,k,point[2]);
         if(shore&&typeof land==='boolean')shore[k/4]=land?2:1;
+        if(light)light.field[k/4]=light.sample(x,y,point[0],point[1]);
         pixels[k+3]=255;
       }
     }
@@ -790,11 +833,12 @@ globalThis.AtlasGeography=(()=>{
         pixels.fill(0,start+right*4,start+width*4);
       }
     }
-    if(night)diffuseCityLight(ctx,pixels,width,height,left,right,top,bottom);
+    if(light)light.apply(pixels,left,right,top,bottom);
+    else if(night)diffuseCityLight(ctx,pixels,width,height,left,right,top,bottom);
     ctx.putImageData(image,0,0);
   }
 
-  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false,night=false}){
+  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false,night=false,lighting}){
     const {width,height}=ctx.canvas;
     viewport(view,width/ratio,height/ratio);
     if(preview){
@@ -805,13 +849,13 @@ globalThis.AtlasGeography=(()=>{
       }
       const reduced=ratio*.48,w=Math.ceil(width*.48),h=Math.ceil(height*.48);
       if(small.canvas.width!==w||small.canvas.height!==h){small.canvas.width=w;small.canvas.height=h;}
-      raster(small,w,h,reduced,view,sample);
+      raster(small,w,h,reduced,view,sample,false,false,lighting,true);
       ctx.save();
       ctx.resetTransform();
       ctx.clearRect(0,0,width,height);
       ctx.drawImage(small.canvas,0,0,width,height);
       ctx.restore();
-    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast,night);
+    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast,night,lighting);
     if(!overlay)return;
     ctx.save();
     ctx.setTransform(ratio,0,0,ratio,0,0);

@@ -936,9 +936,8 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
-  function roadClearance(radiusKm,groups){
+  function roadClearance(radiusKm,groups,halfWidth={trunk:.42,regional:.27,local:.145,rural:.08}){
     const degree=radiusKm*radians,bands=1440,step=360/bands,tiles=new Map();
-    const halfWidth={trunk:.42,regional:.27,local:.145,rural:.08};
     for(const [kind,lines] of Object.entries(groups)){
       const width=halfWidth[kind];
       for(const line of lines)for(let i=1;i<line.length;i++){
@@ -1178,13 +1177,56 @@ globalThis.AtlasGeography=(()=>{
     }
   }
 
-  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false,night=false) {
+  const radianceFrames=new WeakMap();
+  function lightingFrame(ctx,width,height,ratio,view,source,preview){
+    const size=width*height;
+    let field=radianceFrames.get(ctx);
+    if(field?.length!==size){field=new Float32Array(size);radianceFrames.set(ctx,field);}
+    else field.fill(0);
+    const km=source.radiusKm/((view.radius??view.width/(2*Math.PI))*ratio);
+    const grid=preview||km<1.6?1:km<10?2:3;
+    const point=[];
+    function sample(x,y,lon,lat){
+      if(!source.near(lon,lat))return 0;
+      if(grid===1)return source.sample(lon,lat);
+      let light=0;
+      for(let j=0;j<grid;j++)for(let i=0;i<grid;i++){
+        if(view.lookup((x+(i+.5)/grid)/ratio,(y+(j+.5)/grid)/ratio,point)){
+          light+=source.sample(point[0],point[1]);
+        }
+      }
+      return light/(grid*grid);
+    }
+    const reach=clamp(Math.round(1.7/km),1,4);
+    function apply(pixels,left,right,top,bottom){
+      for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+        const i=y*width+x,k=i*4;
+        if(!pixels[k+3])continue;
+        const a=x-reach>=left?field[i-reach]:0,b=x+reach<right?field[i+reach]:0;
+        const c=y-reach>=top?field[i-reach*width]:0,d=y+reach<bottom?field[i+reach*width]:0;
+        const glow=(a+b+c+d)*.104;
+        const light=field[i]+glow;
+        if(light<=0)continue;
+        const exposure=1-Math.exp(-2.04*light);
+        // Keep faint light warm while the strongest transport and port lights
+        // approach white. Colours are mapped only after area integration.
+        const white=clamp((exposure-.35)/.56,0,1);
+        pixels[k]+=(255-pixels[k])*exposure;
+        pixels[k+1]+=(241-pixels[k+1])*exposure*(.76+.22*white);
+        pixels[k+2]+=(224-pixels[k+2])*exposure*(.54+.43*white);
+      }
+    }
+    return {field,sample,apply};
+  }
+
+  function raster(ctx,width,height,ratio,view,at,antialiasCoast=false,night=false,source,preview=false) {
     let image=frames.get(ctx);
     if(!image||image.width!==width||image.height!==height){
       image=ctx.createImageData(width,height);
       frames.set(ctx,image);
     }
     const pixels=image.data,point=[];
+    const light=source&&lightingFrame(ctx,width,height,ratio,view,source,preview);
     let shore;
     if(antialiasCoast){
       shore=coastMasks.get(ctx);
@@ -1203,6 +1245,7 @@ globalThis.AtlasGeography=(()=>{
         }
         const land=at(point[0],point[1],pixels,k,point[2]);
         if(shore&&typeof land==='boolean')shore[k/4]=land?2:1;
+        if(light)light.field[k/4]=light.sample(x,y,point[0],point[1]);
         pixels[k+3]=255;
       }
     }
@@ -1234,11 +1277,12 @@ globalThis.AtlasGeography=(()=>{
         pixels.fill(0,start+right*4,start+width*4);
       }
     }
-    if(night)diffuseCityLight(ctx,pixels,width,height,left,right,top,bottom);
+    if(light)light.apply(pixels,left,right,top,bottom);
+    else if(night)diffuseCityLight(ctx,pixels,width,height,left,right,top,bottom);
     ctx.putImageData(image,0,0);
   }
 
-  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false,night=false}){
+  function renderFrame(ctx,view,{ratio=1,sample,overlay,preview=false,antialiasCoast=false,night=false,lighting}){
     const {width,height}=ctx.canvas;
     viewport(view,width/ratio,height/ratio);
     if(preview){
@@ -1249,13 +1293,13 @@ globalThis.AtlasGeography=(()=>{
       }
       const reduced=ratio*.48,w=Math.ceil(width*.48),h=Math.ceil(height*.48);
       if(small.canvas.width!==w||small.canvas.height!==h){small.canvas.width=w;small.canvas.height=h;}
-      raster(small,w,h,reduced,view,sample);
+      raster(small,w,h,reduced,view,sample,false,false,lighting,true);
       ctx.save();
       ctx.resetTransform();
       ctx.clearRect(0,0,width,height);
       ctx.drawImage(small.canvas,0,0,width,height);
       ctx.restore();
-    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast,night);
+    }else raster(ctx,width,height,ratio,view,sample,antialiasCoast,night,lighting);
     if(!overlay)return;
     ctx.save();
     ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -1317,6 +1361,169 @@ globalThis.AtlasGeography=(()=>{
   }
 
   return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
+})();
+
+'use strict';
+
+const TsreminNight = (() => {
+  const rad=Math.PI/180;
+  const tau=Math.PI*2;
+  const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+  const wrap=lon=>((lon+180)%360+360)%360-180;
+  const smooth=(low,high,value)=>{
+    const t=clamp((value-low)/(high-low),0,1);
+    return t*t*(3-2*t);
+  };
+  function noise(x,y,seed){
+    const left=Math.floor(x),top=Math.floor(y);
+    const u=smooth(0,1,x-left),v=smooth(0,1,y-top);
+    function hash(i,j){
+      let h=Math.imul(i,1597334677)^Math.imul(j,3812015801)^seed;
+      h=Math.imul(h^(h>>>16),2246822519);
+      return (h>>>0)/4294967296;
+    }
+    const a=hash(left,top)*(1-u)+hash(left+1,top)*u;
+    const b=hash(left,top+1)*(1-u)+hash(left+1,top+1)*u;
+    return a*(1-v)+b*v;
+  }
+
+  function build({radiusKm,sites,shore,rivers,roads,coverage,land}){
+    const degree=radiusKm*rad,step=1,bands=360,rows=180,bins=new Map();
+    const majorWater=rivers.filter(course=>course.major||course.banks);
+    const water=AtlasGeography.roadClearance(radiusKm,
+      {river:majorWater.map(course=>course.points)},{river:1.55});
+    const roadsAt=AtlasGeography.roadClearance(radiusKm,roads,
+      {trunk:.58,regional:.40,local:.23,rural:.11});
+    const coastPoints=shore.flat(),riverPoints=majorWater.flatMap(course=>course.points);
+
+    function register(site){
+      const latReach=site.reach/degree;
+      const lonReach=latReach/site.metric;
+      const col=(wrap(site.lon)+180)/step,row=(site.lat+90)/step;
+      for(let y=Math.max(0,Math.floor(row-latReach));y<=Math.min(rows-1,Math.floor(row+latReach));y++){
+        const start=Math.floor(col-lonReach),end=Math.min(start+bands-1,Math.floor(col+lonReach));
+        for(let x=start;x<=end;x++){
+          const key=y*bands+(x%bands+bands)%bands;
+          if(!bins.has(key))bins.set(key,[]);
+          bins.get(key).push(site);
+        }
+      }
+    }
+
+    for(const input of sites){
+      const {lon,lat,population,headings,profile,name}=input;
+      if(!(population>0))continue;
+      const radius=Math.sqrt(population/(Math.PI*2200));
+      const metric=Math.max(.04,Math.cos(lat*rad));
+      const seed=Math.round(Math.sin(lon*12.934+lat*3.724)*0x7fffffff);
+      const angle=headings[0]??seed/0x7fffffff*Math.PI;
+      const nodes=[];
+      const local=([x,y])=>[wrap(x-lon)*degree*metric,(y-lat)*degree];
+      function add(x,y,width,length,heading,strength){
+        nodes.push({x,y,width,length,cos:Math.cos(heading),sin:Math.sin(heading),strength});
+      }
+      add(0,0,radius*.14,radius*.23,angle,2.1);
+      if(radius>4){
+        const bearings=headings.length?headings:[angle];
+        for(let i=0;i<Math.min(5,bearings.length);i++){
+          const a=bearings[i],distance=radius*(.37+(i%3)*.14);
+          add(distance*Math.cos(a),distance*Math.sin(a),radius*.08,radius*.17,a,1.30-(i%3)*.13);
+          if(radius>13){
+            add(distance*1.65*Math.cos(a),distance*1.65*Math.sin(a),radius*.067,radius*.115,a,.85);
+          }
+        }
+      }
+
+      // Working lighting profiles use the mapped shore and watercourses.
+      // River-side lighting extends inland from ports whose atlas role is estuarine.
+      if(profile==='coastal'&&radius>14){
+        const estuary=name.toLowerCase().includes('устьев');
+        const edges=estuary?riverPoints:coastPoints;
+        const nearby=[];
+        for(let i=1;i<edges.length-1;i++){
+          const point=edges[i];
+          if(Math.abs(point[1]-lat)*degree>radius*1.48)continue;
+          const [x,y]=local(point),distance=Math.hypot(x,y);
+          if(distance>radius*1.48)continue;
+          const [u,v]=local(edges[i+1]),[a,b]=local(edges[i-1]);
+          if(Math.hypot(u-a,v-b)>12)continue;
+          const bearing=Math.atan2(v-b,u-a);
+          nearby.push({x,y,bearing,distance});
+        }
+        nearby.sort((a,b)=>a.distance-b.distance);
+        const used=[];
+        for(const candidate of nearby){
+          const {x,y,bearing}=candidate;
+          if(used.some(p=>Math.hypot(p.x-x,p.y-y)<radius*.29))continue;
+          let added=false;
+          const verge=radius*(estuary?.068:.12);
+          for(const side of [-1,1]){
+            const u=x-side*verge*Math.sin(bearing),v=y+side*verge*Math.cos(bearing);
+            const longitude=wrap(lon+u/(degree*metric)),latitude=lat+v/degree;
+            if(!land(longitude,latitude)||coverage(longitude,latitude)<.06)continue;
+            add(u,v,radius*(estuary?.046:.074),radius*(estuary?.16:.13),bearing,estuary?2.45:3.0);
+            added=true;
+          }
+          if(added)used.push(candidate);
+          if(used.length>=4)break;
+        }
+      }
+      register({lon,lat,metric,seed,nodes,radius,reach:radius*2.35+2});
+    }
+
+    function key(lon,lat){
+      return clamp(Math.floor((lat+90)/step),0,rows-1)*bands+
+        Math.floor((wrap(lon)+180)/step);
+    }
+
+    // One tile of padding catches sub-samples that straddle a populated tile.
+    const nearby=new Set();
+    for(const index of bins.keys()){
+      const x=index%bands,y=Math.floor(index/bands);
+      for(let j=Math.max(0,y-1);j<=Math.min(rows-1,y+1);j++){
+        for(let i=x-1;i<=x+1;i++)nearby.add(j*bands+(i+bands)%bands);
+      }
+    }
+    function sample(lon,lat){
+      const candidates=bins.get(key(lon,lat));
+      if(!candidates||!land(lon,lat))return 0;
+      const built=coverage(lon,lat);
+      let residential=0,centres=0,approach=0;
+      for(const site of candidates){
+        const x=wrap(lon-site.lon)*degree*site.metric,y=(lat-site.lat)*degree;
+        const distance=Math.hypot(x,y);
+        if(distance>site.reach)continue;
+        if(site.radius>2){
+          const access=1-smooth(site.radius*.88,site.radius*2.15,distance);
+          approach=Math.max(approach,access*noise(x/7,y/7,site.seed^19937));
+        }
+        if(built<=0)continue;
+        const fine=site.radius>4;
+        const scale=fine?1:Math.max(.35,site.radius*.5);
+        const set=noise(x/(4.7*scale),y/(5.4*scale),site.seed);
+        const block=noise(x/(.87*scale)+set*.8,y/(1.05*scale),site.seed^971623);
+        const proximity=1-smooth(site.radius*.63,site.radius*2.2,distance);
+        const parcels=smooth(.23,.89,set*.57+block*.43);
+        residential=Math.max(residential,proximity*(.09+.81*parcels));
+        for(const node of site.nodes){
+          const dx=x-node.x,dy=y-node.y;
+          const along=(dx*node.cos+dy*node.sin)/node.length;
+          const across=(-dx*node.sin+dy*node.cos)/node.width;
+          const t=along*along+across*across;
+          if(t>7)continue;
+          centres=Math.max(centres,node.strength*Math.exp(-t)*(.34+.99*block));
+        }
+      }
+      if(!built&&approach<.10)return 0;
+      const river=water(lon,lat);
+      const parcels=smooth(.04,.51,built);
+      const traffic=roadsAt(lon,lat)*(.43*approach+.27*residential);
+      return (parcels*(residential+centres)+traffic)*(1-.98*river);
+    }
+
+    return {radiusKm,sample,near:(lon,lat)=>nearby.has(key(lon,lat))};
+  }
+  return {build};
 })();
 
 </script>
@@ -1387,12 +1594,11 @@ const opticalLegend = {
   rings:['#beaa93','Кольца · условная геометрия','line'],
   city:['#a69788','Ткань застройки'],
   road:['#979289','Сухопутные связи','line'],
-  light:['#ffd18c','Условные огни поселений','dot'],
 };
 const unmappedLand = '#c9c4b5';
 const layers = {
   day: ['Дневной вид из космоса', 'Покров суши, поселения и дороги по модели 3290 года. Атмосфера и кольца включаются отдельно.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,coverUse.managed,opticalLegend.road]],
-  night: ['Ночной вид из космоса', 'Яркие огни показывают застройку. Тусклые межгородские коридоры и местные подъезды проявляются при приближении.', [opticalLegend.light,['#86654b','Слабые огни дорожных коридоров','line']]],
+  night: ['Ночной вид из космоса', 'Модель огней 3290 года выделяет порты, городские ядра и подъезды. На реках, в природных разрывах и между узлами свет слабее.', [['#fff4d6','Яркие городские и портовые узлы','dot'],['#ce9b66','Жилые районы и местные подъезды']]],
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
   relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 800 × 400.', AtlasScales.reliefLegend],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
@@ -1522,7 +1728,7 @@ function makeDetail() {
       color=wet?[20+27*shore,48+61*shore,75+57*shore]:
         cover.map((c,j)=>mix(c,[147,129,120][j],.7*rock)*(1+.3*shade+.24*grain+.3*macro+.27*foliage));
       const lake=!wet&&data.lakeClasses[sourceIndex(lon,lat)];
-      const use=wet||lake?0:night?urban(lon,lat,elevationAt):urban.landUse(lon,lat,elevationAt);
+      const use=day&&!wet&&!lake?urban.landUse(lon,lat,elevationAt):0;
       if(use>0&&!night){
         const material=[177+39*grain+26*foliage,162+41*grain+25*foliage,148+44*grain+22*foliage];
         const built=use>=.18?.80+.17*use:AtlasGeography.urbanOpacity(use);
@@ -1545,7 +1751,7 @@ function makeDetail() {
         const alpha=Math.max(0,Math.min(.92,(field-.48)*4));
         color=color.map((c,j)=>mix(c+[2,5,11][j],[239,235,229][j]+14*grain,alpha));
       }
-      if(night)color=AtlasGeography.urbanNight(color,use);
+      if(night)color=AtlasGeography.urbanNight(color,0);
     }
     const factor=key==='relief'?1+(wet?.12:.23)*shade:key==='night'?1:.72+.28*depth;
     for(let i=0;i<3;i++)pixel[k+i]=color[i]*factor;
@@ -1748,7 +1954,17 @@ function chartLine(points){
   return chartedLines.get(points);
 }
 let settlementGroups, settlementByPosition, settlementTiers, localSections, regionalSections;
-let opticalRoads, alternateRoads;
+let opticalRoads, alternateRoads, nightSites, nightLights;
+function nightLighting(layer){
+  if(layer!=='night')return undefined;
+  nightLights??=TsreminNight.build({
+    radiusKm:planet.radiusKm,sites:nightSites,shore:geography.rings,roads:opticalRoads,
+    rivers:riverCourses??=tsreminRivers(),
+    land:(lon,lat)=>isLandGeo(lon,lat)&&!data.lakeClasses[sourceIndex(lon,lat)],
+    coverage:(lon,lat)=>urban(lon,lat,elevationAt),
+  });
+  return nightLights;
+}
 function visibleSettlements(){
   const tier=byId('settlementTier').value;
   return tier==='all'?settlementGroups.all:settlementGroups[tier];
@@ -1838,10 +2054,10 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
   }
   const pixelsPerKm=(camera.radius??camera.width/(2*Math.PI))/planet.radiusKm;
   const cover=view.layer==='cover';
+  if(view.layer==='night')return;
   if(opticalKeys.has(view.layer)||cover){
-    const night=view.layer==='night';
     for(const [kind,paths] of Object.entries(opticalRoads)){
-      const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
+      const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind);
       if(style)AtlasGeography.strokeBatch(ctx,paths,camera,style,ratio);
     }
     if(!cover)return;
@@ -2036,7 +2252,7 @@ function draw() {
     frame={scale,left:(w-100*scale)/2+view.x,top:(h-50*scale)/2+view.y};
   }
   const globe=view.projection==='globe'?frame:null,camera=currentCamera();
-  AtlasGeography.renderFrame(globeContext,camera,{ratio,sample:mapSampler(view.layer),preview:motion.active(),antialiasCoast:true,night:view.layer==='night'});
+  AtlasGeography.renderFrame(globeContext,camera,{ratio,sample:mapSampler(view.layer),preview:motion.active(),antialiasCoast:true,lighting:nightLighting(view.layer)});
   const coast=optical?null:{shore:geography.shore(camera,ratio)};
   if(ringsVisible())drawRings(globeContext,camera,w,h);
   globeCanvas.dataset.renderer='geographic-mesh';
@@ -2084,7 +2300,7 @@ function downloadMap(viewport){
   const exportFrame=viewport?frame:{left:0,top:0,scale:1536/100};
   const project=viewport?projected:(x,y)=>flatProjection(exportFrame,x,y);
   const camera=viewport?currentCamera():AtlasGeography.flat(0,0,1536,768);
-  AtlasGeography.renderFrame(painter,camera,{ratio:scale,sample:mapSampler(layer),antialiasCoast:true,night:layer==='night'});
+  AtlasGeography.renderFrame(painter,camera,{ratio:scale,sample:mapSampler(layer),antialiasCoast:true,lighting:nightLighting(layer)});
   painter.setTransform(scale,0,0,scale,0,0);
   if(viewport&&ringsVisible())drawRings(painter,camera,out.width/scale,out.height/scale);
   const coast=opticalKeys.has(layer)?null:{shore:geography.shore(camera,scale)};
@@ -2559,12 +2775,13 @@ async function start() {
     rural:localSections.rural,
   };
   alternateRoads=[...model.majorCities,...model.mediumCities].flatMap(site=>site.backup?.vector??[]);
-  urban=AtlasGeography.urbanFabric(planet.radiusKm,settlementGroups.all.map(site=>{
+  nightSites=settlementGroups.all.map(site=>{
     const [lon,lat]=coastPoint([site.x,site.y]);
     const sections=[...(corridors.get(site.id)??[]),...(site.primary?.vector??[]),...roadSections(site)];
     const headings=AtlasGeography.roadHeadings(planet.radiusKm,lon,lat,sections);
-    return {lon,lat,headings,population:site.population,height:elevationAt(lon,lat)};
-  }));
+    return {lon,lat,headings,population:site.population,height:elevationAt(lon,lat),profile:site.profile,name:site.name};
+  });
+  urban=AtlasGeography.urbanFabric(planet.radiusKm,nightSites);
   const search=new URLSearchParams(location.search),requestedView=search.get('view');
   const legacy=Object.hasOwn(legacySettlementViews,requestedView)?legacySettlementViews[requestedView]:null;
   const requested=legacy?'settlements':legacyWaterViews.has(requestedView)?'hydrology':AtlasGeography.opticalView(requestedView);
