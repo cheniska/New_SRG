@@ -22,6 +22,24 @@ const TsreminNight = (() => {
     return a*(1-v)+b*v;
   }
 
+  function drawRoads(ctx,roads,camera,pixelsPerKm,ratio){
+    const zoom=smooth(.04,1,pixelsPerKm);
+    const regional=smooth(.075,.35,pixelsPerKm);
+    if(regional>0){
+      AtlasGeography.strokeBatch(ctx,roads.regional,camera,{
+        color:`rgba(234,177,116,${.27*regional})`,width:.9
+      },ratio);
+    }
+    // Keep a visible core on intercity stretches at planetary scale.
+    // The local light field adds brighter patches near settlements.
+    AtlasGeography.strokeBatch(ctx,roads.trunk,camera,{
+      color:'rgba(218,151,79,.16)',width:2.8+.65*zoom
+    },ratio);
+    AtlasGeography.strokeBatch(ctx,roads.trunk,camera,{
+      color:`rgba(255,199,135,${.42+.05*zoom})`,width:1.16+.42*zoom
+    },ratio);
+  }
+
   function build({radiusKm,sites,shore,rivers,roads,coverage,land}){
     const degree=radiusKm*rad,step=1,bands=360,rows=180,bins=new Map();
     const majorWater=rivers.filter(course=>course.major||course.banks);
@@ -158,5 +176,5 @@ const TsreminNight = (() => {
 
     return {radiusKm,sample,near:(lon,lat)=>nearby.has(key(lon,lat))};
   }
-  return {build};
+  return {build,drawRoads};
 })();

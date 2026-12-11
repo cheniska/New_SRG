@@ -600,7 +600,10 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
   }
   const pixelsPerKm=(camera.radius??camera.width/(2*Math.PI))/planet.radiusKm;
   const cover=view.layer==='cover';
-  if(view.layer==='night')return;
+  if(view.layer==='night'){
+    TsreminNight.drawRoads(ctx,opticalRoads,camera,pixelsPerKm,ratio);
+    return;
+  }
   if(opticalKeys.has(view.layer)||cover){
     for(const [kind,paths] of Object.entries(opticalRoads)){
       const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind);
