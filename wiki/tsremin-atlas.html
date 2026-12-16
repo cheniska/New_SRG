@@ -1363,6 +1363,77 @@ globalThis.AtlasGeography=(()=>{
   return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
 })();
 
+const AtlasTools=(()=>{
+ if(typeof document==='undefined')return {};
+ const style=document.createElement('style');
+ style.textContent='.atlas-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}.atlas-tools button{border:1px solid #547789;border-radius:6px;padding:8px 12px;background:#1a3549;color:#edfaff;font:500 13px system-ui;cursor:pointer}.atlas-tools button:hover,.atlas-tools button[aria-pressed=true]{background:#26645f;border-color:#82d8c6}.atlas-tools output{color:#c7e7ef;flex:1 1 270px;line-height:1.55;font:13px/1.5 system-ui}.atlas-tools output:empty{display:none}';
+ document.head.append(style);
+ function panel(actions){
+  const box=document.createElement('div'),info=document.createElement('output');
+  box.className='atlas-tools';
+  for(let [label,fn] of Object.entries(actions)){
+   const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+   btn.onclick=()=>fn(btn);box.append(btn);
+  }
+  box.append(info);
+  const el=document.getElementById('stage')||document.querySelector('canvas').parentElement;
+  el.before(box);return info;
+ }
+ function lights(ctx,view,sites,radius){
+  const pp=(view.radius??view.width/(2*Math.PI))/radius;
+  const gain=Math.min(1,.27/pp);
+  ctx.save();ctx.globalCompositeOperation='screen';
+  for(const s of sites){
+   if(s.population<12000&&pp<.09)continue;
+   const [x,y,d]=view.project(s.lon,s.lat);if(d<.02)continue;
+   const strength=Math.min(1,Math.pow(s.population/1800000,.34))*(s.factor??1);
+   const r=(1.1+4.4*strength)*Math.min(1.7,.84+pp*3);
+   if(x< -r||y< -r||x>ctx.canvas.width+r||y>ctx.canvas.height+r)continue;
+   const grad=ctx.createRadialGradient(x,y,0,x,y,r);
+   grad.addColorStop(0,'#fff5dc');grad.addColorStop(.14,'#ffd891ba');grad.addColorStop(.45,'#ffb25d45');grad.addColorStop(1,'#ff9b4200');
+   ctx.fillStyle=grad;ctx.globalAlpha=gain*(.15+.67*strength)*Math.min(1,d*4);
+   ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  ctx.restore();
+ }
+ function road(ctx,view,paths,ratio){
+  for(const [color,width] of [['#f6a85429',2.7],['#ffca8878',1.04]])
+   AtlasGeography.strokeBatch(ctx,paths,view,{color,width},ratio);
+ }
+ return {lights,road,panel};
+})();
+let naturalView=typeof location!=='undefined'&&['space','surface'].includes(new URLSearchParams(location.search).get('view'));
+function atlasIndex(list,select,zoom){
+ const names=['G01 География','G02 Высоты и глубины','G03 Геологические структуры','C01 Климат','C02 Осадки','C03 Природный покров','W01 Реки и водосборы','W02 Озёра и моря','W03 Доступность воды','E01 Ресурсы','E02 Производство пищи','E03 Хозяйственные узлы','S01 Расселение','S02 Плотность населения','T01 Магистрали','T02 Местное сообщение','T03 Подвоз и перебои','H01 Исторические очаги','H02 Современные регионы','V01 Из космоса с атмосферой','V02 Из космоса без атмосферы','V03 День с городами','V04 Ночь с огнями'];
+ const box=document.querySelector('.atlas-tools'),menu=document.createElement('select'),btn=document.createElement('button');
+ menu.setAttribute('aria-label','Единый реестр карт');menu.id='atlasIndex';menu.style.cssText='max-width:100%;width:auto;height:35px;font:13px system-ui;color:#ecf8ff;background:#183245;border:1px solid #577487;border-radius:6px;padding:0 6px';
+ menu.add(new Option('Все 23 представления',''));names.forEach((s,i)=>menu.add(new Option(s,s.slice(0,3))));
+ btn.type='button';btn.textContent='500 м/пикс.';btn.onclick=zoom;
+ const options=list.split(' '),layer=document.getElementById('layer');
+ layer.addEventListener('change',()=>{naturalView=false;menu.value=''},true);
+ menu.onchange=()=>{
+  const i=menu.selectedIndex-1;if(i<0)return;
+  naturalView=i===19||i===20;
+  if(i>=19){
+   const atm=document.getElementById('atmosphere');
+   if((atm.getAttribute('aria-pressed')==='true')!==(i===19))atm.click()
+   document.getElementById('grid').checked=false;
+  }
+  select(options[i],i);menu.selectedIndex=i+1;
+ };
+ box.prepend(menu,btn);
+}
+function dryPosition(x,y,valid){
+ if(valid(x,y))return [x,y];
+ for(let step=1;step<=160;step++){
+  for(let i=0;i<32;i++){
+   const a=i*Math.PI/16,u=((x+.003*step*Math.cos(a)/Math.max(.15,Math.cos(y*Math.PI/180))+540)%360)-180,v=y+.003*step*Math.sin(a);
+   if(Math.abs(v)<90&&valid(u,v))return [u,v];
+  }
+ }
+ throw Error('Нет сухой точки в окрестности '+x+', '+y);
+}
+
 'use strict';
 
 const TsreminNight = (() => {
@@ -1616,7 +1687,7 @@ const opticalLegend = {
 const unmappedLand = '#c9c4b5';
 const layers = {
   day: ['Дневной вид из космоса', 'Покров суши, поселения и дороги по модели 3290 года. Атмосфера и кольца включаются отдельно.', [opticalLegend.land,opticalLegend.ocean,opticalLegend.city,coverUse.managed,opticalLegend.road]],
-  night: ['Ночной вид из космоса', 'Модель огней 3290 года выделяет порты, городские ядра и подъезды. На реках, в природных разрывах и между узлами свет слабее.', [['#fff4d6','Яркие городские и портовые узлы','dot'],['#ce9b66','Жилые районы и местные подъезды']]],
+  night: ['Ночной вид из космоса', 'Модель огней 3290 года выделяет порты, городские ядра и подъезды. На реках, в природных разрывах и между узлами свет слабее.', [['#fff4d6','Яркие городские и портовые узлы','dot'],['#ce9b66','Жилые районы и местные подъезды'],['#ffca88','Освещённая магистраль','line']]],
   geography: ['География', 'Материки и острова Црэмина. Очертания берегов предварительные.', [[geographyColors.land,'Суша'],[geographyColors.ocean,'Океан'],[geographyColors.label,'Обозначение материка','dot']]],
   relief: ['Физическая карта высот и глубин', 'Высоты и глубины по общей шкале. Детальная текстура строится из опорного рельефа с локальными неровностями и отмывкой; расчётная география использует сетку 800 × 400.', AtlasScales.reliefLegend],
   tectonic: ['Тектоника', 'Пунктир показывает оси древних возвышенностей и предполагаемые проницаемые структуры. Ромбы — возможные поверхностные выходы воды.', [['#53444e','Древняя ось','dash'],['#9b4533','Проницаемая структура','dash'],['#9b4533','Выход воды','diamond']]],
@@ -1746,7 +1817,7 @@ function makeDetail() {
       color=wet?[20+27*shore,48+61*shore,75+57*shore]:
         cover.map((c,j)=>mix(c,[147,129,120][j],.7*rock)*(1+.3*shade+.24*grain+.3*macro+.27*foliage));
       const lake=!wet&&data.lakeClasses[sourceIndex(lon,lat)];
-      const use=day&&!wet&&!lake?urban.landUse(lon,lat,elevationAt):0;
+      const use=day&&!naturalView&&!wet&&!lake?urban.landUse(lon,lat,elevationAt):0;
       if(use>0&&!night){
         const material=[177+39*grain+26*foliage,162+41*grain+25*foliage,148+44*grain+22*foliage];
         const built=use>=.18?.80+.17*use:AtlasGeography.urbanOpacity(use);
@@ -1755,7 +1826,7 @@ function makeDetail() {
         const material=[151+23*grain,131+27*grain,112+24*grain];
         color=color.map((c,i)=>mix(c,material[i],-use*.83));
       }
-      if(day&&!wet&&!lake){
+      if(day&&!naturalView&&!wet&&!lake){
         const cleared=clearRoad(lon,lat);
         if(cleared){
           const verge=[153+26*grain,138+23*grain,113+24*grain];
@@ -2074,8 +2145,10 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
   const cover=view.layer==='cover';
   if(view.layer==='night'){
     TsreminNight.drawRoads(ctx,opticalRoads,camera,pixelsPerKm,ratio);
+    AtlasTools.lights(ctx,camera,nightSites,planet.radiusKm);
     return;
   }
+  if(naturalView&&view.layer==='day')return;
   if(opticalKeys.has(view.layer)||cover){
     for(const [kind,paths] of Object.entries(opticalRoads)){
       const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind);
@@ -2127,7 +2200,7 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
     model.fields.forEach(p=>{mark(p.x,p.y,'#9b4533','diamond');tag(p.name,p.x,p.y);});
   }
   if (view.layer==='settlements') {
-    const active=selectedSettlement(showSelection);
+    const active=selectedSettlement(showSelection||supplyFocus);
     const tier=byId('settlementTier').value;
     if(showRoads.checked&&(tier==='all'||tier==='small'||tier==='rural')){
       AtlasGeography.strokeBatch(ctx,localSections[tier],camera,{color:'#45654088',width:.66},ratio);
@@ -2171,10 +2244,13 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
       if(active.sailing)line(active.sailing,'#193d87',2,[5,3]);
       const example=model.supplyExample;
       if(active.id===example.site){
+        line(example.sea,'#142d43',4);
+        line(example.sea,outage?'#e9503f':'#ffe565',2.45,outage?[5,4]:[]);
+        mark(...example.port,outage?'#e9503f':'#10475b','diamond',6);
         AtlasGeography.strokeBatch(ctx,[...example.landVector,...example.arrivalVector],
           camera,{color:'#9b512e',width:2.2},ratio);
       }
-      if(active.port)mark(...active.port,'#247787','diamond',4.5);
+      if(active.port&&active.id!==example.site)mark(...active.port,'#247787','diamond',4.5);
       AtlasGeography.strokeBatch(ctx,roadSections(active),camera,{color:'#426b3b',width:2.2},ratio);
       tag(active.id,active.x,active.y);
     }
@@ -2527,7 +2603,26 @@ function setPoint(x,y) {
   byId('selection').hidden=false;
   draw();
 }
+let supplyFocus=false,outage=false;
+const supplyNote=AtlasTools.panel({
+ 'Подвоз через C5':()=>exampleFocus(false),
+ 'Закрыть перегрузку':btn=>{btn.textContent=outage?'Закрыть перегрузку':'Открыть перегрузку';exampleFocus(!outage)}
+});
+function exampleFocus(block){
+ if(!nightSites)return;
+ outage=block;supplyFocus=true;
+ const e=model.supplyExample,s=model.smallSettlements.find(p=>p.id===e.site);
+ const [x,y]=e.sea[Math.floor(e.sea.length/2)];
+ view.longitude=(x/100-.5)*fullTurn;view.latitude=latitude(y);view.zoom=4;
+ byId('settlementTier').value='all';showRoads.checked=true;
+ changeLayer('settlements');setPoint(s.x,s.y);
+ const f=model.basinWater.portOutages.find(p=>p.sites.includes(s.id));
+ supplyNote.textContent=e.hub+' → '+s.id+' · суша '+(e.landKm+e.arrivalKm)+' км · море '+e.seaKm+' км. '+(block?'Перегрузка закрыта. Прямой подвоз прерван. ':'Перегрузка открыта. ')+(f?'Зависимых поселений — '+f.sites.length+', жителей — '+format.format(f.people)+'.':'Жителей в пункте назначения — '+format.format(s.population)+'.');
+ draw();
+}
+window.atlasAudit=()=>({ready:!!nightSites,sites:nightSites?.length,population:nightSites?.reduce((a,p)=>a+p.population,0),mismatch:nightSites?.filter(p=>!isLandGeo(p.lon,p.lat)||data.lakeClasses[sourceIndex(p.lon,p.lat)]).length});
 function changeLayer(key) {
+ if(key!=='settlements'){supplyFocus=false;supplyNote.textContent=''}
   view.layer=key;
   atmosphere.sync();
   layerSelect.value=key;
@@ -2536,7 +2631,7 @@ function changeLayer(key) {
   byId('historyFilter').hidden=!era;
   byId('waterOptions').hidden=key!=='hydrology';
   byId('populationOptions').hidden=key!=='settlements';
-  const [name,description,defaultLegend]=layers[key];
+  const [name,description,defaultLegend]=key==='day'&&naturalView?['Природная поверхность','Природный покров без поселений и дорог.',[opticalLegend.land,opticalLegend.ocean]]:layers[key];
   const legend=key==='regions'
     ? Object.values(model.regionNames).map(([code,label,color])=>[color,code+' · '+label])
       .concat([[unmappedLand,'Суша без назначенного макрорегиона'],['#223c4a','Море']])
@@ -2781,6 +2876,16 @@ async function start() {
     basinWater:new DataView(decodeBytes(model.basinWater.index).buffer), basins:decodeBytes(model.basins),
     rain:decodeBytes(model.rain), lowFlow:decodeBytes(model.lowFlow), weakFlow:decodeBytes(model.weakFlow), lakeClasses:decodeBytes(model.lakeClasses),
     regions:decodeBytes(model.regions)};
+  settlementByPosition.clear();
+  for(const p of settlementGroups.all){
+   const [x,y]=coastPoint([p.x,p.y]),q=dryPosition(x,y,(a,b)=>isLandGeo(a,b)&&!data.lakeClasses[sourceIndex(a,b)]);
+   if(q[0]!==x||q[1]!==y){
+    const orig=sourceIndex(x,y),dest=sourceIndex(...q);
+    [p.x,p.y]=planPoint(q);
+    if(orig!==dest){const n=data.people.getUint32(orig*4,true);if(n>=p.population){data.people.setUint32(orig*4,n-p.population,true);data.people.setUint32(dest*4,data.people.getUint32(dest*4,true)+p.population,true)}}
+   }
+   settlementByPosition.set([p.x,p.y].join(','),p);
+  }
   const arterialRoutes=[...model.trunkRoutes.roads,...model.trunkRoutes.crossings.flatMap(route=>route.approaches)];
   const corridors=new Map();
   for(const route of [...arterialRoutes,...model.regionalRoads]){
@@ -2831,6 +2936,13 @@ async function start() {
     const site=model.smallSettlements.find(item=>item.id===model.supplyExample.site);
     setPoint(site.x,site.y);
   }
+  atlasIndex('geography relief tectonic temperature rain cover hydrology hydrology basinWater resources food resources settlements settlements trunk settlements settlements history regions day day day night',(m,i)=>{
+   if(i===16)return exampleFocus(false);
+   view.selection=null;byId('selection').hidden=true;supplyFocus=false;supplyNote.textContent='';
+   showBasins.checked=i===6;showRoads.checked=i===15;showDensity.checked=i===13;
+   byId('settlementTier').value='all';rings.checked=i===19;
+   changeLayer(m);
+  },()=>zoomBy(1e6));
   layerSelect.disabled=false;
   byId('downloadTexture').hidden=false;byId('downloadView').hidden=false;
 }

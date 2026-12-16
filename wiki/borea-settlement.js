@@ -39,14 +39,18 @@ globalThis.BoreaSettlement = (() => {
     return new Response(stream).json();
   }
 
-  function create(data) {
+  function create(data,valid) {
     const [cols, rows] = data.population.grid;
     const city = data.cities.map(([id, lon, lat, population, kind]) => ({id, lon, lat, population, kind}));
     const rural = data.villages.map(([id, lon, lat, population, cityIndex, km],index) => ({
       id, lon, lat, population, index, kind: id.startsWith('T') ? 'town' : 'village', city: city[cityIndex], km
     }));
     const byId = new Map([...city, ...rural].map(point => [point.id, point]));
-    const pointGroups=types.map(kind=>[...byId.values()].filter(point=>point.kind===kind));
+    for(const p of byId.values()){
+ const [x,y]=dryPosition(p.lon,p.lat,valid);
+ if(x!==p.lon||y!==p.lat){p.baseCell=Math.floor((90-p.lat)*rows/180)*cols+Math.floor((p.lon+180)*cols/360);p.lon=x;p.lat=y}
+ }
+ const pointGroups=types.map(kind=>[...byId.values()].filter(point=>point.kind===kind));
     const ruralPaths = new Map(data.ruralRoads);
     const centre = k => [-180 + (k % cols + .5) * 360 / cols, 90 - (Math.floor(k / cols) + .5) * 180 / rows];
     const cell = ({lon, lat}) => Math.min(rows - 1, Math.floor((90 - lat) * rows / 180)) * cols + Math.floor((lon + 180) * cols / 360);
@@ -74,7 +78,7 @@ globalThis.BoreaSettlement = (() => {
       }
     }
     function accessRoute(point){
-      const path=ruralPaths.get(cell(point));
+      const path=ruralPaths.get(point.baseCell??cell(point));
       const route=[...roads.village[point.index]];
       for(let i=1;i<path.length;i++){
         const a=path[i-1],b=path[i];
@@ -142,7 +146,7 @@ globalThis.BoreaSettlement = (() => {
         if (selected?.city) {
           const paths=accessRoute(selected);
           stroke(paths,'#242c30',4.5);
-          stroke(paths,colors.selectedRoad,2.5);
+          stroke(paths,globalThis.supplyClosed?"#ff6745":colors.selectedRoad,2.5);
         }
       }
       ctx.restore();
@@ -187,6 +191,7 @@ globalThis.BoreaSettlement = (() => {
           pop.fill(value, offset, offset + count);
           offset += count;
         }
+        for(const p of byId.values())if(p.baseCell!=null&&cell(p)!==p.baseCell){pop[p.baseCell]-=p.population;pop[cell(p)]+=p.population}
         for (const point of city) urban[cell(point)] += point.population;
         const grid = filter === 'urban' ? urban : filter === 'rural' ? pop.map((v, k) => v - urban[k]) : pop;
         populationTotals[filter] = grid.reduce((sum, value) => sum + value, 0);
@@ -207,7 +212,7 @@ globalThis.BoreaSettlement = (() => {
     }
 
     return {
-      byId, accessRoute, drawRoads, densitySampler, drawPoints, makeUrban, describe, populationTotals,
+      city,rural,approaches,landRoads,byId, accessRoute, drawRoads, densitySampler, drawPoints, makeUrban, describe, populationTotals,
       counts: {
         cities: city.length, rural: rural.length, roads: data.cityRoads.length,
         air: links.air.length, sea: links.sea.length, ice: links.ice.length,

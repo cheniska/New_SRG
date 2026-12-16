@@ -8,7 +8,7 @@ const layer=$('layer'), season=$('season'), grid=$('grid');
 const transportMode=$('transportMode'), densityMode=$('densityMode');
 const riverContext=mode=>['geography','transport','cities'].includes(mode)||isPolitical(mode)||isHistorical(mode);
 let urbanFabric;
-const isSettlementMode=mode=>isOptical(mode)||['transport','cities','population','cover','agriculture','regions3290'].includes(mode);
+const isSettlementMode=mode=>isOptical(mode)||['transport','cities','population','cover','agriculture','regions3290','economy'].includes(mode);
 const canSelectSettlement=mode=>mode==='transport'||mode==='cities';
 const fmt=value=>BoreaSettlement.format.format(value);
 const PI=Math.PI, RAD=PI/180, TAU=2*PI, W=planet.geography.modelWidth,H=W/2;
@@ -57,7 +57,7 @@ for(let j=0;j<H;j++){let lat=90-(j+.5)*180/H;lats[j]=lat;weights[j]=Math.cos(lat
  scores[k]=best;if(best<=1)potentialWeight+=weights[j];
  }}
 const surfaceUse=AtlasGeography.surfaceUse;
-const C={
+const C={extraction:'#963f2d',foodHub:'#317338',thermal:'#b44074',trade:'#3c559d',processing:'#855820',
  land:'#f1ebd7', earth:'#f5f2e9', sea:'#badaed', north:'#deedf7',
  mild:'#f0bd73', cold:'#e4dfaa', tundra:'#bbced5', polar:'#e9eef4',
  ice:'#d5e7f4', seasonal:'#a7cfee', open:'#6fb1d6',
@@ -107,6 +107,8 @@ const coverTypes=[['sea','Море'],['coverOasis','Окрестность те�
 const coverUseKeys=[['coverUrban',surfaceUse.urban[1]],['coverManaged',surfaceUse.managed[1]]];
 const naturalLegend=[['rock','Грунт, скалы и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Естественные оазисы']];
 const legends={
+ catchments:[ocean,ground,['riverOpen','Русло и притоки','line'],['trade','Граница водосбора','line']],
+ economy:[ground,ocean,['thermal','Геотермальная энергетика','dot'],['foodHub','Пища и переработка','dot'],['extraction','Добыча и обогащение','dot'],['processing','Промышленная переработка','dot'],['trade','Межрайонный обмен','dot'],['trunkRoad','Магистрали','line']],
  cover:[...coverTypes,...coverUseKeys,['coverCorridor',surfaceUse.corridor[1],'line']],
  geography:[ground,ocean,northIce,['continentLabel','Номер материка','dot',14]],
  tectonics:[ground,ocean,northIce,['stable','Устойчивый массив'],['low','Низменность'],['mount','Горный пояс','line',3],
@@ -215,6 +217,109 @@ if(typeof location!=='undefined'){options=new URLSearchParams(location.search);c
 const atmosphere=AtlasGeography.atmosphere($('atmosphere'),()=>layer.value,()=>isOptical(layer.value)?textureFor():requestDraw());
 function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,radiusKm:planet.radiusKm});return natural}
 function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,heightAt,onLand,planet});return world}
+
+let hubs,closed=false,queuedSupply=false;
+const supplyNote=AtlasTools.panel({
+ 'Подвоз в северную деревню':()=>startSupply(false),
+ 'Ограничить подвоз':btn=>{btn.textContent=closed?'Ограничить подвоз':'Снять ограничение';startSupply(!closed)}
+});
+atlasIndex('geography relief tectonics climate precipitation cover catchments hydrology waterResources mineralResources agriculture economy cities population transport transport transport refugia regions3290 day day day night',(m,i)=>{
+ if(i===16)return startSupply(false);
+ layer.value=m;selectedSettlement=null;queuedSupply=false;
+ if(i===14)transportMode.value='all';if(i===15)transportMode.value='land';
+ if(i===13)densityMode.value='total';
+ textureFor()
+},()=>setZoom(1e6));
+// Priority flood from the authored river network and the open coast on a spherical grid.
+let watersheds;
+const basinChoice=document.createElement('select');
+basinChoice.setAttribute('aria-label','Водосбор Бореи');basinChoice.style.width='auto';basinChoice.id='basinChoice';basinChoice.hidden=true;
+document.querySelector('.atlas-tools').append(basinChoice);
+basinChoice.onchange=()=>{
+ const item=watersheds.list[basinChoice.selectedIndex];
+ if(item){yaw=item.mouth[0];pitch=item.mouth[1];setZoom(3)}
+ textureFor()
+};
+function delineate(){
+ const [w,h]=data.regional.grid,n=w*h,step=360/w,r=planet.radiusKm;
+ const owner=new Int16Array(n).fill(-1),height=new Float32Array(n),heap=[],level=new Float32Array(n);
+ const index=(x,y)=>clamp(Math.floor((90-y)/step),0,h-1)*w+(Math.floor((x+180)/step)+w)%w;
+ const courses=getWorld().courses,list=[null],ids=new Map();
+ for(const c of courses)if(c.properties.category==='river'){
+  ids.set(c.properties.id,list.length);
+  list.push({id:c.properties.id,area:0,mouth:c.points.at(-1)});
+ }
+ function seed(k,id,z){
+  if(owner[k]!==-1)return;
+  owner[k]=id;level[k]=z;
+  let j=heap.length;while(j){const p=(j-1)>>1;if(level[heap[p]]<=z)break;heap[j]=heap[p];j=p}
+  heap[j]=k;
+ }
+ function visit(k,fn){
+  const x=k%w;
+  fn(x===0?k+w-1:k-1);fn(x===w-1?k-w+1:k+1);
+  if(k>=w)fn(k-w);if(k<n-w)fn(k+w);
+ }
+ for(let k=0;k<n;k++){
+  const x=(k%w+.5)*step-180,y=90-(Math.floor(k/w)+.5)*step;
+  if(!onLand(x,y))owner[k]=-2;else height[k]=Math.max(0,heightAt(x,y));
+ }
+ for(const c of courses){
+  const id=ids.get(c.properties.joins||c.properties.id);
+  if(id)for(const p of c.points){const k=index(...p);seed(k,id,height[k])}
+ }
+ for(let k=0;k<n;k++)if(owner[k]===-1)visit(k,j=>{if(owner[j]===-2)seed(k,0,height[k])});
+ while(heap.length){
+  const k=heap[0],last=heap.pop();
+  if(heap.length){
+   let j=0;while(j*2+1<heap.length){
+    let u=j*2+1;if(u+1<heap.length&&level[heap[u+1]]<level[heap[u]])u++;
+    if(level[heap[u]]>=level[last])break;heap[j]=heap[u];j=u
+   }heap[j]=last;
+  }
+  visit(k,j=>seed(j,owner[k],Math.max(height[j],level[k]+.002)));
+  const y=Math.floor(k/w)*step*RAD;
+  if(owner[k]>0)list[owner[k]].area+=r*r*step*RAD*(Math.cos(y)-Math.cos(y+step*RAD));
+ }
+ const borders=[];
+ for(let k=0;k<n;k++){
+  if(owner[k]<0)continue;
+  const x=k%w*step-180,y=90-Math.floor(k/w)*step;
+  const right=k%w===w-1?k-w+1:k+1;
+  if(owner[right]>=0&&owner[right]!==owner[k])borders.push([[x+step,y],[x+step,y-step]]);
+  if(k+w<n&&owner[k+w]>=0&&owner[k+w]!==owner[k])borders.push([[x,y-step],[x+step,y-step]]);
+ }
+ basinChoice.add(new Option('Все водосборы'));
+ for(const item of list.slice(1))basinChoice.add(new Option(item.id+' · '+fmt(Math.round(item.area))+' км²'));
+ return {owner,list,borders,index};
+}
+
+function startSupply(block){
+ closed=globalThis.supplyClosed=block;queuedSupply=true;transportMode.value='land';layer.value='transport';layer.dispatchEvent(new Event('change'));
+}
+function updateSupply(mode){
+ supplyNote.textContent='';
+ if(mode!=='transport'){queuedSupply=false;return}
+ if(queuedSupply){
+  queuedSupply=false;
+  selectedSettlement=settlement.rural.filter(p=>p.kind==='village'&&p.lat>45&&p.km>30&&p.km<150&&onLand(p.lon,p.lat)&&settlement.accessRoute(p).length).sort((a,b)=>b.lat-a.lat)[0]||settlement.rural.find(p=>p.km>20);
+  const p=selectedSettlement;yaw=p.lon;pitch=p.lat;$('settlementId').value=p.id;setZoom(18)
+ }
+ const p=selectedSettlement;if(!p?.city)return;
+ const demand=p.population*7;
+ supplyNote.textContent=p.city.id+' → '+p.id+' · '+Math.round(p.km)+' км · '+fmt(p.population)+' жителей. На неделю нужно '+fmt(demand)+' суточных рационов. '+(closed?'При снижении подвоза вдвое за неделю из резерва потребуется '+fmt(Math.ceil(demand/2))+' рационов. Подъезд остаётся открыт.':'При полном подвозе запас сохраняется.')+' Расчётный сценарий.';
+}
+function economicNodes(){
+ const sample=(m,p)=>{const [w,h]=historyGrid(m);return regionalGrid(m)[Math.floor((90-p.lat)*h/180)*w+Math.floor((180+p.lon)*w/360)]};
+ const t=getNatural();
+ return settlement.city.map((p,i)=>{
+ const k=Math.floor((90-p.lat)*H/180)*W+Math.floor((180+p.lon)*W/360);
+ const mining=sample('mineralResources',p),food=sample('agriculture',p);
+ const type=settlement.approaches[i].length>=5?'trade':t.warm[k]>.32?'thermal':mining>=2&&mining<=5?'extraction':food===1||food===2?'foodHub':'processing';
+ return {...p,type};
+ }).filter(p=>onLand(p.lon,p.lat)).sort((a,b)=>a.population-b.population);
+}
+window.atlasAudit=()=>({ready:!!settlement,counts:settlement?.counts,basins:watersheds?.list.slice(1).map(p=>Math.round(p.area)),hubs:hubs?.reduce((a,p)=>(a[p.type]=(a[p.type]||0)+1,a),{}),coast: settlement?[...settlement.byId.values()].filter(p=>!onLand(p.lon,p.lat)).length:null});
 function textureFor(){
  const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), overview=phase==='overview';
  const transport=mode==='transport', heat=mode==='heat', detail=isSettlementMode(mode);
@@ -235,7 +340,7 @@ function textureFor(){
   ctxO.resetTransform();ctxO.clearRect(0,0,overlay.width,overlay.height);
   if(!settlementLoad){
    settlementLoad=BoreaSettlement.load('borea-3290.json.gz?v=roads-2').then(model=>{
-    settlement=BoreaSettlement.create(model);
+    settlement=BoreaSettlement.create(model,onLand);
     if(isSettlementMode(layer.value)){
      const id=options?.get('settlement')?.trim().toUpperCase();
      if(!id||!canSelectSettlement(layer.value)||!focusSettlement(id))textureFor();
@@ -251,6 +356,10 @@ function textureFor(){
   }
   return;
  }
+ updateSupply(mode);
+ basinChoice.hidden=mode!=='catchments';
+ if(mode==='catchments')watersheds??=delineate();
+ if(mode==='economy')hubs??=economicNodes();
  const hydroStatus=hydro?getNatural().cryosphereStats(phase):null;
  const openWeight=optical||mode==='ice'?getNatural().cryosphereStats(optical&&overview?'summer':phase).open:0;
  frameSample=makeFrameSample(mode,phase);
@@ -258,6 +367,7 @@ function textureFor(){
  const items=(optical&&atmosphere.enabled()&&mode!=='night'?[...legends[mode],['cloud','Облака']]:legends[mode]).filter(([key])=>(key!=='cloud'||atmosphere.enabled())&&!(overview&&(key==='seasonal'||key==='seaSeason'))&&
   (key!=='selectedRoad'||selectedSettlement?.city)&&
   (!transport||transportMode.value==='all'||['land','sea','north','small','selectedRoad'].includes(key)||routes[transportMode.value].includes(key)));
+ if(naturalView&&mode==='day')items.splice(0,items.length,...naturalLegend);
  if(riverContext(mode))items.push(['riverOpen','Реки','line']);
  const legend=$('legend');
  legend.replaceChildren(...items.map(([key,label,shape='area',weight])=>{
@@ -275,6 +385,8 @@ function textureFor(){
  const rate=(100*(overview&&!optical?potentialWeight:openWeight)/oceanWeight);
  const {cities=0,rural=0,roads=0,air=0,sea=0,ice=0,seaBySeason={}}=settlement?.counts??{};
  const modernStats={
+ catchments:mode==='catchments'?((watersheds.list.length-1)+' речных систем · '+fmt(Math.round(watersheds.list.slice(1).reduce((a,s)=>a+s.area,0)))+' км² в выделенных бассейнах'):'',
+ economy:mode==='economy'?fmt(hubs.length)+' городских узлов · 3290 год':'',
   cities:fmt(cities+rural)+' поселений · '+fmt(cities)+' городов · '+fmt(rural)+' посёлков и деревень',
   transport:({
    all:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
@@ -286,19 +398,19 @@ function textureFor(){
   })[transportMode.value],
   population:pop?fmt(settlement.populationTotals[densityMode.value])+' жителей · плотность в жителях на км²':'',
   cover:'Покров и освоение · '+(overview?'лето на севере':season.options[season.selectedIndex].text),
-  day:'Дневная поверхность · '+fmt(cities+rural)+' поселений и наземная сеть',
+  day:naturalView?'Природная поверхность': 'Дневная поверхность · '+fmt(cities+rural)+' поселений и наземная сеть',
   night:'Ночная поверхность · огни '+fmt(cities+rural)+' поселений'
  };
  const modernNotes={
   cities:'Нажмите на точку или введите код поселения. Точки внутри одной ячейки могут сливаться при общем обзоре.',
   transport:'Подъезды показаны по ячейкам модели. Нажмите на карту или введите код посёлка или деревни, чтобы выделить подъезд к городу. Межматериковые кандидаты: '+air+' воздушных, '+sea+' сезонных морских и '+ice+' ледовых осей потребности.',
   population:'Цветовые области показывают диапазоны плотности по интерполяции переписи. Итоги считаются по исходным ячейкам.',
-  day:'Ширина дорог и размеры поселений увеличены для читаемости.',
+  day:naturalView?'Изображение без городской застройки.':'Ширина дорог и размеры поселений увеличены для читаемости.',
   night:'Ночной вид из космоса. Основной свет дают поселения. Тусклые межгородские коридоры и местные подъезды проявляются по мере приближения.',
   cover:'Застройка и освоенные окрестности выделены по модели расселения. На ближних масштабах видны полосы сухопутной инфраструктуры.'
  };
- $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':detail?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
- $('note').textContent=hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?planet.tectonicLabel+' · '+planet.tectonics.summary+' Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
+ $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':(detail||mode==='catchments')?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
+ $('note').textContent=mode==='catchments'?'Выберите реку для просмотра площади. Модель по высотам и руслам на сетке 768 × 384. Разные цвета разделяют бассейны. Бежевым показан прямой сток к берегу и участки вне основных бассейнов.':mode==='economy'?'Модель специализации по числу подходов дорог, тепловым полям, минеральным районам и пригодности сельхозземель. Размер знака зависит от населения. Приблизьте карту для малых центров.':hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?planet.tectonicLabel+' · '+planet.tectonics.summary+' Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
  $('downloadTexture').hidden=false;$('downloadView').hidden=false;if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
  requestDraw()
 }
@@ -321,9 +433,12 @@ function makeFrameSample(mode,phase){
   const land=onLand(lon,lat),north=isNorth[k],a=Math.abs(lat);
   let color;
   if(optical){
-   const use=land?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
+   const use=land&&(!naturalView||night)?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
    color=terrain.optical(k,lon,lat,clouds,phase,land,night?0:use);
    if(night)color=AtlasGeography.urbanNight(color,use);
+  }else if(mode==='catchments'){
+   const id=watersheds.owner[watersheds.index(lon,lat)],pick=basinChoice.selectedIndex;
+   color=!land?rgba.sea:id<=0?rgba.land:pick&&id!==pick?[214,215,203]:[[151,195,170],[187,177,212],[220,188,128],[139,182,203],[198,165,155],[177,197,126]][id%6];
   }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
   else if(coverMap){
@@ -437,14 +552,29 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
    line(f.geometry.coordinates[0],'#c44358',2,[5,4],true);
   }
  }
- if(mode==='waterResources'||mode==='agriculture'||riverContext(mode)){
+ if(mode==='catchments')AtlasGeography.strokeBatch(ctx,watersheds.borders,view,{color:'#435381b0',width:.75*scale},ratio);
+ if(mode==='catchments'||mode==='waterResources'||mode==='agriculture'||riverContext(mode)){
   for(const {points,properties} of getWorld().courses)line(points,C.riverOpen,properties.category==='river'?1.2:.75);
  }
  if(settlement){
-  if(optical||mode==='cover'||mode==='transport')
+  if(optical&&(!naturalView||mode!=='day')||mode==='cover'||mode==='transport')
    settlement.drawRoads(ctx,view,ratio,scale,mode,season.value,transportMode.value,
     screen?null:selectedSettlement,planet.radiusKm);
-  if(['cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
+  if(mode==='night'){
+    AtlasTools.road(ctx,view,settlement.landRoads.trunk,ratio);
+    AtlasTools.lights(ctx,view,settlement.city,planet.radiusKm);
+   }
+   if(mode==='economy'){
+    AtlasGeography.strokeBatch(ctx,settlement.landRoads.trunk,view,{color:C.trunkRoad,width:1.15*scale},ratio);
+    for(const p of hubs){
+     if(p.population<250000&&(view.radius||view.width/6)<620)continue;
+     const [x,y,d]=view.project(p.lon,p.lat);if(d<=0)continue;
+     ctx.beginPath();ctx.arc(x,y,scale*(2+Math.min(4,Math.sqrt(p.population/800000))),0,TAU);
+     ctx.fillStyle=C[p.type];ctx.fill();ctx.strokeStyle='#fffbec';ctx.lineWidth=scale;ctx.stroke();
+     if((view.radius||0)>2400&&p.population>350000){ctx.font='bold 11px sans-serif';ctx.fillStyle='#182a39';ctx.fillText(p.id,x+7,y-4)}
+    }
+   }
+   if(['cities','transport'].includes(mode))settlement.drawPoints(ctx,view,scale,mode);
  }
  ctx.restore();
 }
@@ -458,7 +588,7 @@ function draw(){
  visibleMarkers=[];
  const mode=layer.value,view=AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch);
  AtlasGeography.renderFrame(ctxO,view,{ratio:dpr,sample:frameSample,preview:motion.active(),antialiasCoast:true,night:mode==='night',overlay(ctx,view){
-  if(atmosphere.enabled())AtlasGeography.air(ctx,view);
+  if(atmosphere.enabled()&&mode==='day')AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,dpr,1,true);
  }});
  ctxO.setTransform(dpr,0,0,dpr,0,0);
@@ -480,7 +610,7 @@ function draw(){
  if(mode==='transport'&&selectedSettlement?.city){
   const sections=settlement.accessRoute(selectedSettlement);
   AtlasGeography.strokeBatch(ctxO,sections,view,{color:'#253646',width:5},dpr);
-  AtlasGeography.strokeBatch(ctxO,sections,view,{color:C.selectedRoad,width:2.5},dpr);
+  AtlasGeography.strokeBatch(ctxO,sections,view,{color:closed?"#ff6745":C.selectedRoad,width:2.5,dash:closed?[6,3]:[]},dpr);
  }
  if(selectedSettlement&&canSelectSettlement(mode)){
   const q=project(selectedSettlement.lon,selectedSettlement.lat,w,h);
@@ -580,7 +710,7 @@ function exportMap(viewport){
  const ctx=out.getContext('2d'),view=viewport?AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch):
   AtlasGeography.flat(0,0,width,width/2);
  AtlasGeography.renderFrame(ctx,view,{ratio,sample:frameSample,antialiasCoast:true,night:mode==='night',overlay(ctx,view){
-  if(viewport&&atmosphere.enabled())AtlasGeography.air(ctx,view);
+  if(viewport&&atmosphere.enabled()&&mode==='day')AtlasGeography.air(ctx,view);
   naturalVectors(ctx,view,mode,ratio,scale);
  }});
  ctx.setTransform(ratio,0,0,ratio,0,0);

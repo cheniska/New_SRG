@@ -918,3 +918,74 @@ globalThis.AtlasGeography=(()=>{
 
   return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
 })();
+
+const AtlasTools=(()=>{
+ if(typeof document==='undefined')return {};
+ const style=document.createElement('style');
+ style.textContent='.atlas-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}.atlas-tools button{border:1px solid #547789;border-radius:6px;padding:8px 12px;background:#1a3549;color:#edfaff;font:500 13px system-ui;cursor:pointer}.atlas-tools button:hover,.atlas-tools button[aria-pressed=true]{background:#26645f;border-color:#82d8c6}.atlas-tools output{color:#c7e7ef;flex:1 1 270px;line-height:1.55;font:13px/1.5 system-ui}.atlas-tools output:empty{display:none}';
+ document.head.append(style);
+ function panel(actions){
+  const box=document.createElement('div'),info=document.createElement('output');
+  box.className='atlas-tools';
+  for(let [label,fn] of Object.entries(actions)){
+   const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+   btn.onclick=()=>fn(btn);box.append(btn);
+  }
+  box.append(info);
+  const el=document.getElementById('stage')||document.querySelector('canvas').parentElement;
+  el.before(box);return info;
+ }
+ function lights(ctx,view,sites,radius){
+  const pp=(view.radius??view.width/(2*Math.PI))/radius;
+  const gain=Math.min(1,.27/pp);
+  ctx.save();ctx.globalCompositeOperation='screen';
+  for(const s of sites){
+   if(s.population<12000&&pp<.09)continue;
+   const [x,y,d]=view.project(s.lon,s.lat);if(d<.02)continue;
+   const strength=Math.min(1,Math.pow(s.population/1800000,.34))*(s.factor??1);
+   const r=(1.1+4.4*strength)*Math.min(1.7,.84+pp*3);
+   if(x< -r||y< -r||x>ctx.canvas.width+r||y>ctx.canvas.height+r)continue;
+   const grad=ctx.createRadialGradient(x,y,0,x,y,r);
+   grad.addColorStop(0,'#fff5dc');grad.addColorStop(.14,'#ffd891ba');grad.addColorStop(.45,'#ffb25d45');grad.addColorStop(1,'#ff9b4200');
+   ctx.fillStyle=grad;ctx.globalAlpha=gain*(.15+.67*strength)*Math.min(1,d*4);
+   ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  ctx.restore();
+ }
+ function road(ctx,view,paths,ratio){
+  for(const [color,width] of [['#f6a85429',2.7],['#ffca8878',1.04]])
+   AtlasGeography.strokeBatch(ctx,paths,view,{color,width},ratio);
+ }
+ return {lights,road,panel};
+})();
+let naturalView=typeof location!=='undefined'&&['space','surface'].includes(new URLSearchParams(location.search).get('view'));
+function atlasIndex(list,select,zoom){
+ const names=['G01 География','G02 Высоты и глубины','G03 Геологические структуры','C01 Климат','C02 Осадки','C03 Природный покров','W01 Реки и водосборы','W02 Озёра и моря','W03 Доступность воды','E01 Ресурсы','E02 Производство пищи','E03 Хозяйственные узлы','S01 Расселение','S02 Плотность населения','T01 Магистрали','T02 Местное сообщение','T03 Подвоз и перебои','H01 Исторические очаги','H02 Современные регионы','V01 Из космоса с атмосферой','V02 Из космоса без атмосферы','V03 День с городами','V04 Ночь с огнями'];
+ const box=document.querySelector('.atlas-tools'),menu=document.createElement('select'),btn=document.createElement('button');
+ menu.setAttribute('aria-label','Единый реестр карт');menu.id='atlasIndex';menu.style.cssText='max-width:100%;width:auto;height:35px;font:13px system-ui;color:#ecf8ff;background:#183245;border:1px solid #577487;border-radius:6px;padding:0 6px';
+ menu.add(new Option('Все 23 представления',''));names.forEach((s,i)=>menu.add(new Option(s,s.slice(0,3))));
+ btn.type='button';btn.textContent='500 м/пикс.';btn.onclick=zoom;
+ const options=list.split(' '),layer=document.getElementById('layer');
+ layer.addEventListener('change',()=>{naturalView=false;menu.value=''},true);
+ menu.onchange=()=>{
+  const i=menu.selectedIndex-1;if(i<0)return;
+  naturalView=i===19||i===20;
+  if(i>=19){
+   const atm=document.getElementById('atmosphere');
+   if((atm.getAttribute('aria-pressed')==='true')!==(i===19))atm.click()
+   document.getElementById('grid').checked=false;
+  }
+  select(options[i],i);menu.selectedIndex=i+1;
+ };
+ box.prepend(menu,btn);
+}
+function dryPosition(x,y,valid){
+ if(valid(x,y))return [x,y];
+ for(let step=1;step<=160;step++){
+  for(let i=0;i<32;i++){
+   const a=i*Math.PI/16,u=((x+.003*step*Math.cos(a)/Math.max(.15,Math.cos(y*Math.PI/180))+540)%360)-180,v=y+.003*step*Math.sin(a);
+   if(Math.abs(v)<90&&valid(u,v))return [u,v];
+  }
+ }
+ throw Error('Нет сухой точки в окрестности '+x+', '+y);
+}
