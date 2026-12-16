@@ -60,7 +60,10 @@ globalThis.BoreaSettlement = (() => {
     function decode(id){
       return roads.segments[id].map(section=>{
         const points=[];
-        for(let i=0;i<section.length;i+=2)points.push([section[i]/1e5,section[i+1]/1e5]);
+        for(let i=0;i<section.length;i+=2){
+          const x=section[i]/1e5,y=section[i+1]/1e5;
+          points.push(i===0||i===section.length-2?dryPosition(x,y,valid):[x,y]);
+        }
         return points;
       });
     }
@@ -212,7 +215,7 @@ globalThis.BoreaSettlement = (() => {
     }
 
     return {
-      city,rural,approaches,landRoads,byId, accessRoute, drawRoads, densitySampler, drawPoints, makeUrban, describe, populationTotals,
+      city,rural,approaches,landRoads,byId, wetRoadVertices:()=>segments.reduce((n,group)=>n+group.reduce((v,path)=>v+path.filter(p=>!valid(...p)).length,0),0), accessRoute, drawRoads, densitySampler, drawPoints, makeUrban, describe, populationTotals,
       counts: {
         cities: city.length, rural: rural.length, roads: data.cityRoads.length,
         air: links.air.length, sea: links.sea.length, ice: links.ice.length,

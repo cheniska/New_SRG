@@ -1,3 +1,4 @@
+
 /* Borea optical and hypsometric textures. Deterministic editorial relief; not measured terrain.
    All coordinates are the same equirectangular grid as the map layers. No settlements. */
 'use strict';
@@ -97,8 +98,8 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,r
  cloud+=.035*Math.cos(lat*Math.PI/30)+.025*Math.cos(lat*Math.PI/11+4*a);cloudField[k]=cloud;
  }}
  }
- function relief(k,z){
-  const c=AtlasScales.heightColor(z),f=1+.13*shade[k];
+ function relief(k,z,lon,lat){
+  const c=AtlasScales.heightColor(z),f=1+.13*optShade(lon,lat);
   return c.map(channel=>channel*f);
  }
  const hems={spring:-.32,summer:1,autumn:.50,winter:-1};
@@ -209,3 +210,4 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,r
 }
 return {create};
 })();
+

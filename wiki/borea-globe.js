@@ -1,5 +1,5 @@
 'use strict';
-(() => {
+(async () => {
 const $=id=>document.getElementById(id), data=globalThis.BOREA_DATA;
 if(!data){$('error').hidden=false;return}
 const planet=AtlasPlanet.from(ATLAS_PLANETS,'borea');
@@ -14,7 +14,14 @@ const fmt=value=>BoreaSettlement.format.format(value);
 const PI=Math.PI, RAD=PI/180, TAU=2*PI, W=planet.geography.modelWidth,H=W/2;
 const wrap=x=>((x+180)%360+360)%360-180, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const land=data.continents.features.filter(f=>['continent','island'].includes(f.properties.category));
-const geography=AtlasGeography.create(planet,{rings:land.map(f=>f.geometry.coordinates[0])});
+$('stats').textContent='Сверка берегов с реестром поселений и дорог…';
+const network=await BoreaSettlement.load('borea-3290.json.gz?v=roads-2');
+const geography=AtlasGeography.create(planet,{
+ rings:land.map(f=>f.geometry.coordinates[0]),
+ firstIsland:land.findIndex(f=>f.properties.category==='island'),
+ regional:regionalShores(network,planet,data.hydrology.features)
+});
+window.terrainAudit={outlines:geography.rings.length};
 const north=data.continents.features.find(f=>f.properties.category==='schematic_northern_perennial_ice_extent');
 const onLand=AtlasGeography.polygonClassifier(geography.rings);
 let baseElevation;
@@ -339,7 +346,7 @@ function textureFor(){
   frameSample=null;
   ctxO.resetTransform();ctxO.clearRect(0,0,overlay.width,overlay.height);
   if(!settlementLoad){
-   settlementLoad=BoreaSettlement.load('borea-3290.json.gz?v=roads-2').then(model=>{
+   settlementLoad=Promise.resolve(network).then(model=>{
     settlement=BoreaSettlement.create(model,onLand);
     if(isSettlementMode(layer.value)){
      const id=options?.get('settlement')?.trim().toUpperCase();
@@ -411,6 +418,7 @@ function textureFor(){
  };
  $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':(detail||mode==='catchments')?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
  $('note').textContent=mode==='catchments'?'Выберите реку для просмотра площади. Модель по высотам и руслам на сетке 768 × 384. Разные цвета разделяют бассейны. Бежевым показан прямой сток к берегу и участки вне основных бассейнов.':mode==='economy'?'Модель специализации по числу подходов дорог, тепловым полям, минеральным районам и пригодности сельхозземель. Размер знака зависит от населения. Приблизьте карту для малых центров.':hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?planet.tectonicLabel+' · '+planet.tectonics.summary+' Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
+ if(mode==='relief')$('note').textContent+=' Мелкие формы рельефа и отмывка процедурные. Исходная сетка 3072 × 1536.';
  $('downloadTexture').hidden=false;$('downloadView').hidden=false;if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
  requestDraw()
 }
@@ -428,7 +436,7 @@ function makeFrameSample(mode,phase){
  const farmMap=mode==='agriculture';
  if(optical||coverMap||settlementMap||farmMap)urbanFabric??=settlement.makeUrban(planet.radiusKm,heightAt);
  const landCover=coverTypes.map(([key])=>rgba[key]),[t1,t2,t3]=cl.land_zones_abs_lat_degrees;
- return (lon,lat,pixel,offset,depth)=>{
+ return (lon,lat,pixel,offset,depth,angularPixel)=>{
   const x=Math.floor((lon+180)*W/360),y=clamp(Math.floor((90-lat)*H/180),0,H-1),k=y*W+x;
   const land=onLand(lon,lat),north=isNorth[k],a=Math.abs(lat);
   let color;
@@ -436,10 +444,18 @@ function makeFrameSample(mode,phase){
    const use=land&&(!naturalView||night)?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
    color=terrain.optical(k,lon,lat,clouds,phase,land,night?0:use);
    if(night)color=AtlasGeography.urbanNight(color,use);
+   else{
+    const detail=geography.terrain(lon,lat,heightAt(lon,lat),angularPixel*planet.radiusKm);
+    const factor=1+detail.shade*(land?.18:.09);
+    color=color.map(c=>c*factor);
+   }
   }else if(mode==='catchments'){
    const id=watersheds.owner[watersheds.index(lon,lat)],pick=basinChoice.selectedIndex;
    color=!land?rgba.sea:id<=0?rgba.land:pick&&id!==pick?[214,215,203]:[[151,195,170],[187,177,212],[220,188,128],[139,182,203],[198,165,155],[177,197,126]][id%6];
-  }else if(mode==='relief')color=terrain.relief(k,heightAt(lon,lat));
+  }else if(mode==='relief'){
+   const detail=geography.terrain(lon,lat,heightAt(lon,lat),angularPixel*planet.radiusKm);
+   color=terrain.relief(k,detail.height,lon,lat).map(c=>c*(1+.19*detail.shade));
+  }
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
   else if(coverMap){
    const use=land?AtlasGeography.landUseClass(urbanFabric.landUse(lon,lat,heightAt)):null;
@@ -738,4 +754,8 @@ $('downloadTexture').onclick=()=>exportMap(false);
 $('downloadView').onclick=()=>exportMap(true);
 if('ResizeObserver'in window)new ResizeObserver(requestDraw).observe(stage);else addEventListener('resize',requestDraw);
 textureFor();
-})();
+})().catch(error=>{
+ console.error(error);
+ document.getElementById('error').hidden=false;
+ document.getElementById('stats').textContent='Не удалось загрузить атлас Бореи.';
+});

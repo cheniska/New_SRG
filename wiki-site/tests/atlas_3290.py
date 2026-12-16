@@ -38,9 +38,12 @@ with sync_playwright() as runtime:
             assert report["components"] == 1 and report["access"]["count"] == 0
             assert not any(x["broken"] or x["transfers"] for x in report["routes"].values())
         elif "basins" in report:
+            assert page.evaluate("terrainAudit.outlines") == 52
             assert report["coast"] == 0 and len(report["basins"]) == 35
             assert sum(report["hubs"].values()) == 5187
         else:
+            assert page.evaluate("terrainAudit.outlines") == 10
+            assert page.evaluate("auditRoadVertices()") == 0
             assert report["mismatch"] == 0 and report["population"] == 1500000000
         page.locator(".atlas-tools button").first.click()
         page.wait_for_function("Array.from(document.querySelectorAll('canvas')).some(c=>Math.abs(+c.dataset.kmPerPixel-.5)<1e-5)")

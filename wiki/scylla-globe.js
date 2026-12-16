@@ -1205,9 +1205,10 @@ const filterHabitat=document.createElement('select');
 function fieldSampler(m,clouds,phase,globe){
  if(m==='relief'||m==='geography'){
   const relief=m==='relief',land=[192,201,155],shelf=[112,190,195],ocean=[64,128,169];
-  return (lo,la,pixel,offset)=>{
+  return (lo,la,pixel,offset,depth,angularPixel)=>{
    const z=relief?at(lo,la):geography.height(lo,la);
-   const color=relief?AtlasScales.heightColor(z):z>=0?land:z>=-200?shelf:ocean;
+   const surface=relief?geography.terrain(lo,la,z,angularPixel*radiusKm):null;
+   const color=relief?AtlasScales.heightColor(surface.height).map(c=>c*(1+.28*surface.shade)):z>=0?land:z>=-200?shelf:ocean;
    for(let i=0;i<3;i++)pixel[offset+i]=color[i];
    return z>=0;
   };
@@ -1220,7 +1221,7 @@ function fieldSampler(m,clouds,phase,globe){
   opticalElevation??=AtlasGeography.gridField(terrain.z,terrain.w,terrain.h);
   opticalTexture??=AtlasGeography.groundTexture(radiusKm);
  }
- return (lo,la,pixel,offset,depth)=>{
+ return (lo,la,pixel,offset,depth,angularPixel)=>{
   const ab=Math.abs(la),k=index(lo,la),z=geography.height(lo,la),wk=terrain.cell(lo,la,geography.baseHeight(lo,la));
   const a=terrain.zone[wk],rawNoise=optical?opticalMoisture(lo,la):terrain.noiseField[wk],n=rawNoise*.24;
   let c=color(z);
@@ -1300,6 +1301,8 @@ function fieldSampler(m,clouds,phase,globe){
     c=blend(c,[137,155,157],AtlasGeography.urbanOpacity(use)*Math.exp(z/85)*.65);
     c=c.map(v=>v*(1+mid*.06+fine*.025));
    }
+   const detail=geography.terrain(lo,la,z,angularPixel*radiusKm);
+   c=c.map(v=>v*(1+(z<0?.12:.22)*detail.shade));
    if(clouds){
     const cloud=clamp((fb(sx+5,sy-2,sz+3,12)-.04)*2.6,0,.86);
     c=blend(c,[235,241,241],cloud);
@@ -1455,7 +1458,8 @@ function paint(){
   prepareDensity();units.textContent='Плотность · чел./км² · '+densityCells.reduce((a,b)=>a+b,0).toLocaleString('ru')+' жителей в выбранной среде';
   $('legend').prepend(units);
  }
- $('stats').textContent='Суша '+(100*terrain.landFraction).toFixed(2)+'% · шельф '+(100*terrain.shelfFraction).toFixed(2)+'% океана · средняя глубина '+(terrain.meanDepth/1000).toFixed(2)+' км';if(m==='censusHierarchy'||m==='censusDensity'){const v=CENSUS.stats;$('stats').textContent+=' · '+v.count.toLocaleString('ru-RU')+' учётных единиц · '+v.population.toLocaleString('ru-RU')+' жителей'}if(m==='localAccess'){let a=ACCESS.stats;$('stats').textContent=a.within.count.toLocaleString('ru-RU')+' в радиусе · '+a.long.count.toLocaleString('ru-RU')+' далеко · '+a.remote.count.toLocaleString('ru-RU')+' океанических · '+a.unreachable.count.toLocaleString('ru-RU')+' без пути · '+a.serviceCentres.toLocaleString('ru-RU')+' обслуживающих центров';}let meta=layerMeta(m);$('layerMeta').textContent=meta.time+' · '+meta.status+' · '+meta.unit+' · '+meta.resolution+' · '+meta.source;$('note').textContent=(['tectonics','kinematics'].includes(m)?planet.tectonicLabel+' · '+planet.tectonics.summary+' ':'')+(m==='day'&&naturalView?'Природная поверхность без городской застройки.':notes[m]||'Единая процедурная сетка; рабочая география.')+(hasDelta?' · Пунктир показывает сценарный рукав на мелководном берегу. Баланс наносов не рассчитан.':'')+' · Общая поверхность и сток: '+terrain.w+'×'+terrain.h+' узлов. Реестр: '+W+'×'+H+' расчётных ячеек. Масштаб в центре — в строке координат.';$('phase').disabled=m!=='tides';$('phaseControl').hidden=m!=='tides';draw()}
+ $('stats').textContent='Суша '+(100*terrain.landFraction).toFixed(2)+'% · шельф '+(100*terrain.shelfFraction).toFixed(2)+'% океана · средняя глубина '+(terrain.meanDepth/1000).toFixed(2)+' км';if(m==='censusHierarchy'||m==='censusDensity'){const v=CENSUS.stats;$('stats').textContent+=' · '+v.count.toLocaleString('ru-RU')+' учётных единиц · '+v.population.toLocaleString('ru-RU')+' жителей'}if(m==='localAccess'){let a=ACCESS.stats;$('stats').textContent=a.within.count.toLocaleString('ru-RU')+' в радиусе · '+a.long.count.toLocaleString('ru-RU')+' далеко · '+a.remote.count.toLocaleString('ru-RU')+' океанических · '+a.unreachable.count.toLocaleString('ru-RU')+' без пути · '+a.serviceCentres.toLocaleString('ru-RU')+' обслуживающих центров';}let meta=layerMeta(m);$('layerMeta').textContent=meta.time+' · '+meta.status+' · '+meta.unit+' · '+meta.resolution+' · '+meta.source;$('note').textContent=(['tectonics','kinematics'].includes(m)?planet.tectonicLabel+' · '+planet.tectonics.summary+' ':'')+(m==='day'&&naturalView?'Природная поверхность без городской застройки.':notes[m]||'Единая процедурная сетка; рабочая география.')+(hasDelta?' · Пунктир показывает сценарный рукав на мелководном берегу. Баланс наносов не рассчитан.':'')+' · Общая поверхность и сток: '+terrain.w+'×'+terrain.h+' узлов. Реестр: '+W+'×'+H+' расчётных ячеек. Масштаб в центре — в строке координат.';if(m==='relief')$('note').textContent+=' Мелкие формы поверхности и отмывка процедурные.';
+ $('phase').disabled=m!=='tides';$('phaseControl').hidden=m!=='tides';draw()}
 let lon=-75,lat=22,zoom=1,geom,drag=null;
 const canvas=$('globe'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 

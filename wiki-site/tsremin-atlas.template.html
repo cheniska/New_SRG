@@ -233,7 +233,7 @@ function makeDetail() {
   return (key,clouds)=>{
     const night=key==='night',day=key==='day';
     if(day)clearRoad??=AtlasGeography.roadClearance(planet.radiusKm,opticalRoads);
-    return (lon,lat,pixel,k,depth)=>{
+    return (lon,lat,pixel,k,depth,angularPixel)=>{
     const u=(lon+180)/360,v=lat/180+.5,areaY=(1+Math.sin(lat*Math.PI/180))/2;
     const wet=!isLandGeo(lon,lat);
     const x=u*model.width-.5, col=Math.floor(x), f=x-col;
@@ -245,12 +245,14 @@ function makeDetail() {
     const macro=broad(u,v)-.5,grain=texture(u,v)-.5;
     const rough=110*macro+78*(hills(u+.004*Math.sin(24*v),v)-.5)+30*grain;
     const cut=22*Math.max(0,1-7*Math.abs(hills(u,v)-.5));
-    const z=wet?Math.max(-2000,Math.min(-.01,baseline+rough*.36)):
+    const reference=wet?Math.max(-2000,Math.min(-.01,baseline+rough*.36)):
       Math.min(2321,geography.localRelief(lon,lat,Math.max(0,baseline+Math.min(1,Math.max(0,baseline)/160)*(rough-cut))));
+    const terrain=night?null:geography.terrain(lon,lat,reference,angularPixel*planet.radiusKm);
+    const z=terrain?Math.min(2321,Math.max(-2000,terrain.height)):reference;
     const cos=Math.max(.25,Math.cos(lat*Math.PI/180));
     const dx=mix(ae-ac,be-bc,t)/cos;
     const dy=mix(ac-bc,ae-be,f)*cos;
-    const shade=Math.tanh((dx+dy)/56)*Math.min(1,Math.abs(z)/160);
+    const shade=.68*Math.tanh((dx+dy)/70)*Math.min(1,Math.abs(z)/160)+(terrain?.shade??0);
     let color;
     if(key==='relief'){
       color=AtlasScales.heightColor(wet?Math.min(-.01,z):z);
@@ -297,9 +299,9 @@ function makeDetail() {
         const alpha=Math.max(0,Math.min(.92,(field-.48)*4));
         color=color.map((c,j)=>mix(c+[2,5,11][j],[239,235,229][j]+14*grain,alpha));
       }
-      if(night)color=AtlasGeography.urbanNight(color,0);
+      if(night)color=AtlasGeography.urbanNight(color,0);else if(wet)color=color.map(c=>c*(1+.14*shade));
     }
-    const factor=key==='relief'?1+(wet?.12:.23)*shade:key==='night'?1:.72+.28*depth;
+    const factor=key==='relief'?1+(wet?.19:.25)*shade:key==='night'?1:.72+.28*depth;
     for(let i=0;i<3;i++)pixel[k+i]=color[i]*factor;
     return !wet;
     };
@@ -942,7 +944,7 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if(vectorBaseKeys.has(view.layer)) {
+  if(vectorBaseKeys.has(view.layer)||['day','night','relief'].includes(view.layer)) {
     const land=insideCoast(x,y);
     if(land!==(altitude>0)) {
       title=land?'Суша':'Море';
@@ -1110,6 +1112,7 @@ function changeLayer(key) {
   byId('note').textContent=key==='tectonic'
     ? planet.tectonicLabel+' · '+planet.tectonics.summary+' '+description
     : era?era.description:description;
+  if(key==='relief')byId('note').textContent+=' Опорные отметки относятся к сетке 800 × 400. Локальные склоны и гребни процедурные.';
   const visibleLegend=opticalKeys.has(key)?legend.filter(entry=>entry!==opticalLegend.clouds):legend.slice();
   if(opticalKeys.has(key)&&key!=='night'&&atmosphere.enabled())visibleLegend.push(opticalLegend.clouds);
   if(ringsVisible())visibleLegend.push(opticalLegend.rings);
@@ -1276,6 +1279,7 @@ byId('settlementTier').addEventListener('change',()=>{
   byId('selection').hidden=true;
   changeLayer('settlements');
 });
+
 async function start() {
   const packed=decodeBytes(byId('atlas-data').textContent.trim());
   const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -1314,7 +1318,7 @@ async function start() {
     small:connectionsFor(settlementGroups.small),rural:connectionsFor(settlementGroups.rural)};
 
   planet=AtlasPlanet.from(model.planetProfile,'tsremin');
-  geography=AtlasGeography.create(planet,{rings:model.coasts.map(ring=>ring.map(coastPoint))});
+  geography=AtlasGeography.create(planet,{rings:model.coasts.map(ring=>ring.map(coastPoint)),regional:regionalShores(model,planet,sections,coastPoint)});
   trunkSites=[...model.agglomerations,model.majorCities.find(site=>site.id==='B4')];
   isLandGeo=AtlasGeography.polygonClassifier(geography.rings);
   isLand=(x,y)=>isLandGeo(...coastPoint([x,y]));
@@ -1343,6 +1347,22 @@ async function start() {
    }
    settlementByPosition.set([p.x,p.y].join(','),p);
   }
+  // Local road endpoints share the corrected dry locations used by settlement markers.
+  let adjustedEnds=0;
+  for(const group of sections)for(const path of group){
+   for(const i of [0,path.length-1]){
+    const [x,y]=path[i];
+    if(isLandGeo(x,y))continue;
+    let best=.04,point;
+    for(const site of settlementGroups.all){
+     const q=coastPoint([site.x,site.y]),delta=Math.hypot(q[0]-x,q[1]-y);
+     if(delta<best){point=q;best=delta}
+    }
+    path[i]=point??dryPosition(x,y,isLandGeo);adjustedEnds++;
+   }
+  }
+  window.terrainAudit={adjustedEnds,outlines:geography.rings.length};
+  window.auditRoadVertices=()=>sections.flat(2).filter(p=>!isLandGeo(...p)).length;
   const arterialRoutes=[...model.trunkRoutes.roads,...model.trunkRoutes.crossings.flatMap(route=>route.approaches)];
   const corridors=new Map();
   for(const route of [...arterialRoutes,...model.regionalRoads]){

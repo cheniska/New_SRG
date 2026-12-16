@@ -818,7 +818,64 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
-  function coastDetail(profile,rings,lines,baseHeight){
+    // Combine overlapping island outlines without moving a single exterior vertex.
+  // Used for simple rings without holes or coincident edges.
+  function islandUnion(rings,first){
+    const fixed=rings.slice(0,first),loops=rings.slice(first).map(raw=>{
+      const r=raw.filter(([x,y],i)=>x!==raw[(i+1)%raw.length][0]||y!==raw[(i+1)%raw.length][1]);
+      let area=0;
+      for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];area+=a[0]*b[1]-b[0]*a[1]}
+      if(area<0)r.reverse();
+      return {r,box:extent(r),inside:polygonClassifier([r]),other:[],cuts:new Map()};
+    });
+    const overlap=([a,b,c,d],[e,f,g,h])=>a<=f&&b>=e&&c<=h&&d>=g;
+    function cut(obj,i,t,p){
+      if(!obj.cuts.has(i))obj.cuts.set(i,[]);
+      obj.cuts.get(i).push({t,p});
+    }
+    for(let i=0;i<loops.length;i++)for(let j=0;j<i;j++){
+      const A=loops[i],B=loops[j];
+      if(!overlap(A.box,B.box))continue;
+      A.other.push(B);B.other.push(A);
+      for(let k=0;k<A.r.length;k++){
+        const a=A.r[k],b=A.r[(k+1)%A.r.length];
+        const left=Math.min(a[0],b[0]),right=Math.max(a[0],b[0]),low=Math.min(a[1],b[1]),high=Math.max(a[1],b[1]);
+        if(!overlap([left,right,low,high],B.box))continue;
+        for(let l=0;l<B.r.length;l++){
+          const c=B.r[l],d=B.r[(l+1)%B.r.length];
+          if(Math.min(c[0],d[0])>right||Math.max(c[0],d[0])<left||Math.min(c[1],d[1])>high||Math.max(c[1],d[1])<low)continue;
+          const x=b[0]-a[0],y=b[1]-a[1],u=d[0]-c[0],v=d[1]-c[1],det=x*v-y*u;
+          if(!det)continue;
+          const t=((c[0]-a[0])*v-(c[1]-a[1])*u)/det,w=((c[0]-a[0])*y-(c[1]-a[1])*x)/det;
+          if(t<=0||t>=1||w<=0||w>=1)continue;
+          const p=[a[0]+x*t,a[1]+y*t];cut(A,k,t,p);cut(B,l,w,p);
+        }
+      }
+    }
+    const edges=new Map();
+    for(const {r,cuts,other} of loops){
+      if(!other.length){fixed.push(r);continue}
+      for(let i=0;i<r.length;i++){
+        let a=r[i];
+        const segment=b=>{
+          if(!other.some(o=>o.inside((a[0]+b[0])/2,(a[1]+b[1])/2)))edges.set(a,b);
+          a=b;
+        };
+        if(cuts.has(i))for(const hit of cuts.get(i).sort((a,b)=>a.t-b.t))segment(hit.p);
+        segment(r[(i+1)%r.length]);
+      }
+    }
+    while(edges.size){
+      const start=edges.keys().next().value,path=[];let p=start;
+      do{
+        if(!edges.has(p))throw Error('Разомкнутая береговая линия архипелага');
+        path.push(p);const next=edges.get(p);edges.delete(p);p=next;
+      }while(p!==start);
+      fixed.push(path);
+    }
+    return fixed;
+  }
+  function coastDetail(profile,rings,lines,baseHeight,regional,firstIsland){
     const settings=profile.geography.shoreDetail;
     const transform=coastDisplacement(profile.radiusKm,settings);
     const kmPerDegree=profile.radiusKm*radians;
@@ -845,7 +902,8 @@ globalThis.AtlasGeography=(()=>{
       for(let i=0;i<points.length-1;i+=48)result.push(points.slice(i,i+49));
       return result;
     }
-    const detailedRings=rings?.map(ring=>densify(ring,true));
+    let detailedRings=rings?.map((ring,i)=>{const pts=densify(ring,true);return regional?pts.map(pt=>regional(pt,i)):pts});
+    if(firstIsland!=null)detailedRings=islandUnion(detailedRings,firstIsland);
     const detailedLines=detailedRings?detailedRings.flatMap(ring=>runs([...ring,ring[0]])):
       lines.map(line=>densify(line,false));
     if(!baseHeight)return {rings:detailedRings,lines:detailedLines,maxShift,move:transform.move};
@@ -876,6 +934,54 @@ globalThis.AtlasGeography=(()=>{
     return {rings:detailedRings,lines:detailedLines,height,maxShift,move:transform.move};
   }
 
+    // Continuous relief on the unit sphere. Both the height and the directional
+  // slope come from the same cubic interpolation. Small octaves fade before
+  // they become narrower than a screen pixel.
+  function terrainDetail(profile){
+    const R=profile.radiusKm,age=profile.ageGyr;
+    const values=new Float32Array(65536);
+    let seed=profile.geography.shoreDetail.seed;
+    for(let i=0;i<values.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      values[i]=seed/2147483648-1;
+    }
+    const field=(i,j,k)=>values[(Math.imul(i,27179)^Math.imul(j,39419)^Math.imul(k,11987))&65535];
+    const bands=[215,97,43,19,8.5,3.8,1.7];
+    const layers=bands.map((km,i)=>({km,amp:Math.pow(.54,i),phase:i*31.7,cs:Math.cos(.41+i*2.39),sn:Math.sin(.41+i*2.39)}));
+    const output={height:0,shade:0};
+    return function sample(lon,lat,z,pixelKm){
+      const u=lon*radians,v=lat*radians,s=Math.sin(u),c=Math.cos(u),t=Math.sin(v),m=Math.cos(v);
+      const wet=z<0,abs=Math.abs(z);
+      const mountain=Math.min(1,abs/(wet?1550:1250));
+      const strength=wet?.38+.5*mountain:.25+(1.45-age*.083)*mountain;
+      const fade=Math.min(1,abs/(wet?85:135));
+      let height=0,slope=0,bend=0;
+      for(const {km,amp,phase,cs,sn} of layers){
+        const filter=clamp(km/pixelKm-.85,0,1);
+        if(!filter)break;
+        const f=R/km,lonC=c*cs-s*sn,lonS=s*cs+c*sn;
+        const x=f*m*lonC+phase+bend,y=f*(.8*m*lonS-.6*t)-phase+.6*bend,w=f*(.6*m*lonS+.8*t)+phase*.47-.4*bend;
+        const east=lonS-t*lonC,side=-lonC-t*lonS;
+        const i=Math.floor(x),j=Math.floor(y),k=Math.floor(w),a=x-i,b=y-j,d=w-k;
+        const A=a*a*(3-2*a),B=b*b*(3-2*b),D=d*d*(3-2*d);
+        const p=field(i,j,k),q=field(i+1,j,k)-p,r=field(i,j+1,k),h=field(i+1,j+1,k)-r;
+        const l=field(i,j,k+1),n=field(i+1,j,k+1)-l,o=field(i,j+1,k+1),g=field(i+1,j+1,k+1)-o;
+        const lo=p+q*A,hi=l+n*A,by=r+h*A-lo,ty=o+g*A-hi;
+        const base=lo+B*by,dz=hi+B*ty-base,noise=base+D*dz;
+        const dx=(q+B*(h-q))*(1-D)+(n+B*(g-n))*D,dy=by+(ty-by)*D;
+        const gradient=6*(dx*a*(1-a)*east+dy*b*(1-b)*(.8*side-.6*m)+dz*d*(1-d)*(.6*side+.8*m));
+        const ridge=Math.sqrt(noise*noise+.0025);
+        const weight=amp*filter*(1.1-.36*Math.min(1,Math.abs(bend)));
+        height+=weight*(.36-ridge);
+        slope+=weight*noise/ridge*gradient*45/Math.sqrt(km);
+        bend=noise*.33;
+      }
+      const offset=height*strength*fade*(wet?107:136);
+      output.height=z+clamp(offset,-abs*.60,abs*.60);
+      output.shade=Math.tanh(slope*.154)*Math.min(1,strength)*fade*.86;
+      return output;
+    };
+  }
   function localRelief(profile) {
     const settings=profile.geography.shoreDetail;
     const scale=Math.round(2*Math.PI*profile.radiusKm/17);
@@ -1121,23 +1227,23 @@ globalThis.AtlasGeography=(()=>{
     const rings=settings.coast==='polygons'?input.rings:null;
     const lines=rings??coastFromGrid(input.heights,input.width,input.height);
     const height=rings?null:elevationField(input.heights,input.width,input.height);
-    const detail=settings.shoreDetail&&coastDetail(profile,rings,lines,height);
+    const detail=settings.shoreDetail&&coastDetail(profile,rings,lines,height,input.regional,input.firstIsland);
     let lastView,lastRatio,previous;
     function shore(view,ratio=1){
       if(lastView===view&&lastRatio===ratio)return previous;
       const path=new Path2D();
       const kmPerPixel=profile.radiusKm/((view.radius??view.width/(2*Math.PI))*ratio);
-      const fine=detail&&detail.maxShift/kmPerPixel>.24;
+      const fine=detail&&(input.regional||detail.maxShift/kmPerPixel>.24);
       for(const line of fine?detail.lines:lines)trace(line,view,ratio,path,!!rings&&!fine);
       lastView=view;lastRatio=ratio;previous=path;
       return path;
     }
     return {
       mapId:mode=>mapIds.get(mode),rings:detail?.rings??rings,shore,
-      land:rings?(view,ratio)=>polygonFill(rings,view,ratio):null,
+      land:rings?(view,ratio)=>polygonFill(detail?.rings??rings,view,ratio):null,
       height:detail?.height??height,
       baseHeight:height,
-      localRelief:localRelief(profile),
+      terrain:terrainDetail(profile),localRelief:localRelief(profile),
       coastPoint:detail?.move??((lon,lat)=>[lon,lat]),
     };
   }
@@ -1226,6 +1332,7 @@ globalThis.AtlasGeography=(()=>{
       frames.set(ctx,image);
     }
     const pixels=image.data,point=[];
+    const angularPixel=1/(ratio*(view.radius||view.width/(2*Math.PI)));
     const light=source&&lightingFrame(ctx,width,height,ratio,view,source,preview);
     let shore;
     if(antialiasCoast){
@@ -1243,7 +1350,7 @@ globalThis.AtlasGeography=(()=>{
         if(!view.lookup((x+.5)/ratio,(y+.5)/ratio,point)){
           pixels[k+3]=0;continue;
         }
-        const land=at(point[0],point[1],pixels,k,point[2]);
+        const land=at(point[0],point[1],pixels,k,point[2],angularPixel);
         if(shore&&typeof land==='boolean')shore[k/4]=land?2:1;
         if(light)light.field[k/4]=light.sample(x,y,point[0],point[1]);
         pixels[k+3]=255;
@@ -1254,7 +1361,7 @@ globalThis.AtlasGeography=(()=>{
       let r,g,b,count;
       function visit(x,y){
         if(!view.lookup(x/ratio,y/ratio,point))return;
-        at(point[0],point[1],sample,0,point[2]);
+        at(point[0],point[1],sample,0,point[2],angularPixel);
         r+=sample[0];g+=sample[1];b+=sample[2];count++;
       }
       for(let y=top;y<bottom;y++){
@@ -1432,6 +1539,76 @@ function dryPosition(x,y,valid){
   }
  }
  throw Error('Нет сухой точки в окрестности '+x+', '+y);
+}
+
+// Intermediate coastal scales in km. Keep the existing sub-kilometre
+// sampling and anchor the old shore at surveyed crossings and estuaries.
+function regionalShores(model,planet,sections,toGeo){
+ const degree=planet.radiusKm*Math.PI/180,mask=new Uint8Array(3600*1800);
+ function pin(x,y){
+  const u=Math.floor((180+x)*10),v=Math.floor((90+y)*10);
+  if(u>=0&&u<3600&&v>=0&&v<1800)mask[v*3600+u]=1;
+ }
+ function protect(points){
+  for(let i=0;i<points.length;i++){
+   const [x,y]=points[i], [a,b]=points[i-1]??points[i];
+   const count=Math.max(1,Math.ceil(Math.hypot(x-a,y-b)*14));
+   for(let j=1;j<=count;j++)pin(a+(x-a)*j/count,b+(y-b)*j/count);
+  }
+ }
+ if(model.roadGeometry){
+  for(const rows of [model.cities,model.villages])for(const [,x,y] of rows)pin(x,y);
+  for(const group of model.roadGeometry.segments)for(const path of group){
+   const line=[];
+   for(let i=0;i<path.length;i+=2)line.push([path[i]/1e5,path[i+1]/1e5]);
+   protect(line);
+  }
+  for(const f of sections)if(f.geometry.type==='LineString')protect(f.geometry.coordinates);
+ }else{
+ for(const group of sections)for(const path of group)protect(path);
+ for(const p of [...model.agglomerations,...model.majorCities,...model.mediumCities,...model.smallSettlements,...model.lakes])pin(...toGeo([p.x,p.y]));
+ for(const [x,y,a,b] of [...model.streams,...model.riverEnds])protect([toGeo([x,y]),toGeo([a,b])]);
+ for(const p of model.trunkRoutes.crossings)protect(p.points.map(toGeo));
+ for(const p of model.passages)protect(p.path.map(toGeo));
+ for(const p of model.smallSettlements)if(p.sailing)protect(p.sailing.map(toGeo));
+ }
+ // Two-pass distance transform. Longitude cells are narrower at high latitude.
+ const dist=new Float32Array(mask.length);
+ for(let i=0;i<mask.length;i++)dist[i]=mask[i]?0:200;
+ for(const d of [1,-1]){
+  for(let j=d===1?1:1798;j>0&&j<1799;j+=d){
+   const east=degree*.1*Math.cos((j*.1-90)*Math.PI/180),north=degree*.1,diag=Math.hypot(east,north);
+   for(let i=d===1?1:3598;i>0&&i<3599;i+=d){
+    const k=j*3600+i,q=k-d*3600;
+    dist[k]=Math.min(dist[k],dist[k-d]+east,dist[q]+north,dist[q-1]+diag,dist[q+1]+diag);
+   }
+  }
+ }
+ function clearance(x,y){
+  const u=(180+x)*10-.5,v=(90+y)*10-.5,a=Math.floor(u),b=Math.floor(v),k=b*3600+a;
+  return Math.max(0,((1-u+a)*dist[k]+(u-a)*dist[k+1])*(1-v+b)+((1-u+a)*dist[k+3600]+(u-a)*dist[k+3601])*(v-b)-17);
+ }
+ function fb(t,seed){
+  const h=i=>{let v=Math.imul(i,1597334677)^seed;v=Math.imul(v^(v>>>15),2246822519);return (v>>>0)/2147483648-1};
+  const i=Math.floor(t),u=t-i;
+  return h(i)+(h(i+1)-h(i))*u*u*(3-2*u);
+ }
+ const bands=[[357,71],[159,42],[71,23],[32,11],[14,5.4],[6,2.3]];
+ function bend(x,seed){
+  let sum=0;
+  for(const [size,amplitude] of bands)
+   sum+=amplitude*fb(x*degree/size,seed+size*2729+(model.roadGeometry?811:0));
+  return sum;
+ }
+ return ([x,y],index)=>{
+  const distance=clearance(x,y);
+  if(!distance)return [x,y];
+  const scale=model.roadGeometry?(index>=8?.27:.84):(index>=3?.46:1);
+  const dx=Math.max(-.31*distance,Math.min(.31*distance,scale*bend(y,6197)));
+  const next=x+dx/degree,limit=.31*clearance(next,y);
+  const dy=Math.max(-limit,Math.min(limit,scale*bend(next,1931)));
+  return [next,y+dy/degree];
+ };
 }
 
 'use strict';
@@ -1776,7 +1953,7 @@ function makeDetail() {
   return (key,clouds)=>{
     const night=key==='night',day=key==='day';
     if(day)clearRoad??=AtlasGeography.roadClearance(planet.radiusKm,opticalRoads);
-    return (lon,lat,pixel,k,depth)=>{
+    return (lon,lat,pixel,k,depth,angularPixel)=>{
     const u=(lon+180)/360,v=lat/180+.5,areaY=(1+Math.sin(lat*Math.PI/180))/2;
     const wet=!isLandGeo(lon,lat);
     const x=u*model.width-.5, col=Math.floor(x), f=x-col;
@@ -1788,12 +1965,14 @@ function makeDetail() {
     const macro=broad(u,v)-.5,grain=texture(u,v)-.5;
     const rough=110*macro+78*(hills(u+.004*Math.sin(24*v),v)-.5)+30*grain;
     const cut=22*Math.max(0,1-7*Math.abs(hills(u,v)-.5));
-    const z=wet?Math.max(-2000,Math.min(-.01,baseline+rough*.36)):
+    const reference=wet?Math.max(-2000,Math.min(-.01,baseline+rough*.36)):
       Math.min(2321,geography.localRelief(lon,lat,Math.max(0,baseline+Math.min(1,Math.max(0,baseline)/160)*(rough-cut))));
+    const terrain=night?null:geography.terrain(lon,lat,reference,angularPixel*planet.radiusKm);
+    const z=terrain?Math.min(2321,Math.max(-2000,terrain.height)):reference;
     const cos=Math.max(.25,Math.cos(lat*Math.PI/180));
     const dx=mix(ae-ac,be-bc,t)/cos;
     const dy=mix(ac-bc,ae-be,f)*cos;
-    const shade=Math.tanh((dx+dy)/56)*Math.min(1,Math.abs(z)/160);
+    const shade=.68*Math.tanh((dx+dy)/70)*Math.min(1,Math.abs(z)/160)+(terrain?.shade??0);
     let color;
     if(key==='relief'){
       color=AtlasScales.heightColor(wet?Math.min(-.01,z):z);
@@ -1840,9 +2019,9 @@ function makeDetail() {
         const alpha=Math.max(0,Math.min(.92,(field-.48)*4));
         color=color.map((c,j)=>mix(c+[2,5,11][j],[239,235,229][j]+14*grain,alpha));
       }
-      if(night)color=AtlasGeography.urbanNight(color,0);
+      if(night)color=AtlasGeography.urbanNight(color,0);else if(wet)color=color.map(c=>c*(1+.14*shade));
     }
-    const factor=key==='relief'?1+(wet?.12:.23)*shade:key==='night'?1:.72+.28*depth;
+    const factor=key==='relief'?1+(wet?.19:.25)*shade:key==='night'?1:.72+.28*depth;
     for(let i=0;i<3;i++)pixel[k+i]=color[i]*factor;
     return !wet;
     };
@@ -2485,7 +2664,7 @@ function setPoint(x,y) {
   }
   let title=altitude>0?'Высота '+format.format(altitude)+' м':'Глубина '+format.format(-altitude)+' м';
   let note=formatCoordinates((x/100-.5)*fullTurn,latitude(y))+'.';
-  if(vectorBaseKeys.has(view.layer)) {
+  if(vectorBaseKeys.has(view.layer)||['day','night','relief'].includes(view.layer)) {
     const land=insideCoast(x,y);
     if(land!==(altitude>0)) {
       title=land?'Суша':'Море';
@@ -2653,6 +2832,7 @@ function changeLayer(key) {
   byId('note').textContent=key==='tectonic'
     ? planet.tectonicLabel+' · '+planet.tectonics.summary+' '+description
     : era?era.description:description;
+  if(key==='relief')byId('note').textContent+=' Опорные отметки относятся к сетке 800 × 400. Локальные склоны и гребни процедурные.';
   const visibleLegend=opticalKeys.has(key)?legend.filter(entry=>entry!==opticalLegend.clouds):legend.slice();
   if(opticalKeys.has(key)&&key!=='night'&&atmosphere.enabled())visibleLegend.push(opticalLegend.clouds);
   if(ringsVisible())visibleLegend.push(opticalLegend.rings);
@@ -2819,6 +2999,7 @@ byId('settlementTier').addEventListener('change',()=>{
   byId('selection').hidden=true;
   changeLayer('settlements');
 });
+
 async function start() {
   const packed=decodeBytes(byId('atlas-data').textContent.trim());
   const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -2857,7 +3038,7 @@ async function start() {
     small:connectionsFor(settlementGroups.small),rural:connectionsFor(settlementGroups.rural)};
 
   planet=AtlasPlanet.from(model.planetProfile,'tsremin');
-  geography=AtlasGeography.create(planet,{rings:model.coasts.map(ring=>ring.map(coastPoint))});
+  geography=AtlasGeography.create(planet,{rings:model.coasts.map(ring=>ring.map(coastPoint)),regional:regionalShores(model,planet,sections,coastPoint)});
   trunkSites=[...model.agglomerations,model.majorCities.find(site=>site.id==='B4')];
   isLandGeo=AtlasGeography.polygonClassifier(geography.rings);
   isLand=(x,y)=>isLandGeo(...coastPoint([x,y]));
@@ -2886,6 +3067,22 @@ async function start() {
    }
    settlementByPosition.set([p.x,p.y].join(','),p);
   }
+  // Local road endpoints share the corrected dry locations used by settlement markers.
+  let adjustedEnds=0;
+  for(const group of sections)for(const path of group){
+   for(const i of [0,path.length-1]){
+    const [x,y]=path[i];
+    if(isLandGeo(x,y))continue;
+    let best=.04,point;
+    for(const site of settlementGroups.all){
+     const q=coastPoint([site.x,site.y]),delta=Math.hypot(q[0]-x,q[1]-y);
+     if(delta<best){point=q;best=delta}
+    }
+    path[i]=point??dryPosition(x,y,isLandGeo);adjustedEnds++;
+   }
+  }
+  window.terrainAudit={adjustedEnds,outlines:geography.rings.length};
+  window.auditRoadVertices=()=>sections.flat(2).filter(p=>!isLandGeo(...p)).length;
   const arterialRoutes=[...model.trunkRoutes.roads,...model.trunkRoutes.crossings.flatMap(route=>route.approaches)];
   const corridors=new Map();
   for(const route of [...arterialRoutes,...model.regionalRoads]){
