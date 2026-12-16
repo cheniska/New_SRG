@@ -1,0 +1,781 @@
+{
+  "resolution": [
+    1536,
+    768
+  ],
+  "checksum": "f61128f6",
+  "counts": {
+    "coarseIsolated": 169,
+    "coarseLand": 2892,
+    "coarseIsolatedConnected": 1,
+    "coarseIsolatedStillIsolated": 168,
+    "fineIsolated": 246,
+    "fineIsolatedPopulation": 5131536
+  },
+  "profiles": {
+    "capital": {
+      "id": "SC092203",
+      "anchor": "S001",
+      "region": 4,
+      "environment": 1,
+      "class": 1,
+      "population": 6000000,
+      "lon": -101.1328125,
+      "lat": -11.3671875,
+      "elevation": 58.62896728515625,
+      "waterComponent": 0,
+      "openOcean": null,
+      "accessStatus": 1,
+      "serviceCentre": "SC092203",
+      "trunkAnchor": "S001",
+      "localKm": 0,
+      "trunkKm": 0,
+      "trunkToCapital": [],
+      "edgeDisjointTrunk": null,
+      "localAlternative": {
+        "cut": null,
+        "alternativeAnchor": "S091",
+        "visited": 537
+      },
+      "capitalIncident": {
+        "total": 11,
+        "bridgeCount": 1
+      },
+      "waterDemandM3Day": 360000,
+      "foodReserve7Days": 42000000,
+      "criticalLinks": [],
+      "criticalNodes": []
+    },
+    "industrialUnder": {
+      "id": "SC016625",
+      "anchor": "S015",
+      "region": 1,
+      "environment": 3,
+      "class": 3,
+      "population": 508381,
+      "lon": 88.2421875,
+      "lat": 13.0078125,
+      "elevation": -128.66021728515625,
+      "waterComponent": 1,
+      "openOcean": true,
+      "accessStatus": 1,
+      "serviceCentre": "SC016625",
+      "trunkAnchor": "S015",
+      "localKm": 0,
+      "trunkKm": 0,
+      "trunkToCapital": [
+        {
+          "id": 172,
+          "a": "S015",
+          "b": "S012",
+          "mode": "sea"
+        },
+        {
+          "id": 169,
+          "a": "S012",
+          "b": "S005",
+          "mode": "sea"
+        },
+        {
+          "id": 1,
+          "a": "S005",
+          "b": "S003",
+          "mode": "land"
+        },
+        {
+          "id": 133,
+          "a": "S003",
+          "b": "S002",
+          "mode": "sea"
+        },
+        {
+          "id": 132,
+          "a": "S002",
+          "b": "S001",
+          "mode": "sea"
+        }
+      ],
+      "edgeDisjointTrunk": null,
+      "localAlternative": {
+        "cut": null,
+        "alternativeAnchor": null,
+        "visited": 265
+      },
+      "nearestSectorCandidate": {
+        "id": "S034",
+        "km": 12.998476685303151
+      },
+      "waterDemandM3Day": 30502.86,
+      "foodReserve7Days": 3558667,
+      "criticalLinks": [
+        [
+          "S012",
+          "S005"
+        ]
+      ],
+      "criticalNodes": [
+        "S002",
+        "S003",
+        "S005",
+        "S012"
+      ]
+    },
+    "inlandSmall": {
+      "id": "SC080792",
+      "anchor": null,
+      "region": 3,
+      "environment": 2,
+      "class": 7,
+      "population": 895,
+      "lon": -109.8046875,
+      "lat": 39.4921875,
+      "elevation": 760.822265625,
+      "waterComponent": 0,
+      "openOcean": null,
+      "accessStatus": 1,
+      "serviceCentre": "SC066989",
+      "trunkAnchor": "S067",
+      "localKm": 0,
+      "trunkKm": 253.01307678222656,
+      "trunkToCapital": [
+        {
+          "id": 35,
+          "a": "S067",
+          "b": "S051",
+          "mode": "land"
+        },
+        {
+          "id": 24,
+          "a": "S051",
+          "b": "S050",
+          "mode": "land"
+        },
+        {
+          "id": 23,
+          "a": "S050",
+          "b": "S048",
+          "mode": "land"
+        },
+        {
+          "id": 22,
+          "a": "S048",
+          "b": "S039",
+          "mode": "land"
+        },
+        {
+          "id": 16,
+          "a": "S039",
+          "b": "S038",
+          "mode": "land"
+        },
+        {
+          "id": 15,
+          "a": "S038",
+          "b": "S035",
+          "mode": "land"
+        },
+        {
+          "id": 139,
+          "a": "S035",
+          "b": "S001",
+          "mode": "sea"
+        }
+      ],
+      "edgeDisjointTrunk": null,
+      "localAlternative": {
+        "cut": [
+          330539,
+          330540
+        ],
+        "alternativeAnchor": null,
+        "visited": 6
+      },
+      "nearestSectorCandidate": {
+        "id": "S075",
+        "km": 4.172968905018136
+      },
+      "waterDemandM3Day": 53.699999999999996,
+      "foodReserve7Days": 6265,
+      "criticalLinks": [
+        [
+          "S051",
+          "S050"
+        ],
+        [
+          "S067",
+          "S051"
+        ]
+      ],
+      "criticalNodes": [
+        "S035",
+        "S038",
+        "S039",
+        "S048",
+        "S050",
+        "S051"
+      ]
+    },
+    "remote": {
+      "id": "SC148498",
+      "anchor": "S179",
+      "region": 8,
+      "environment": 4,
+      "class": 6,
+      "population": 2939,
+      "lon": 34.8046875,
+      "lat": -21.6796875,
+      "elevation": -6512.478515625,
+      "waterComponent": 1,
+      "openOcean": true,
+      "accessStatus": 4,
+      "serviceCentre": "SC148460",
+      "trunkAnchor": "S179",
+      "localKm": 67.10957336425781,
+      "trunkKm": 67.10957336425781,
+      "trunkToCapital": [
+        {
+          "id": 231,
+          "a": "S179",
+          "b": "S172",
+          "mode": "sea"
+        },
+        {
+          "id": 224,
+          "a": "S172",
+          "b": "S170",
+          "mode": "sea"
+        },
+        {
+          "id": 222,
+          "a": "S170",
+          "b": "S108",
+          "mode": "sea"
+        },
+        {
+          "id": 199,
+          "a": "S108",
+          "b": "S087",
+          "mode": "sea"
+        },
+        {
+          "id": 249,
+          "a": "S087",
+          "b": "S002",
+          "mode": "air"
+        },
+        {
+          "id": 132,
+          "a": "S002",
+          "b": "S001",
+          "mode": "sea"
+        }
+      ],
+      "edgeDisjointTrunk": null,
+      "localAlternative": {
+        "cut": [
+          732052,
+          733588
+        ],
+        "alternativeAnchor": null,
+        "visited": 9
+      },
+      "waterDemandM3Day": 176.34,
+      "foodReserve7Days": 20573,
+      "criticalLinks": [
+        [
+          "S108",
+          "S087"
+        ],
+        [
+          "S170",
+          "S108"
+        ],
+        [
+          "S172",
+          "S170"
+        ],
+        [
+          "S179",
+          "S172"
+        ]
+      ],
+      "criticalNodes": [
+        "S002",
+        "S087",
+        "S108",
+        "S170",
+        "S172"
+      ]
+    }
+  },
+  "limitations": "Functional candidates; distances and connectivity do not prove capacity, port depth or independent routes.",
+  "isolatedSummary": {
+    "occupiedComponents": 6,
+    "withTwoOrMoreCandidateTerminals": 6,
+    "withOneCandidateTerminal": 0,
+    "withoutCandidateTerminals": 0,
+    "populationWithoutCandidateTerminals": 0,
+    "withRasterLandTransfer": 246,
+    "withoutRasterLandTransfer": 0,
+    "withoutRasterRoute": 0
+  },
+  "regions": [
+    {
+      "region": 1,
+      "count": 10,
+      "population": 81050
+    },
+    {
+      "region": 2,
+      "count": 170,
+      "population": 4493897
+    },
+    {
+      "region": 3,
+      "count": 0,
+      "population": 0
+    },
+    {
+      "region": 4,
+      "count": 64,
+      "population": 553118
+    },
+    {
+      "region": 5,
+      "count": 2,
+      "population": 3471
+    },
+    {
+      "region": 6,
+      "count": 0,
+      "population": 0
+    },
+    {
+      "region": 7,
+      "count": 0,
+      "population": 0
+    },
+    {
+      "region": 8,
+      "count": 0,
+      "population": 0
+    }
+  ],
+  "environments": [
+    {
+      "environment": 1,
+      "count": 0,
+      "population": 0
+    },
+    {
+      "environment": 2,
+      "count": 0,
+      "population": 0
+    },
+    {
+      "environment": 3,
+      "count": 172,
+      "population": 4900538
+    },
+    {
+      "environment": 4,
+      "count": 74,
+      "population": 230998
+    }
+  ],
+  "components": [
+    {
+      "id": 44,
+      "count": 170,
+      "population": 4493897,
+      "under": 4263446,
+      "surface": 230451,
+      "access": [
+        0,
+        170,
+        0,
+        0,
+        0
+      ],
+      "withRasterLandTransfer": 170,
+      "withoutRasterLandTransfer": 0,
+      "withoutRasterRoute": 0,
+      "terminals": 52,
+      "waterAnchors": [],
+      "occupied": 64,
+      "areaKm2": 81388,
+      "maxDepth": 23,
+      "center": [
+        -115.4296875,
+        17.2265625
+      ]
+    },
+    {
+      "id": 52,
+      "count": 27,
+      "population": 340314,
+      "under": 340314,
+      "surface": 0,
+      "access": [
+        0,
+        27,
+        0,
+        0,
+        0
+      ],
+      "withRasterLandTransfer": 27,
+      "withoutRasterLandTransfer": 0,
+      "withoutRasterRoute": 0,
+      "terminals": 6,
+      "waterAnchors": [],
+      "occupied": 7,
+      "areaKm2": 3653,
+      "maxDepth": 8,
+      "center": [
+        12.7734375,
+        -7.1484375
+      ]
+    },
+    {
+      "id": 51,
+      "count": 36,
+      "population": 211947,
+      "under": 211947,
+      "surface": 0,
+      "access": [
+        0,
+        36,
+        0,
+        0,
+        0
+      ],
+      "withRasterLandTransfer": 36,
+      "withoutRasterLandTransfer": 0,
+      "withoutRasterRoute": 0,
+      "terminals": 11,
+      "waterAnchors": [],
+      "occupied": 10,
+      "areaKm2": 5218,
+      "maxDepth": 11,
+      "center": [
+        13.9453125,
+        -7.6171875
+      ]
+    },
+    {
+      "id": 23,
+      "count": 10,
+      "population": 81050,
+      "under": 81050,
+      "surface": 0,
+      "access": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      "withRasterLandTransfer": 10,
+      "withoutRasterLandTransfer": 0,
+      "withoutRasterRoute": 0,
+      "terminals": 4,
+      "waterAnchors": [],
+      "occupied": 6,
+      "areaKm2": 2560,
+      "maxDepth": 9,
+      "center": [
+        43.0078125,
+        35.9765625
+      ]
+    },
+    {
+      "id": 64,
+      "count": 2,
+      "population": 3471,
+      "under": 2924,
+      "surface": 547,
+      "access": [
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      "withRasterLandTransfer": 2,
+      "withoutRasterLandTransfer": 0,
+      "withoutRasterRoute": 0,
+      "terminals": 8,
+      "waterAnchors": [],
+      "occupied": 2,
+      "areaKm2": 3083,
+      "maxDepth": 6,
+      "center": [
+        37.3828125,
+        -57.5390625
+      ]
+    },
+    {
+      "id": 56,
+      "count": 1,
+      "population": 857,
+      "under": 857,
+      "surface": 0,
+      "access": [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "withRasterLandTransfer": 1,
+      "withoutRasterLandTransfer": 0,
+      "withoutRasterRoute": 0,
+      "terminals": 2,
+      "waterAnchors": [],
+      "occupied": 1,
+      "areaKm2": 515,
+      "maxDepth": 2,
+      "center": [
+        -104.8828125,
+        -11.8359375
+      ]
+    }
+  ],
+  "outages": [
+    {
+      "id": "23",
+      "cut": 352695,
+      "alternatives": {
+        "352694": 10
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 473364,
+      "alternatives": {
+        "471825": 1,
+        "471827": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 474883,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 474901,
+      "alternatives": {
+        "471825": 1,
+        "473364": 91,
+        "474902": 56,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 474902,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "473367": 10,
+        "474901": 127,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 479514,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 130,
+        "474902": 10,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 482568,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 484110,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 484112,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "482577": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 487180,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487179": 4,
+        "487181": 8
+      },
+      "missing": []
+    },
+    {
+      "id": "44",
+      "cut": 487181,
+      "alternatives": {
+        "471825": 1,
+        "473364": 10,
+        "474901": 127,
+        "474902": 10,
+        "479514": 3,
+        "481042": 3,
+        "484112": 4,
+        "487180": 12
+      },
+      "missing": []
+    },
+    {
+      "id": "51",
+      "cut": 633658,
+      "alternatives": {
+        "632123": 2,
+        "635193": 6,
+        "636728": 11,
+        "638265": 17
+      },
+      "missing": []
+    },
+    {
+      "id": "51",
+      "cut": 636728,
+      "alternatives": {
+        "633658": 2,
+        "635193": 17,
+        "638265": 17
+      },
+      "missing": []
+    },
+    {
+      "id": "52",
+      "cut": 636727,
+      "alternatives": {
+        "635187": 6,
+        "638263": 21
+      },
+      "missing": []
+    },
+    {
+      "id": "56",
+      "cut": 665408,
+      "alternatives": {
+        "666945": 1
+      },
+      "missing": []
+    },
+    {
+      "id": "64",
+      "cut": 968608,
+      "alternatives": {
+        "967068": 1,
+        "970138": 1
+      },
+      "missing": []
+    }
+  ],
+  "terminals": {
+    "23": {
+      "352695": 10
+    },
+    "44": {
+      "473364": 84,
+      "474883": 1,
+      "474901": 13,
+      "474902": 55,
+      "479514": 3,
+      "482568": 1,
+      "484110": 3,
+      "484112": 7,
+      "487180": 2,
+      "487181": 1
+    },
+    "51": {
+      "633658": 8,
+      "636728": 28
+    },
+    "52": {
+      "636727": 27
+    },
+    "56": {
+      "665408": 1
+    },
+    "64": {
+      "968608": 2
+    }
+  },
+  "invalid": []
+}
