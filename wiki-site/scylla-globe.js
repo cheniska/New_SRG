@@ -37,10 +37,25 @@ const Z=new Float32Array(N), A=new Uint8Array(N), NF=new Float32Array(N);
 const PF=new Uint8Array(N), EF=new Float32Array(N), HF=new Float32Array(N);
 const TF=new Float32Array(N), UF=new Float32Array(N), DF=new Uint8Array(N);
 const RF=new Uint8Array(N), POP=new Float32Array(N), cities=[];
-let terrain,HY,REG,regionalTotals,SITES,TECT,GEO,MORPH,MAR,COAST,NET,CENSUS,ACCESS,WATER;
+let channels,terrain,HY,REG,regionalTotals,SITES,TECT,GEO,MORPH,MAR,COAST,NET,CENSUS,ACCESS,WATER;
 function prepareWater(){
  terrain.water??=waterConnectivity(terrain.z,terrain.w,terrain.h);
- HY??=drainage(terrain);
+ if(HY)return;
+ const {w,h}=terrain,z=terrain.z.slice(),step=360/w;
+ for(let k=0;k<z.length;k++)if(z[k]>=0){
+   const lon=(k%w+.5)*step-180,lat=90-(Math.floor(k/w)+.5)*step;
+   z[k]=deformation(lon,lat,z[k]);
+ }
+ HY=drainage({...terrain,z});
+ // Interpolate the 8 m inundation contour, instead of drawing entire cells.
+ const margins=new Int8Array(z.length);
+ for(let k=0;k<z.length;k++)margins[k]=HY.lake[k]?clamp(Math.ceil(HY.filled[k]-z[k]-8),1,12):
+   -clamp(Math.ceil(8-HY.filled[k]+z[k]),1,12);
+ const margin=AtlasGeography.gridField(margins,w,h);
+ HY.lakeAt=(x,y)=>margin(x,y)>0;
+ channels=AtlasGeography.valleys(riverLines(HY),radiusKm);
+ // The fitted paths now carry the water levels for all mapped reaches.
+ delete HY.filled;
 }
 function prepareMarine(){
  MAR??=marineModel();
@@ -48,13 +63,13 @@ function prepareMarine(){
 }
 // Test the same displaced shoreline and lake mask as the globe. Preserve every census quota.
 const centerOf=k=>[-180+(k%W+.5)*360/W,90-(Math.floor(k/W)+.5)*180/H];
-function alignCensus(c){
+function alignCensus(c,levels=at,lakes=HY.lake){
  const byId=new Map(SITES.map(s=>[s.id,s])),taken=new Set(),fixed=new Map();
  const report={shore:0,lake:0,depth:0,overlap:0,moved:0,people:0,maxKm:0,remaining:0};
  function problem(k,g){
-   const [x,y]=centerOf(k),z=at(x,y);
+   const [x,y]=centerOf(k),z=levels(x,y);
    if((z>=0)!==(g<2))return 'shore';
-   if(g<2&&HY.lake[terrain.cell(x,y,Z[k])])return 'lake';
+   if(g<2&&(lakes===HY.lake?HY.lakeAt(x,y):lakes[terrain.cell(x,y,Z[k])]))return 'lake';
    if(REG[k]!==7&&g>=2&&z< -200)return 'depth';
  }
  c.popCell.fill(0);c.unitCell.fill(0);c.levelCell.fill(0);
@@ -195,7 +210,7 @@ for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R);for(let i=0;i<W;i++
 for(const p of cities){let dx=wrap(lo-p[0])*Math.cos(la*R),dy=la-p[1],d=dx*dx+dy*dy;if(d>196)continue;let r=p[3]==='coast'?28:p[3]==='under'?18:16;u=Math.max(u,Math.exp(-d/r))}
 let suitability=clamp((TF[k]-5)/22,.12,1)*clamp(1-Math.max(0,z)/1800,.1,1);
 u=clamp((u*.86+.14*clamp(NF[k]+.5,0,1))*suitability,0,1);UF[k]=u;
-let coast=false;if(z>=0){for(let dx of [-2,0,2])for(let dy of [-2,0,2])if(at(lo+dx/Math.max(.35,Math.cos(la*R)),la+dy)<0)coast=true;RF[k]=coast?0:1;groups[RF[k]].push(k)}
+let coast=false;if(z>=0){for(let dx of [-2,0,2])for(let dy of [-2,0,2])if(registrationHeight(lo+dx/Math.max(.35,Math.cos(la*R)),la+dy)<0)coast=true;RF[k]=coast?0:1;groups[RF[k]].push(k)}
 else{shelfCells.push([k,u,w]);RF[k]=2;groups[2].push(k)}
 }}
 shelfCells.sort((a,b)=>b[1]-a[1]);let sw=shelfCells.reduce((v,c)=>v+c[2],0),acc=0;
@@ -205,12 +220,16 @@ for(let g=0;g<4;g++)for(const k of groups[g]){if(RF[k]!==g)continue;let w=Math.c
 let cellArea=4*Math.PI*radiusKm*radiusKm/(W*H*2/Math.PI);
 for(let g=0;g<4;g++)for(const k of groups[g])if(RF[k]===g)POP[k]=pweights[g]>0?POP[k]*target[g]/pweights[g]/cellArea:0;
  regionalize();
- settlementNetwork();
+ const censusLakes=settlementNetwork();
  TECT=tectonicModel();
  GEO=geologicalAudit();
  MORPH=seafloorModel();
  prepareMarine();
- CENSUS=censusModel();alignCensus(CENSUS);
+ CENSUS=censusModel();
+ alignCensus(CENSUS,registrationHeight,censusLakes);
+ CENSUS.stats.referenceChecksum=CENSUS.stats.checksum;
+ CENSUS.referenceCell=CENSUS.cell.slice();
+ alignCensus(CENSUS);
  NET=transportModel();routeAudit=inspectRoutes();
  for(let i=0;i<CENSUS.cell.length;i++)if(CENSUS.people[i]>=12000){
  const [lon,lat]=centerOf(CENSUS.cell[i]);nightCentres.push({lon,lat,population:CENSUS.people[i],factor:CENSUS.env[i]===2?.32:1})}
@@ -246,7 +265,7 @@ function prepareUrban(){
 }
 function urbanCoverage(lon,lat,height,landUse=false,cell){
  if(height>=0){
-  if(HY.lake[cell??terrain.cell(lon,lat,geography.baseHeight(lon,lat))])return 0;
+  if(HY.lakeAt(lon,lat))return 0;
   return landUse?urbanLand.landUse(lon,lat,height):urbanLand(lon,lat,height);
  }
  return height>=-200?urbanShallows(lon,lat,height):0;
@@ -254,7 +273,7 @@ function urbanCoverage(lon,lat,height,landUse=false,cell){
 const hydrologyViews=new Set(['hydrology','basins','salinity','waterSupply','freshwater']);
 function prepareMode(mode){
  if(mode==='geography'){prepareWater();return;}
- if(mode==='relief')return;
+ if(mode==='relief'){prepareWater();return;}
  if(hydrologyViews.has(mode)){prepareWater();prepareMarine();return;}
  prepareSociety();
  if(urbanViews.has(mode))prepareUrban();
@@ -286,7 +305,7 @@ function regionalize(){
  POP[k]=q;weights[r][g]+=q*w;
  }}
  // R02 inland is the near-coastal inland belt, distinct from R03 deep interior.
- for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R)*cellArea;for(let i=0;i<W;i++){let k=j*W+i;if(REG[k]!==2||RF[k]!==1||POP[k]<=0)continue;let lo=-180+(i+.5)*360/W,near=false;for(let dx of [-5,0,5])for(let dy of [-5,0,5])if(at(lo+dx/Math.max(.35,Math.cos(la*R)),la+dy)<0)near=true;if(near){weights[2][1]-=POP[k]*w;weights[1][1]+=POP[k]*w;REG[k]=1;}}}
+ for(let j=0;j<H;j++){let la=90-(j+.5)*180/H,w=Math.cos(la*R)*cellArea;for(let i=0;i<W;i++){let k=j*W+i;if(REG[k]!==2||RF[k]!==1||POP[k]<=0)continue;let lo=-180+(i+.5)*360/W,near=false;for(let dx of [-5,0,5])for(let dy of [-5,0,5])if(registrationHeight(lo+dx/Math.max(.35,Math.cos(la*R)),la+dy)<0)near=true;if(near){weights[2][1]-=POP[k]*w;weights[1][1]+=POP[k]*w;REG[k]=1;}}}
  // All positive matrix cells must have geographical support. Never silently lose population.
  for(let r=0;r<8;r++)for(let g=0;g<4;g++)if(regionTarget[r][g]&&! (weights[r][g]>0))throw Error('Missing regional support R'+(r+1)+'/'+g);
  regionalTotals=Array.from({length:8},()=>[0,0,0,0]);
@@ -296,6 +315,9 @@ function regionalize(){
 
 const siteTypes={capital:['Столица (кандидат)','#ffe176',5.5],metro:['Крупная агломерация','#f1b665',4],regional:['Региональный город','#e4dfb8',2.8],inland:['Внутренний город','#aacd86',2.8],under:['Подводный город','#65c6e8',2.8],farm:['Наземное хозяйство','#8fc26b',1.8],aqua:['Морское хозяйство','#4fd6bb',1.8],industry:['Промышленный комплекс','#d49b7b',2.2],offshore:['Океанический комплекс','#87a3e3',2.2],residence:['Закрытая резиденция','#d7a2eb',2.5]};
 function settlementNetwork(){
+ // Historical settlement ranking uses reference runoff. The placement check,
+ // displayed lakes, catchments and salinity all use the revised drainage.
+ const reference=drainage(terrain,true);
  SITES=[];let serial=0;
  const candidates=Array.from({length:8},()=>[]);
  // Sample the common raster at approximately one degree; coordinates are actual cell centres.
@@ -307,7 +329,7 @@ function settlementNetwork(){
  let shore=0,landAround=0,shallow=0,water=0;
  for(let dy of [-1,0,1])for(let dx of [-1,0,1]){if(!dx&&!dy)continue;let v=censusHeight(lo+dx*.9/Math.max(.4,Math.cos(la*R)),la+dy*.9);if(v>=0)landAround++;else{water++;if(v>=-200)shallow++;}}
  shore=water>0&&landAround>0?1:0;
- candidates[r].push({lo,la,k,z,g,r,shore,landAround,shallow,slope,flow:HY.flow[hy],wet:HY.wet[hy],pop:POP[k],u:UF[k],df:DF[k],heat:HF[k]});
+ candidates[r].push({lo,la,k,z,g,r,shore,landAround,shallow,slope,flow:reference.flow[hy],wet:reference.wet[hy],pop:POP[k],u:UF[k],df:DF[k],heat:HF[k]});
  }}
  const add=(c,type,clan=null)=>{let p={id:'S'+String(++serial).padStart(3,'0'),lo:c.lo,la:c.la,r:c.r,g:c.g,z:c.z,type,clan};SITES.push(p);return p};
  const rank=(r,type,count,minDist,filter,score,clan=null)=>{
@@ -334,6 +356,7 @@ function settlementNetwork(){
  rank(7,'offshore',6,2,c=>c.z< -200&&c.pop>0,urban);
  // One provisional residence per ruling clan; closed sites, not territorial polygons.
  for(const [clan,r] of [['K01',0],['K02',1],['K03',3],['K04',4],['K05',5],['K06',3],['K07',0]])rank(r,'residence',1,1.3,c=>coast(c)&&c.landAround>=2,c=>c.landAround*.4+c.shallow*.3-c.u*.4-Math.abs(c.z-90)/150,clan);
+ return reference.lake;
 }
 function nearbySite(lo,la){let best=null,d=Infinity;for(let p of SITES){let q=distance(lo,la,p.lo,p.la);if(q<d){best=p;d=q}}return d<2?best:null}
 
@@ -945,7 +968,7 @@ function startTerrain(){
 }
 
 // Priority flood on the vertices of the same mesh that defines the coast.
-function drainage(d){
+function drainage(d,rankingOnly=false){
  const {w,h,z,noiseField,water}=d,n=w*h,step=360/w,scale=(720/w)**2;
  const filled=new Float32Array(z),parent=new Int32Array(n).fill(-1),basin=new Int32Array(n).fill(-1),flow=new Float64Array(n),wet=new Float32Array(n),lake=new Uint8Array(n),seen=new Uint8Array(n);
  const order=new Int32Array(n),heap=new Int32Array(n);let size=0,used=0,landCells=0,sourceRunoff=0;
@@ -970,6 +993,7 @@ function drainage(d){
  }
  const outletRunoff=[...outlets.values()].reduce((a,b)=>a+b,0),error=Math.abs(sourceRunoff-outletRunoff),oceanRunoff=receiver.get(water.main)||0,closedRunoff=outletRunoff-oceanRunoff;
  if(invalid||error>Math.max(1e-8,sourceRunoff*1e-10)||receiver.has(0)||[...receiver.values()].some(v=>!Number.isFinite(v)||v<0))throw Error('Drainage conservation or outlet failure');
+ if(rankingOnly)return {flow,wet,lake};
  // Model salt dilution from the same outlets, restricted to the receiving water body.
  const dilution=new Float32Array(n),coastal=new Float32Array(n);
  const influence=Math.ceil(w/180), sigma=w/360;
@@ -992,14 +1016,15 @@ function drainage(d){
   const baseline=30+.65*Math.sin(lon*R*2)*Math.cos(lat*R)+(z[k]>-200?noiseField[k]*3:0);
   return clamp(baseline-Math.min(29.5,dilution[k]*9),.5,35);
  }
- return {w,h,z,parent,basin,flow,wet,lake,coord,index,saltAt,coastal,stats:{resolution:[w,h],landCells,routedLandCells:used,sourceRunoff,outletRunoff,conservationError:error,invalid,riverSegments:riverCount,lakeCandidateCells:lakeCount,lakeCandidateAreaKm2:lakeArea,maxFillM:maxFill,maxFlow,outletCount:outlets.size,receivingComponents:receiver.size,oceanRunoff,closedRunoff,receivers:[...receiver].map(([id,runoff])=>({id,open:id===water.main,runoff})).sort((a,b)=>b.runoff-a.runoff),units:'Equivalent 0.5 degree equatorial cells weighted by relative precipitation'}};
+ return {w,h,z,filled,parent,basin,flow,wet,lake,coord,index,saltAt,coastal,stats:{resolution:[w,h],landCells,routedLandCells:used,sourceRunoff,outletRunoff,conservationError:error,invalid,riverSegments:riverCount,lakeCandidateCells:lakeCount,lakeCandidateAreaKm2:lakeArea,maxFillM:maxFill,maxFlow,outletCount:outlets.size,receivingComponents:receiver.size,oceanRunoff,closedRunoff,receivers:[...receiver].map(([id,runoff])=>({id,open:id===water.main,runoff})).sort((a,b)=>b.runoff-a.runoff),units:'Equivalent 0.5 degree equatorial cells weighted by relative precipitation'}};
 }
 
 
 function accessCsv(){let lines=['id;service_centre;trunk_anchor;access_status;local_km;trunk_km;mode'];for(let i=0;i<CENSUS.stats.count;i++){let k=CENSUS.cell[i],o=ACCESS.localOwner[k],g=CENSUS.env[i],hub=o>=0?ACCESS.localHubs[o]:null;lines.push('SC'+String(i+1).padStart(6,'0')+';'+(hub?hub.id:'')+';'+(hub?hub.trunk:'')+';'+['','within','long','unreachable','remote'][ACCESS.rowStatus[i]]+';'+(hub?ACCESS.localLength[k].toFixed(2):'')+';'+(hub?hub.trunkKm.toFixed(2):'')+';'+(g<2?'land_with_possible_shore_transfer':g===2?'marine_with_submerged_transfer':'marine'))}return lines.join('\n')}
 
 // Keep the published 3290 site ranking independent of later terrain refinements.
-function censusHeight(lo,la){return geography.localRelief(lo,la,geography.height(lo,la))}
+function censusHeight(lo,la){return geography.localRelief(lo,la,geography.referenceHeight(lo,la))}
+function registrationHeight(lo,la){return geography.localRelief(lo,la,deformation(lo,la,geography.referenceHeight(lo,la)))}
 function at(lo,la){return geography.localRelief(lo,la,physicalHeight(lo,la))}function index(lo,la){return clamp(Math.floor((90-la)*H/180),0,H-1)*W+clamp(Math.floor((wrap(lo)+180)*W/360),0,W-1)}
 function distance(a,b,c,d){return Math.acos(clamp(Math.sin(b*R)*Math.sin(d*R)+Math.cos(b*R)*Math.cos(d*R)*Math.cos((a-c)*R),-1,1))/R}
 const pal={land:[142,153,100],shelf:[76,167,183],deep:[20,44,80],reef:[105,202,174],heat:[245,111,54],tass:[235,176,91],shel:[135,205,118],nir:[182,134,224]};
@@ -1123,7 +1148,16 @@ keys.localAccess=['#6abf91 В пределах рабочего радиуса',
 for(let h of clanHistory){keys[h.code]=['#e3bf79 Очаг (кандидат)',...(h.links.length?['#8ebacb Условная связь']:[])];notes[h.code]=h.note}keys.clanPresence=[...rootPoints.map((p,i)=>rootColors[i]+' '+p[0]+' · историческая связь или хозяйственное присутствие'),'#dde3e8 Центр макрорегиона (ориентир)'];notes.clanPresence='Рабочая качественная модель присутствия K01–K07 в R01–R08. Кольцевые точки не доли населения, не собственность и не юрисдикция; отсутствие точки не означает отсутствие клана. Малые кланы не нанесены.';
 const riverCache=new WeakMap(), deltaCache=new WeakMap();
 let referenceRivers;
-function mappedMouth(a,b){return geography.coastPoint(...AtlasRivers.shoreBetween(a,b,geography.baseHeight));}
+// A cell centre can lie just across the displaced shore. Move a conflicting
+// anchor through the same reversible coastal transform on every incident edge.
+function riverAnchor(hydro,k){
+ const p=hydro.coord(k);
+ return (geography.height(...p)<0)===(hydro.z[k]<0)?p:geography.coastPoint(...p);
+}
+function mappedMouth(a,b){
+ if(geography.height(...a)>=0&&geography.height(...b)<0)return AtlasRivers.shoreBetween(a,b,geography.height);
+ return geography.coastPoint(...AtlasRivers.shoreBetween(a,b,geography.baseHeight));
+}
 const atmosphere=AtlasGeography.atmosphere($('atmosphere'),activeMode,paint);
 const tectonicColors=['','#eb9861','#d66a70','#d3c47c','#b0bdc4'];
 let tectonicLines;
@@ -1207,7 +1241,9 @@ function deltaCandidates(hydro){
   };
   const branch=AtlasRivers.deltaRoute(start,new Set([last,sea]),neighbors,cell=>z[cell],acceptable);
   if(!branch.length)continue;
-  const points=branch.map(coord);
+  if(!hydro.anchors.has(start))continue;
+  const points=branch.map(k=>riverAnchor(hydro,k));
+  points[0]=hydro.anchors.get(start);
   points[points.length-1]=mappedMouth(points.at(-2),points.at(-1));
   result.push({points,flow:flow[last],candidate:true});
  }
@@ -1219,18 +1255,64 @@ function riverLines(hydro){
  for(let k=0;k<hydro.z.length;k++){
   const target=hydro.parent[k], flow=hydro.flow[k];
   if(hydro.z[k]<0||target<0||flow<14)continue;
-  const a=hydro.coord(k), b=hydro.coord(target);
-  edges.push({a,b:hydro.z[target]<0?mappedMouth(a,b):b,flow});
+  const a=riverAnchor(hydro,k), b=riverAnchor(hydro,target);
+  edges.push({cell:k,a,b:hydro.z[target]<0?mappedMouth(a,b):b,flow,from:hydro.filled[k],to:Math.max(0,hydro.filled[target])});
  }
- const courses=AtlasRivers.curves(edges,at);
- for(const course of courses)course.points=AtlasRivers.refine(course.points,at,planet);
+ // Smooth only degree-two vertices. Sources, confluences and outlets are
+ // fixed, and each incident segment receives exactly the same endpoint.
+ for(let pass=0;pass<2;pass++){
+  const arrivals=new Map(),updates=[];
+  for(const edge of edges){
+   const key=edge.b.join(',');
+   arrivals.set(key,arrivals.has(key)?null:edge);
+  }
+  for(const right of edges){
+   const left=arrivals.get(right.a.join(','));
+   if(!left)continue;
+   const [x,y]=right.a,[u,v]=left.a,[a,b]=right.b;
+   const p=[wrap(x+.24*(wrap(u-x)+wrap(a-x))),y+.24*(v+b-2*y)];
+   if(at(...p)>=0&&at(...p)<at(x,y)+35)updates.push([left,right,p]);
+  }
+  for(const [left,right,p] of updates)left.b=right.a=p;
+ }
+ const courses=AtlasRivers.curves(edges,at,.036);
+ for(const course of courses){
+  const pts=course.points=AtlasRivers.refine(course.points,at,planet);
+  const levels=course.levels=new Float64Array(pts.length);
+  let prev=at(...pts[0]);course.uphill=0;
+  for(let i=1;i<pts.length;i++){
+   const [x,y]=pts[i],[u,v]=pts[i-1],raw=at(x,y);
+   if(raw>prev+1e-6)course.uphill++;
+   prev=raw;
+   levels[i]=levels[i-1]+Math.hypot(wrap(x-u)*Math.cos(y*R),y-v);
+  }
+  const span=levels.at(-1)||1;
+  for(let i=0;i<pts.length;i++)levels[i]=mix(course.from,course.to,levels[i]/span);
+ }
+ hydro.anchors=new Map(courses.map(c=>[c.cell,c.points[0]]));
  riverCache.set(hydro,courses);
  return courses;
 }
 function deltas(hydro){
  if(!deltaCache.has(hydro)){
   const courses=deltaCandidates(hydro);
-  for(const course of courses)course.points=AtlasRivers.refine(course.points,at,planet);
+  for(const course of courses){
+   let path=course.points;
+   // Round bends without shifting the bifurcation or the shoreline outlet.
+   for(let pass=0;pass<3;pass++){
+    const next=[path[0]];
+    for(let i=1;i<path.length-1;i++){
+     const [x,y]=path[i];
+     for(const [a,b] of [path[i-1],path[i+1]]){
+      const p=[wrap(x+.29*wrap(a-x)),mix(y,b,.29)];
+      if(at(...p)>=0)next.push(p);
+      else if(next.at(-1)!==path[i])next.push(path[i]);
+     }
+    }
+    next.push(path.at(-1));path=next;
+   }
+   course.points=AtlasRivers.refine(path,at,planet);
+  }
   deltaCache.set(hydro,courses);
  }
  return deltaCache.get(hydro);
@@ -1258,7 +1340,7 @@ function fieldSampler(m,clouds,phase,globe){
   return (lo,la,pixel,offset,depth,angularPixel)=>{
    const z=relief?at(lo,la):geography.height(lo,la);
    const surface=relief?geography.terrain(lo,la,z,angularPixel*radiusKm):null;
-   const color=relief?AtlasScales.heightColor(surface.height).map(c=>c*(1+.28*surface.shade)):z>=0?land:z>=-200?shelf:ocean;
+   const color=relief?AtlasScales.heightColor(channels.sample(lo,la,surface.height)).map(c=>c*(1+.28*surface.shade)):z>=0?land:z>=-200?shelf:ocean;
    for(let i=0;i<3;i++)pixel[offset+i]=color[i];
    return z>=0;
   };
@@ -1275,13 +1357,13 @@ function fieldSampler(m,clouds,phase,globe){
   opticalTexture??=AtlasGeography.groundTexture(radiusKm);
  }
  return (lo,la,pixel,offset,depth,angularPixel)=>{
-  const ab=Math.abs(la),k=index(lo,la),z=physicalHeight(lo,la),wk=terrain.cell(lo,la,geography.baseHeight(lo,la));
+  const ab=Math.abs(la),k=index(lo,la),z=channels.sample(lo,la,physicalHeight(lo,la)),wk=terrain.cell(lo,la,geography.baseHeight(lo,la));
   const a=terrain.zone[wk],rawNoise=optical?opticalMoisture(lo,la):terrain.noiseField[wk],n=rawNoise*.24;
   let c=color(z);
   if(m==='development')c=z>=0?blend(color(z),[123,145,108],.5):z<-200?[18,36,58]:[[18,36,58],[198,200,202],[191,148,101],[76,174,147],[120,169,173],[34,72,103]][DF[k]];
   if(m==='residence')c=CENSUS.popCell[k]>0?[[165,197,125],[200,170,114],[77,159,202],[226,188,123]][RF[k]]:[53,73,87];
 
-  if(['basins','salinity','waterSupply','freshwater','aquaculture','hydrology'].includes(m)){let q=wk,f=hydro.flow[q],v=m==='salinity'?hydro.saltAt(lo,la,q):0;if(m==='basins'){let id=hydro.basin[q];c=z<0?[27,52,79]:id<0?[120,130,110]:[100+((id*73)%110),125+((id*31)%85),90+((id*17)%90)];if(z>=0&&hydro.lake[q])c=[37,77,147]}if(m==='salinity')c=z>=0?[145,149,122]:v<25?blend([184,228,206],[77,182,192],v/25):blend([57,115,168],[167,132,167],(v-25)/10);if(m==='waterSupply'){let fresh=z>=0?clamp(Math.log1p(f)/5+hydro.wet[q]*.4,0,1):0,marine=z<0&&z>=-200&&water.labels[wk]===water.main?clamp(.4+hydro.coastal[q]*.6,0,1):0;c=blend([39,60,80],fresh>marine?[139,198,155]:[99,182,186],Math.max(fresh,marine))}if(m==='waterSupply'&&z<0&&water.labels[wk]!==water.main)c=[151,111,178];if(m==='freshwater')c=z<0?[22,42,65]:blend([49,117,161],[158,228,196],clamp(Math.log1p(f)/5+hydro.wet[q]*.25,0,1));if(m==='aquaculture')c=z>=0?[123,139,109]:DF[k]===3?[76,174,147]:[34,72,103]}
+  if(['basins','salinity','waterSupply','freshwater','aquaculture','hydrology'].includes(m)){let q=wk,f=hydro.flow[q],v=m==='salinity'?hydro.saltAt(lo,la,q):0;if(m==='basins'){let id=hydro.basin[q];c=z<0?[27,52,79]:id<0?[120,130,110]:[100+((id*73)%110),125+((id*31)%85),90+((id*17)%90)];if(z>=0&&hydro.lakeAt(lo,la))c=[37,77,147]}if(m==='salinity')c=z>=0?[145,149,122]:v<25?blend([184,228,206],[77,182,192],v/25):blend([57,115,168],[167,132,167],(v-25)/10);if(m==='waterSupply'){let fresh=z>=0?clamp(Math.log1p(f)/5+hydro.wet[q]*.4,0,1):0,marine=z<0&&z>=-200&&water.labels[wk]===water.main?clamp(.4+hydro.coastal[q]*.6,0,1):0;c=blend([39,60,80],fresh>marine?[139,198,155]:[99,182,186],Math.max(fresh,marine))}if(m==='waterSupply'&&z<0&&water.labels[wk]!==water.main)c=[151,111,178];if(m==='freshwater')c=z<0?[22,42,65]:blend([49,117,161],[158,228,196],clamp(Math.log1p(f)/5+hydro.wet[q]*.25,0,1));if(m==='aquaculture')c=z>=0?[123,139,109]:DF[k]===3?[76,174,147]:[34,72,103]}
   if(m==='regions')c=z< -200&&POP[k]===0?[25,49,72]:regionColors[REG[k]];
   if(['species','tassarites','shelahs','nirhs'].includes(m)){let v=speciesShares[REG[k]],pals=[[86,143,182],[93,168,132],[179,138,100]],q=['tassarites','shelahs','nirhs'].indexOf(m);c=POP[k]<=0?blend(color(z),[25,49,69],.75):q<0?[0,1,2].map(t=>v.reduce((sum,p,i)=>sum+p*pals[i][t]/100,0)):blend([26,50,69],pals[q],v[q]/100)}
   if(['settlements','rural','residences'].includes(m))c=blend(color(z),[40,66,79],.48);
@@ -1305,7 +1387,7 @@ function fieldSampler(m,clouds,phase,globe){
   if(m==='climate')c=AtlasScales.temperature.color(climate(lo,la,z,rawNoise));
   if(m==='tectonics'){const pc=[[132,155,130],[155,139,104],[105,152,161],[162,130,149],[122,135,170],[159,161,111],[122,161,144],[165,141,111],[139,137,164]];c=blend(color(z),pc[PF[k]],.72);if(EF[k]<1.15)c=[242,205,130];if(HF[k]>.68)c=blend(c,pal.heat,.85)}
   if(m==='currents')c=blend(c,[45,86,113],.45);
-  if(m==='hydrology'){c=z>=0?[157,158,116]:z>=-30?[119,212,206]:z>=-200?[57,138,169]:blend([37,87,119],[16,35,65],-z/8000);if(z>=0&&hydro.lake[wk])c=[37,77,147]}
+  if(m==='hydrology'){c=z>=0?[157,158,116]:z>=-30?[119,212,206]:z>=-200?[57,138,169]:blend([37,87,119],[16,35,65],-z/8000);if(z>=0&&hydro.lakeAt(lo,la))c=[37,77,147]}
   if(m==='precipitation'){let wet=clamp(.72-.30*Math.cos((ab-26)*R*5)+NF[k]*.7+Math.max(0,z)/6000,0,1);c=blend([191,166,108],[55,117,160],wet)}
   if(m==='agriculture'){const temp=climate(lo,la,z,rawNoise);let q=z>=0?clamp(1-z/1800,0,1)*clamp((temp-8)/16,0,1):z>=-200?clamp(1+z/210,0,1)*clamp((temp-5)/20,0,1):0;c=blend([37,59,80],z>=0?[112,158,99]:[74,197,173],q)}
   if(m==='heat')c=blend([52,59,72],pal.heat,HF[k]);
@@ -1319,7 +1401,7 @@ function fieldSampler(m,clouds,phase,globe){
   const use=urbanViews.has(m)&&!(m==="day"&&naturalView)?urbanCoverage(lo,la,z,showSurface||m==='biomes',wk):0;
   if(m==='biomes'){
    const kind=AtlasGeography.landUseClass(use);
-   if(z>=0)c=hydro.lake[wk]?[37,77,147]:kind?coverColors[kind]:[120,153,99];
+   if(z>=0)c=hydro.lakeAt(lo,la)?[37,77,147]:kind?coverColors[kind]:[120,153,99];
    else if(kind==='urban')c=coverColors.shelf;
    else if(z>-70)c=a===2&&ab<35?pal.reef:[166,73,103];
    else if(z>=-200)c=[103,116,110];
@@ -1354,6 +1436,7 @@ function fieldSampler(m,clouds,phase,globe){
     c=blend(c,[137,155,157],AtlasGeography.urbanOpacity(use)*Math.exp(z/85)*.65);
     c=c.map(v=>v*(1+mid*.06+fine*.025));
    }
+   if(z>=0&&hydro.lakeAt(lo,la))c=[27,79,106];
    const detail=geography.terrain(lo,la,z,angularPixel*radiusKm);
    c=c.map(v=>v*(1+(z<0?.12:.22)*detail.shade));
    if(clouds){
@@ -1593,7 +1676,7 @@ canvas.onpointerup=e=>{
   const rect=canvas.getBoundingClientRect();
   const coordinates=AtlasGeography.globe(geom.cx,geom.cy,geom.r,lon,lat).lookup(e.clientX-rect.left,e.clientY-rect.top);
   if(coordinates){
-   const [lo,la]=coordinates,k=index(lo,la),elevation=at(lo,la);
+   const [lo,la]=coordinates,k=index(lo,la),elevation=channels?channels.sample(lo,la,at(lo,la)):at(lo,la);
    let summary=la.toFixed(2)+'°, '+lo.toFixed(2)+'° · отметка '+Math.round(elevation)+' м';
    if(CENSUS){
     summary+=' · '+((activeMode()==='censusDensity'?densityCells[k]:CENSUS.popCell[k])/cellAreaAt(Math.floor(k/W))).toFixed(1)+' жит./км² по реестру · '+CENSUS.unitCell[k]+' учётных единиц';
@@ -1687,6 +1770,6 @@ atlasIndex('geography relief tectonics climate precipitation biomes basins hydro
  if(i===16){document.querySelectorAll('.atlas-tools button')[1].click();return}
  setView(m);syncView();paint()
 },()=>setZoom(1e6));
-window.atlasAudit=()=>({census:CENSUS?.stats,routes:routeAudit,access:ACCESS?.stats?.unreachable,controls:mapFamilies,components:NET?.components});
+window.atlasAudit=()=>({riverProfile:channels?.stats,water:HY?.stats,census:CENSUS?.stats,routes:routeAudit,access:ACCESS?.stats?.unreachable,controls:mapFamilies,components:NET?.components});
 startTerrain();
 })();

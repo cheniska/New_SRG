@@ -613,6 +613,23 @@ globalThis.AtlasGeography=(()=>{
           }
           if(edge.length===2)lines.push(edge);
         }
+        if(!((a>=0)===(d>=0)&&(a>=0)!==(b>=0)&&(b>=0)===(c>=0))){
+          const edges=[];
+          for(const [p,q] of [[nw,ne],[ne,se],[se,sw],[sw,nw]]){
+            if((p[2]>=0)===(q[2]>=0))continue;
+            const t=p[2]/(p[2]-q[2]);
+            edges.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);
+          }
+          // Parameterize the exact bilinear zero contour along its longer axis.
+          const [p,q]=edges,curve=[p],horizontal=Math.abs(q[0]-p[0])>=Math.abs(q[1]-p[1]);
+          for(let n=1;n<12;n++){
+            let x=(p[0]+n*(q[0]-p[0])/12-west)/step,y=(north-p[1]-n*(q[1]-p[1])/12)/step;
+            if(horizontal){const m=a+(b-a)*x;y=m/(m-c-(d-c)*x)}
+            else{const m=a+(c-a)*y;x=m/(m-b-(d-b)*y)}
+            if(Number.isFinite(x+y))curve.push([west+step*x,north-step*y]);
+          }
+          curve.push(q);lines.push(curve);continue;
+        }
         triangle(nw,ne,sw);
         triangle(se,sw,ne);
       }
@@ -719,6 +736,16 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
+  function shoreElevation(values,width,height,reference){
+    const smooth=gridField(values,width,height);
+    return (lon,lat)=>{
+      const x=Math.floor((wrap(lon)+180)*width/360-.5),y=clamp(Math.floor((90-lat)*height/180-.5),0,height-2);
+      const k=y*width+(x+width)%width,l=y*width+(x+1)%width;
+      const a=values[k]>=0,b=values[l]>=0,c=values[k+width]>=0,d=values[l+width]>=0;
+      if(a===d&&b===c)return reference(lon,lat);
+      return smooth(lon,lat);
+    };
+  }
   function equalAreaElevation(values,width,height){
     return gridField(values,width,height,true);
   }
@@ -904,6 +931,26 @@ globalThis.AtlasGeography=(()=>{
     }
     let detailedRings=rings?.map((ring,i)=>{const pts=densify(ring,true);return regional?pts.map(pt=>regional(pt,i)):pts});
     if(firstIsland!=null)detailedRings=islandUnion(detailedRings,firstIsland);
+    if(regional?.room&&detailedRings){
+      // A periodic moving average at three physical scales rounds isolated
+      // corners. Limit displacement near protected roads and stream mouths.
+      for(const radius of [18,6,2]){
+        detailedRings=detailedRings.map(ring=>{
+          const count=ring.length,n=Math.min(Math.floor(count/8),Math.round(radius/settings.stepKm));
+          if(!n)return ring;
+          let sx=0,sy=0;
+          for(let j=-n;j<=n;j++){const p=ring[(j+count)%count];sx+=p[0];sy+=p[1]}
+          return ring.map(([x,y],i)=>{
+            const dx=sx/(2*n+1)-x,dy=sy/(2*n+1)-y;
+            const a=ring[(i+count-n)%count],b=ring[(i+n+1)%count];
+            sx+=b[0]-a[0];sy+=b[1]-a[1];
+            const weight=Math.min(radius===18?.48:.31,regional.room(x,y)*.20/(.001+kmPerDegree*Math.hypot(dx,dy)));
+            return [x+dx*weight,y+dy*weight];
+          });
+        });
+      }
+    }
+
     const detailedLines=detailedRings?detailedRings.flatMap(ring=>runs([...ring,ring[0]])):
       lines.map(line=>densify(line,false));
     if(!baseHeight)return {rings:detailedRings,lines:detailedLines,maxShift,move:transform.move};
@@ -920,13 +967,13 @@ globalThis.AtlasGeography=(()=>{
       }
     }
     const source=[];
-    const height=(lon,lat)=>{
+    const height=(lon,lat,field=baseHeight)=>{
       const x=Math.floor((wrap(lon)+180)/tile), y=clamp(Math.floor((lat+90)/tile),0,rows-1);
-      if(!band[y*size+x])return baseHeight(lon,lat);
-      const h=baseHeight(lon,lat);
+      if(!band[y*size+x])return field(lon,lat);
+      const h=field(lon,lat);
       // Fade the displacement into the reference topography by elevation.
       transform.source(lon,lat,source);
-      const corrected=baseHeight(...source);
+      const corrected=field(...source);
       if(Math.abs(corrected)<40||h*corrected<=0)return corrected;
       const blend=clamp((180-Math.abs(h))/120,0,1);
       return h+(corrected-h)*blend;
@@ -982,6 +1029,47 @@ globalThis.AtlasGeography=(()=>{
       return output;
     };
   }
+  // Project a sample onto the nearest reach, with a smooth return to the
+  // unmodified terrain at the valley rim. Only river tiles allocate lists.
+  function valleys(courses,radiusKm){
+    const km=radiusKm*radians,w=3600,h=w/2,tiles=new Map(),mask=new Uint8Array(w*h);
+    const col=x=>Math.floor((x+180)*10),row=y=>Math.floor((90+y)*10);
+    const reach=7.5,dy=reach/km;
+    let uphill=0,steps=0,before=0;
+    for(const c of courses){
+      const p=c.points,z=c.levels;
+      before+=c.uphill??0;
+      for(let j=1;j<p.length;j++){
+        const [x,y]=p[j-1],[u,v]=p[j],scale=Math.max(.08,Math.cos(y*radians));
+        const dx=wrap(u-x),limit=dy/scale;
+        const segment={x,y,a:dx*scale,b:v-y,scale,z:z[j-1],slope:z[j]-z[j-1]};
+        if(segment.slope>1e-6)uphill++;
+        steps++;
+        for(let l=row(Math.min(y,v)-dy);l<=row(Math.max(y,v)+dy);l++)
+          for(let i=col(x+Math.min(0,dx)-limit);i<=col(x+Math.max(0,dx)+limit);i++){
+            const k=l*w+(i+w)%w;
+            if(!mask[k]){mask[k]=1;tiles.set(k,[])}
+            tiles.get(k).push(segment);
+          }
+      }
+    }
+    function sample(x,y,height){
+      if(height<0)return height;
+      const k=row(y)*w+(col(x)+w)%w;
+      if(!mask[k])return height;
+      let best=dy*dy,target=height;
+      for(const e of tiles.get(k)){
+        const d=x-e.x,px=(d>180?d-360:d< -180?d+360:d)*e.scale,py=y-e.y;
+        const t=clamp((px*e.a+py*e.b)/(e.a*e.a+e.b*e.b||1),0,1);
+        const ds=(px-t*e.a)**2+(py-t*e.b)**2;
+        if(ds<best){best=ds;target=e.z+t*e.slope}
+      }
+      const f=Math.sqrt(best)/dy;
+      return target+(height-target)*f*f*(3-2*f);
+    }
+    return {sample,stats:{courses:courses.length,steps,before,uphill}};
+  }
+
   function localRelief(profile) {
     const settings=profile.geography.shoreDetail;
     const scale=Math.round(2*Math.PI*profile.radiusKm/17);
@@ -1227,7 +1315,7 @@ globalThis.AtlasGeography=(()=>{
     const rings=settings.coast==='polygons'?input.rings:null;
     const lines=rings??coastFromGrid(input.heights,input.width,input.height);
     const height=rings?null:elevationField(input.heights,input.width,input.height);
-    const detail=settings.shoreDetail&&coastDetail(profile,rings,lines,height,input.regional,input.firstIsland);
+    const detail=settings.shoreDetail&&coastDetail(profile,rings,lines,rings?null:shoreElevation(input.heights,input.width,input.height,height),input.regional,input.firstIsland);
     let lastView,lastRatio,previous;
     function shore(view,ratio=1){
       if(lastView===view&&lastRatio===ratio)return previous;
@@ -1243,6 +1331,7 @@ globalThis.AtlasGeography=(()=>{
       land:rings?(view,ratio)=>polygonFill(detail?.rings??rings,view,ratio):null,
       height:detail?.height??height,
       baseHeight:height,
+      referenceHeight:height&&detail?(lon,lat)=>detail.height(lon,lat,height):height,
       terrain:terrainDetail(profile),localRelief:localRelief(profile),
       coastPoint:detail?.move??((lon,lat)=>[lon,lat]),
     };
@@ -1467,7 +1556,7 @@ globalThis.AtlasGeography=(()=>{
     ctx.fillRect(cx-radius*1.065,cy-radius*1.065,radius*2.13,radius*2.13);
   }
 
-  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
+  return {valleys,create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
 })();
 
 const AtlasTools=(()=>{
@@ -1600,7 +1689,7 @@ function regionalShores(model,planet,sections,toGeo){
    sum+=amplitude*fb(x*degree/size,seed+size*2729+(model.roadGeometry?811:0));
   return sum;
  }
- return ([x,y],index)=>{
+ function shift([x,y],index){
   const distance=clearance(x,y);
   if(!distance)return [x,y];
   const scale=model.roadGeometry?(index>=8?.27:.84):(index>=3?.46:1);
@@ -1609,6 +1698,8 @@ function regionalShores(model,planet,sections,toGeo){
   const dy=Math.max(-limit,Math.min(limit,scale*bend(next,1931)));
   return [next,y+dy/degree];
  };
+ shift.room=clearance;
+ return shift;
 }
 
 'use strict';

@@ -166,10 +166,10 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,r
  const [optMacro,optDetail,optHeight,optShade,optWarm,optFilament,optIce]=
   [macro,detail,dat,shade,warm,filament,glaciers].map(field=>AtlasGeography.gridField(field,W,H));
  const texture=AtlasGeography.groundTexture(radiusKm);
- function optical(k,lon,lat,cloudMode,phase,land,use=0){
+ function optical(k,lon,lat,cloudMode,phase,land,use=0,channel){
   const p=phase==='overview'?'summer':phase,limit=iceLimit(lat,p),ab=Math.abs(lat);
   const m=optMacro(lon,lat),d=optDetail(lon,lat)+texture(lon,lat)*.18,sh=optShade(lon,lat);
-  const height=optHeight(lon,lat),z=land?Math.max(0,height):Math.min(0,height);
+  const height=optHeight(lon,lat),z=land&&channel?channel(lon,lat,Math.max(0,height)):land?Math.max(0,height):Math.min(0,height);
   let R,G,B;
    if(land){
     const warmth=optWarm(lon,lat),oasis=clamp(warmth*1.24),glaciation=optIce(lon,lat);

@@ -25,7 +25,12 @@ window.terrainAudit={outlines:geography.rings.length};
 const north=data.continents.features.find(f=>f.properties.category==='schematic_northern_perennial_ice_extent');
 const onLand=AtlasGeography.polygonClassifier(geography.rings);
 let baseElevation;
+let channels;
 function heightAt(lon,lat){
+ if(!channels)getWorld();
+ return channels.sample(lon,lat,rawHeight(lon,lat));
+}
+function rawHeight(lon,lat){
  baseElevation??=AtlasGeography.elevationField(getNatural().height,W,H);
  const z=baseElevation(lon,lat);
  return onLand(lon,lat)?geography.localRelief(lon,lat,Math.max(0,z)):Math.min(-.01,z);
@@ -223,7 +228,76 @@ let frameSample=null, yaw=-112,pitch=10,zoom=1, pending=false,natural=null,settl
 if(typeof location!=='undefined'){options=new URLSearchParams(location.search);const view=AtlasGeography.opticalView(options.get('view')),p=options.get('season');if(view&&Object.hasOwn(legends,view)){layer.value=view;prevMode=view;if(isOptical(view))grid.checked=false;}if(p&&['overview',...Object.keys(phases)].includes(p))season.value=p;const focus=options.get('focus');if(focus==='deradan'){yaw=54;pitch=4}else if(focus==='bunker'){yaw=-104;pitch=-13}}
 const atmosphere=AtlasGeography.atmosphere($('atmosphere'),()=>layer.value,()=>isOptical(layer.value)?textureFor():requestDraw());
 function getNatural(){if(!natural)natural=BoreaNatural.create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,radiusKm:planet.radiusKm});return natural}
-function getWorld(){if(!world)world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,heightAt,onLand,planet});return world}
+// Two smooth shears bend long reaches across the old drainage grid. Bound
+// the gradient near mouths and preserve the original tributary junctions.
+function bendCourses(courses){
+ const degree=planet.radiusKm*RAD,locked=new Set();
+ for(const c of courses)if(c.properties.joins)locked.add(c.points.at(-1).join(','));
+ for(const c of courses){
+  const pts=c.points,n=pts.length,travel=new Float64Array(n),free=new Float64Array(n),draft=[];
+  for(let i=0;i<n;i++){
+   const [x,y]=pts[i],m=Math.max(.2,Math.cos(y*RAD));
+   if(i)travel[i]=travel[i-1]+degree*Math.hypot(wrap(x-pts[i-1][0])*m,y-pts[i-1][1]);
+   const u=degree*y,v=degree*x;
+   const east=6.7*Math.sin(u/30+.6*Math.sin(v/97))+1.9*Math.sin(u/9.3+2)+.56*Math.sin(u/3.5);
+   const north=5.9*Math.sin((v+east/m)/34+1.6)+1.4*Math.sin(v/11)+.53*Math.sin(v/3.4);
+   const q=[wrap(x+east/(degree*m)),y+north/degree];
+   draft.push(q);
+   if(!i||i===n-1||locked.has(pts[i].join(',')))continue;
+   if(!onLand(...q)||!onLand(x+.5*wrap(q[0]-x),.5*(y+q[1])))continue;
+   free[i]=Math.min(1,free[i-1]+(travel[i]-travel[i-1])/48);
+  }
+  for(let i=n-2;i>0;i--){
+   free[i]=Math.min(free[i],free[i+1]+(travel[i+1]-travel[i])/48);
+   const t=free[i]*free[i]*(3-2*free[i]);
+   if(!t)continue;
+   const [x,y]=pts[i],q=draft[i],p=[wrap(x+t*wrap(q[0]-x)),y+t*(q[1]-y)];
+   if(onLand(...p))pts[i]=p;
+  }
+ }
+}
+// Monotone least-squares fit (pool adjacent violators). Start at the trunk,
+// so a tributary inherits the exact elevation at its confluence.
+function fitRivers(courses){
+ const byId=new Map(courses.map(c=>[c.properties.id,c]));
+ function fit(c){
+  if(c.levels)return;
+  const parent=byId.get(c.properties.joins),points=c.points,n=points.length;
+  let end=0;
+  if(parent){
+   fit(parent);
+   const [x,y]=points[n-1],j=parent.points.findIndex(p=>p[0]===x&&p[1]===y);
+   if(j<0)throw Error('Missing confluence '+c.properties.id);
+   end=parent.levels[j];
+  }
+  const blocks=[],z=new Float64Array(n);
+  c.uphill=0;
+  for(let i=0;i<n;i++){
+   z[i]=rawHeight(...points[i]);
+   if(i&&z[i]>z[i-1]+1e-6)c.uphill++;
+   if(i===n-1)break;
+   let sum=z[i]+i*.004,count=1;
+   while(blocks.length&&blocks.at(-1).mean<sum/count){
+    const last=blocks.pop();sum+=last.mean*last.count;count+=last.count;
+   }
+   blocks.push({mean:sum/count,count});
+  }
+  let i=0;
+  for(const block of blocks)for(let k=0;k<block.count;k++,i++)
+    z[i]=Math.max(end+.004*(n-1-i),block.mean-i*.004);
+  z[n-1]=end;c.levels=z;
+ }
+ courses.forEach(fit);
+ return AtlasGeography.valleys(courses,planet.radiusKm);
+}
+function getWorld(){
+ if(!world){
+  world=BoreaWorld.create({W,H,natural:getNatural(),waterFeatures,heightAt:rawHeight,onLand,planet});
+  bendCourses(world.courses);
+  channels=fitRivers(world.courses);
+ }
+ return world;
+}
 
 let hubs,closed=false,queuedSupply=false;
 const supplyNote=AtlasTools.panel({
@@ -326,7 +400,7 @@ function economicNodes(){
  return {...p,type};
  }).filter(p=>onLand(p.lon,p.lat)).sort((a,b)=>a.population-b.population);
 }
-window.atlasAudit=()=>({ready:!!settlement,counts:settlement?.counts,basins:watersheds?.list.slice(1).map(p=>Math.round(p.area)),hubs:hubs?.reduce((a,p)=>(a[p.type]=(a[p.type]||0)+1,a),{}),coast: settlement?[...settlement.byId.values()].filter(p=>!onLand(p.lon,p.lat)).length:null});
+window.atlasAudit=()=>({riverProfile:channels?.stats,ready:!!settlement,counts:settlement?.counts,basins:watersheds?.list.slice(1).map(p=>Math.round(p.area)),hubs:hubs?.reduce((a,p)=>(a[p.type]=(a[p.type]||0)+1,a),{}),coast: settlement?[...settlement.byId.values()].filter(p=>!onLand(p.lon,p.lat)).length:null});
 function textureFor(){
  const mode=layer.value, phase=season.value, optical=isOptical(mode), relief=mode==='relief', pop=mode==='population', hydro=mode==='hydrology', region=isRegional(mode), hist=isHistorical(mode), overview=phase==='overview';
  const transport=mode==='transport', heat=mode==='heat', detail=isSettlementMode(mode);
@@ -430,6 +504,7 @@ function makeFrameSample(mode,phase){
  const optical=isOptical(mode),clouds=atmosphere.enabled()&&mode!=='night',overview=phase==='overview';
  const regional=isRegional(mode)?regionalSampler(mode):null;
  const population=mode==='population'?settlement.densitySampler(densityMode.value):null;
+ getWorld();
  const terrain=optical||['relief','hydrology','cover','heat'].includes(mode)?getNatural():null;
  const night=mode==='night',coverMap=mode==='cover';
  const settlementMap=mode==='cities'||mode==='transport'||mode==='regions3290';
@@ -442,10 +517,10 @@ function makeFrameSample(mode,phase){
   let color;
   if(optical){
    const use=land&&(!naturalView||night)?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
-   color=terrain.optical(k,lon,lat,clouds,phase,land,night?0:use);
+   color=terrain.optical(k,lon,lat,clouds,phase,land,night?0:use,channels.sample);
    if(night)color=AtlasGeography.urbanNight(color,use);
    else{
-    const detail=geography.terrain(lon,lat,heightAt(lon,lat),angularPixel*planet.radiusKm);
+    const detail=geography.terrain(lon,lat,rawHeight(lon,lat),angularPixel*planet.radiusKm);
     const factor=1+detail.shade*(land?.18:.09);
     color=color.map(c=>c*factor);
    }
@@ -453,8 +528,8 @@ function makeFrameSample(mode,phase){
    const id=watersheds.owner[watersheds.index(lon,lat)],pick=basinChoice.selectedIndex;
    color=!land?rgba.sea:id<=0?rgba.land:pick&&id!==pick?[214,215,203]:[[151,195,170],[187,177,212],[220,188,128],[139,182,203],[198,165,155],[177,197,126]][id%6];
   }else if(mode==='relief'){
-   const detail=geography.terrain(lon,lat,heightAt(lon,lat),angularPixel*planet.radiusKm);
-   color=terrain.relief(k,detail.height,lon,lat).map(c=>c*(1+.19*detail.shade));
+   const detail=geography.terrain(lon,lat,rawHeight(lon,lat),angularPixel*planet.radiusKm);
+   color=terrain.relief(k,channels.sample(lon,lat,detail.height),lon,lat).map(c=>c*(1+.19*detail.shade));
   }
   else if(mode==='hydrology')color=terrain.cryosphere(k,lat,phase,land);
   else if(coverMap){
