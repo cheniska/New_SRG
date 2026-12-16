@@ -34,6 +34,10 @@ if(isTop&&groupOpen){body+='</div></details>';groupOpen=false;}
 let md=part.replace(/^<a id="[^"]+"><\/a>\s*/,'').replace(/<!-- section-status: [^>]*-->/g,'').replace(/^#{2,4} .+$/m,'').trim();
 const tech=isTop&&((d.race&&['biology','architecture','homeworld','technology'].includes(id))||['reference_gipersfera.md','reference_spravochnik_sistem.md'].includes(d.file));
 if(d.file==='race_grondary.md'&&id==='homeworld'){body+=boreaAtlas;toc+='<a href="#borea-atlas">Атлас Бореи</a>';}
+if(d.file==='race_zargashi.md'&&id==='homeworld'){
+  body+='<section id="tarvak-atlas" class="article-section"><h2>Атлас Тарвака</h2><p>Рабочая реконструкция на 3290 год. Шесть исторических областей кольца, два анклава и сеть клановых переходов. Численность и линии на карте модельные.</p><p><a href="tarvak-atlas.html">Открыть глобус ↗</a> · <a href="tarvak-atlas.html?view=Z01">Оазисы</a> · <a href="tarvak-atlas.html?view=H02">Области</a> · <a href="tarvak-atlas.html?view=T03">Подвоз при буре</a> · <a href="tarvak-atlas.html?view=V04">Ночная кромка</a></p><iframe title="Тарвак" src="tarvak-atlas.html" loading="lazy" allowfullscreen style="display:block;width:100%;height:88vh;border:0"></iframe></section>';
+  toc+='<a href="#tarvak-atlas">Атлас Тарвака</a>';
+}
 if(d.file==='race_sinapty.md'&&id==='homeworld'){
   body+='<section id="tsremin-atlas" class="article-section"><h2>Атлас Црэмина</h2><p>Рабочий срез 3290 года. Физические карты, макрорегионы и пригодность территорий.</p><p><a href="tsremin-atlas.html" target="_blank" rel="noopener">Открыть атлас отдельно ↗</a> · <a href="tsremin-atlas.html?view=regions">Макрорегионы и демографические бюджеты</a> · <a href="tsremin-atlas.html?view=settlements">Население и города</a> · <a href="tsremin-atlas.html?view=hydrology">Гидрография</a> · <a href="tsremin-atlas.html?view=basinWater">Водоспрос</a> · <a href="tsremin-atlas.html?view=history">Исторические очаги</a> · <a href="tsremin-atlas.html?view=temperature">Температура</a> · <a href="tsremin-atlas.html?view=resources">Ресурсы и хозяйство</a> · <a href="tsremin-atlas.html?view=cover">Природный покров</a> · <a href="tsremin-atlas.html?view=food">Производство пищи</a> · <a href="tsremin-atlas.html?view=trunk">Магистрали и морские связи</a> · <a href="tsremin-atlas.html?view=space">Вид из космоса</a></p><iframe title="Интерактивный глобус Црэмина" src="tsremin-atlas.html" loading="lazy" allow="fullscreen" allowfullscreen style="display:block;width:100%;height:clamp(690px,88vh,820px);border:1px solid #526b7c;border-radius:10px;background:#101c2a"></iframe></section>';
   toc+='<a href="#tsremin-atlas">Атлас Црэмина</a>';
@@ -84,3 +88,11 @@ fs.writeFileSync(path.join(out,'tsremin-atlas.html'),tsreminAtlas
 fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.stringify(boreaData)+';\n');
 writeBorea3290(boreaMapDir, out, boreaData, AtlasPlanet.from(planetProfiles,'borea'));
 console.log('Built '+docs.length+' articles and index.');
+
+import {gunzipSync} from 'node:zlib';
+const tarvakFile=name=>fs.readFileSync(path.join(atlasMaps,'tarvak',name));
+const tarvakModel=gunzipSync(tarvakFile('model.json.gz')).toString();
+if(JSON.parse(tarvakModel).R!==AtlasPlanet.from(planetProfiles,'tarvak').radiusKm)throw Error('Rebuild Tarvak');
+fs.writeFileSync(path.join(out,'tarvak-atlas.html'),tarvakFile('atlas.html').toString()
+  .replace('__SCALES__',()=>fs.readFileSync('atlas-scales.js','utf8'))
+  .replace('__MODEL__',()=>tarvakModel));

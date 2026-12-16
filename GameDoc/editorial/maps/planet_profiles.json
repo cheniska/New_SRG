@@ -227,6 +227,33 @@
           "reliefM": 17
         }
       }
+    },
+    "tarvak": {
+      "name": "Тарвак",
+      "radiusEarth": 0.97,
+      "massEarth": 1.05,
+      "surfaceGravityEarth": 1.12,
+      "ageGyr": 6.2,
+      "dayHours": 3048,
+      "rotation": "synchronous",
+      "axialTilt": {
+        "degrees": 0,
+        "kind": "scenario"
+      },
+      "tectonics": {
+        "activity": "weak",
+        "summary": "Древние массивы и швы, без активного спрединга.",
+        "boundaryModel": "relict",
+        "absolutePlateMotion": "open"
+      },
+      "sources": [
+        "reference_spravochnik_sistem.md#minor-races.zargashi-tarvak-zvezda-khelen",
+        "race_zargashi.md#homeworld"
+      ],
+      "geography": {
+        "modelWidth": 3072,
+        "coast": "none"
+      }
     }
   }
 }
