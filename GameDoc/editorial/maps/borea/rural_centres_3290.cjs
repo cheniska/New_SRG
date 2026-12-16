@@ -1,6 +1,7 @@
 // Reproducible rural settlement screening. Run node rural_centres_3290.cjs.
+const {earthRadiusKm,planets}=require('../planet_profiles.json');
 function generate(reg,suit,base,major,medium,small){
-const [W,H]=reg.grid,N=W*H,R=1.3*6371,rad=Math.PI/180;
+const [W,H]=reg.grid,N=W*H,R=planets.borea.radiusEarth*earthRadiusKm,rad=Math.PI/180;
 const dec=l=>{let a=new Uint8Array(N),j=0;for(const [v,c] of l.runs){a.fill(v,j,j+c);j+=c}if(j!==N)throw Error("grid");return a};
 const u=dec(suit.layers.urban),a=dec(suit.layers.agrarian),i=dec(suit.layers.industrial),t=dec(suit.layers.transport),water=dec(reg.layers.waterResources),ag=dec(reg.layers.agriculture);
 const prior=[...major.features,...medium.features,...small.features],budgets=[70,6,8,10,6,390,450,60].map(x=>x*1e6),rem=budgets.map((b,j)=>b-prior.filter(f=>f.properties.continent===j+1).reduce((s,f)=>s+f.properties.population,0));

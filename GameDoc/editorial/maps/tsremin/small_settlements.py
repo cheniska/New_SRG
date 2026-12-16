@@ -131,6 +131,7 @@ def local_settlements(proposal, model, regions, suitability, senior):
                 identifier = f'{prefix}-{region}-{number:03}'
                 access = 'land'
                 port = None
+                sailing = None
                 if cell in air_by_cell:
                     access = 'air'
                     target, distance = air_by_cell[cell]
@@ -140,13 +141,14 @@ def local_settlements(proposal, model, regions, suitability, senior):
                     target = int(sources[port])
                     path = trace(previous, target, port)
                     land_distance = separation(np.linalg.norm(np.diff(positions[path], axis=0), axis=1)).sum()
+                    sailing = [xy(p) for p in sea_path[::-1]]
                     if identifier == SAMPLE_SETTLEMENT:
                         assert all(ocean_flat[p] for p in sea_path[1:-1])
                         assert dry[path].all()
                         supply_example = {
                             'site': identifier, 'hub': by_cell[target], 'port': xy(port),
                             'land': [xy(p) for p in path],
-                            'sea': [xy(p) for p in sea_path[::-1]],
+                            'sea': sailing,
                             'landKm': 10 * round(land_distance / 10),
                             'seaKm': 10 * round(distance / 10),
                             'minSeaDepthM': round(float(min(model['depth'].ravel()[sea_path[1:-1]]))),
@@ -160,6 +162,8 @@ def local_settlements(proposal, model, regions, suitability, senior):
                 settlements.append(dict(id=identifier, tier=tier, region=region, x=x, y=y,
                                         population=int(amount), access=access, hub=by_cell[target],
                                         km=10*round(distance/10), port=xy(port) if port is not None else None))
+                if sailing:
+                    settlements[-1]['sailing'] = sailing
                 by_cell[cell] = identifier
                 # A disconnected town is not a continuous road-network feeder.
                 if access == 'land':

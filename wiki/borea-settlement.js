@@ -13,19 +13,17 @@ globalThis.BoreaSettlement = (() => {
     rural: ['#7b716a', .50, .40], local: ['#9a735c', .65, .63], regional: ['#d17d22', 1.12, .9],
     trunk: ['#ab2f2c', 1.65, 1], sea: ['#0477a8', 1.8, 1], air: ['#7148a0', 1.5, 1], ice: ['#387982', 1.75, 1]
   };
-  const densityColors = ['#e9e9e6', '#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#bd0026', '#800026'];
-  const bounds = [0, .1, .5, 2, 5, 15, 50, 150, 500];
-  const densityLabels = ['0', '0–<0,1', '0,1–<0,5', '0,5–<2', '2–<5', '5–<15', '15–<50', '50–<150', '150–<500', '≥500'];
+  const densityColors = AtlasScales.density.legend.map(([color]) => color);
   const colors = Object.fromEntries([
     ...types.map((kind, i) => [kind, cityColors[i]]),
     ...Object.entries(roadStyles).map(([kind, [color]]) => [kind + 'Road', color]),
     ...densityColors.map((color, i) => ['density' + i, color]),
-    ['selectedRoad', '#f4c643'], ['dayRoad', '#403f3c'], ['dayTown', '#55535c'],
-    ['nightRoad', '#b2824b'], ['nightTown', '#ffda94']
+    ['selectedRoad', '#f4c643'], ['dayRoad', '#403f3c'],
+    ['nightRoad', '#86654b'], ['nightTown', '#ffda94']
   ]);
   const legends = {
     cities: types.map((kind, i) => [kind, kinds[kind], 'dot', 4 + i * 1.6]),
-    population: densityLabels.map((label, i) => ['density' + i, label]),
+    population: AtlasScales.density.legend.map(([, label], i) => ['density' + i, label]),
     transport: [
       ['trunkRoad', 'Магистраль', 'line', 3], ['regionalRoad', 'Региональная дорога', 'line', 2],
       ['localRoad', 'Местная дорога', 'line'], ['ruralRoad', 'Сельский подъезд', 'line'],
@@ -41,63 +39,52 @@ globalThis.BoreaSettlement = (() => {
     return new Response(stream).json();
   }
 
-  function create(data, {W, H, xy, isLand, isNorth}) {
+  function create(data,valid) {
     const [cols, rows] = data.population.grid;
-    const scale = W / 1536;
     const city = data.cities.map(([id, lon, lat, population, kind]) => ({id, lon, lat, population, kind}));
-    const rural = data.villages.map(([id, lon, lat, population, cityIndex, km]) => ({
-      id, lon, lat, population, kind: id.startsWith('T') ? 'town' : 'village', city: city[cityIndex], km
+    const rural = data.villages.map(([id, lon, lat, population, cityIndex, km],index) => ({
+      id, lon, lat, population, index, kind: id.startsWith('T') ? 'town' : 'village', city: city[cityIndex], km
     }));
     const byId = new Map([...city, ...rural].map(point => [point.id, point]));
-    const pointPaths = types.map((kind, i) => {
-      const points = new Path2D();
-      const radius = cityRadii[i] * scale;
-      for (const {kind: type, lon, lat} of byId.values()) {
-        if (type !== kind) continue;
-        const [x, y] = xy(lon, lat);
-        points.moveTo(x + radius, y);
-        points.arc(x, y, radius, 0, 2 * Math.PI);
-      }
-      return points;
-    });
+    for(const p of byId.values()){
+ const [x,y]=dryPosition(p.lon,p.lat,valid);
+ if(x!==p.lon||y!==p.lat){p.baseCell=Math.floor((90-p.lat)*rows/180)*cols+Math.floor((p.lon+180)*cols/360);p.lon=x;p.lat=y}
+ }
+ const pointGroups=types.map(kind=>[...byId.values()].filter(point=>point.kind===kind));
     const ruralPaths = new Map(data.ruralRoads);
     const centre = k => [-180 + (k % cols + .5) * 360 / cols, 90 - (Math.floor(k / cols) + .5) * 180 / rows];
     const cell = ({lon, lat}) => Math.min(rows - 1, Math.floor((90 - lat) * rows / 180)) * cols + Math.floor((lon + 180) * cols / 360);
     const coordinates = point => [point.lon, point.lat];
 
-    function trace(target, points) {
-      // Split seam crossings and draw the missing edge on each side.
-      let previous;
-      for (const [lon, lat] of points) {
-        const [x, y] = xy(lon, lat);
-        if (!previous) target.moveTo(x, y);
-        else if (Math.abs(x - previous[0]) > W / 2) {
-          const [px, py] = previous;
-          const shift = x > px ? -W : W;
-          target.lineTo(x + shift, y);
-          target.moveTo(px - shift, py);
-          target.lineTo(x, y);
-        } else target.lineTo(x, y);
-        previous = [x, y];
+    const roads=data.roadGeometry;
+    function decode(id){
+      return roads.segments[id].map(section=>{
+        const points=[];
+        for(let i=0;i<section.length;i+=2)points.push([section[i]/1e5,section[i+1]/1e5]);
+        return points;
+      });
+    }
+    const segments=roads.segments.map((_,id)=>decode(id));
+    const landRoads=Object.fromEntries(['rural','local','regional','trunk'].map(kind=>[kind,[]]));
+    const ruralIds=new Set([...Object.values(roads.rural),...roads.village.flat()]);
+    for(const id of ruralIds)landRoads.rural.push(...segments[id]);
+    const approaches=city.map(()=>[]);
+    for(let i=0;i<data.cityRoads.length;i++){
+      const [a,b,kind]=data.cityRoads[i];
+      for(const id of roads.city[i]){
+        landRoads[kind].push(...segments[id]);
+        approaches[a].push(...segments[id]);
+        approaches[b].push(...segments[id]);
       }
     }
-
-    const landRoads = Object.fromEntries(['rural', 'local', 'regional', 'trunk'].map(kind => [kind, new Path2D()]));
-    const ruralEdges = new Set();
-    for (const [, path] of data.ruralRoads) {
-      for (let i = 1; i < path.length; i++) {
-        const a = path[i - 1], b = path[i];
-        const key = Math.min(a, b) * cols * rows + Math.max(a, b);
-        if (ruralEdges.has(key)) continue;
-        ruralEdges.add(key);
-        trace(landRoads.rural, [centre(a), centre(b)]);
+    function accessRoute(point){
+      const path=ruralPaths.get(point.baseCell??cell(point));
+      const route=[...roads.village[point.index]];
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1],b=path[i];
+        route.push(roads.rural[Math.min(a,b)+'|'+Math.max(a,b)]);
       }
-    }
-    for (const point of rural) {
-      trace(landRoads.rural, [coordinates(point), centre(cell(point))]);
-    }
-    for (const [from, to, kind, path] of data.cityRoads) {
-      trace(landRoads[kind], [coordinates(city[from]), ...path.map(centre), coordinates(city[to])]);
+      return route.flatMap(id=>segments[id]);
     }
 
     function arc(a, b) {
@@ -117,29 +104,20 @@ globalThis.BoreaSettlement = (() => {
     const links = data.intercontinental;
     const seaPaths = {};
     for (const link of links.sea) {
-      const path = seaPaths[link.season] ??= new Path2D();
-      trace(path, [centre(link.from_land_cell), ...link.water_path.map(centre), centre(link.to_land_cell)]);
+      const paths=seaPaths[link.season]??=[];
+      paths.push([centre(link.from_land_cell),...link.water_path.map(centre),centre(link.to_land_cell)]);
     }
-    const candidatePaths = Object.fromEntries(['air', 'ice'].map(kind => {
-      const path = new Path2D();
-      for (const {from, to} of links[kind]) trace(path, arc(byId.get(from), byId.get(to)));
-      return [kind, path];
-    }));
-
-    function accessRoute(point) {
-      return [coordinates(point), ...ruralPaths.get(cell(point)).map(centre), coordinates(point.city)];
-    }
-
-    function drawRoads(ctx, mode, season, filter, selected) {
-      const day = mode === 'day', map = mode === 'transport';
+    const candidatePaths=Object.fromEntries(['air','ice'].map(kind=>
+      [kind,links[kind].map(({from,to})=>arc(byId.get(from),byId.get(to)))]
+    ));
+    function drawRoads(ctx,view,ratio,scale,mode,season,filter,selected,radius) {
+      const night=mode==='night', map=mode==='transport',cover=mode==='cover';
+      const pixelsPerKm=(view.radius??view.width/(2*Math.PI))/radius;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      function stroke(path, color, width, dash = []) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width * scale;
-        ctx.setLineDash(dash.map(value => value * scale));
-        ctx.stroke(path);
+      function stroke(paths,color,width,dash=[]){
+        AtlasGeography.strokeBatch(ctx,paths,view,{color,width:width*scale,dash:dash.map(d=>d*scale)},ratio);
       }
       if (!map || filter === 'all' || filter === 'land') {
         for (const [kind, path] of Object.entries(landRoads)) {
@@ -149,8 +127,10 @@ globalThis.BoreaSettlement = (() => {
             stroke(path, color, width);
             ctx.globalAlpha = 1;
           }
-          else if (day) stroke(path, kind === 'trunk' ? '#33383cab' : '#3a393764', width * .7);
-          else stroke(path, kind === 'trunk' ? '#dba66b55' : '#ae8a5633', width * .55);
+          else {
+            const style=cover?AtlasGeography.coverRoad(pixelsPerKm,kind):AtlasGeography.opticalRoad(pixelsPerKm,kind,night);
+            if(style)AtlasGeography.strokeBatch(ctx,path,view,style,ratio);
+          }
         }
       }
       if (map) {
@@ -164,32 +144,45 @@ globalThis.BoreaSettlement = (() => {
           } else stroke(candidatePaths[kind], color, width, kind === 'air' ? [6, 3] : [1, 3]);
         }
         if (selected?.city) {
-          const path = new Path2D();
-          trace(path, accessRoute(selected));
-          stroke(path, '#242c30', 4.5);
-          stroke(path, colors.selectedRoad, 2.5);
+          const paths=accessRoute(selected);
+          stroke(paths,'#242c30',4.5);
+          stroke(paths,globalThis.supplyClosed?"#ff6745":colors.selectedRoad,2.5);
         }
       }
       ctx.restore();
     }
 
-    function drawPoints(ctx, mode) {
+    function drawPoints(ctx,view,scale,mode) {
       ctx.save();
       for (let i = mode === 'transport' ? 2 : 0; i < types.length; i++) {
-        ctx.fillStyle = mode === 'night' ? (i < 2 ? '#f2bd6d9c' : '#ffda94') :
-          mode === 'day' ? (i < 2 ? '#49474695' : '#55535c') : mode === 'transport' ? colors.small : cityColors[i];
-        if (mode === 'night' && i >= 4) {
-          ctx.shadowColor = '#eeb35b';
-          ctx.shadowBlur = 3 * scale;
+        ctx.fillStyle=mode==='transport'?colors.small:cityColors[i];
+        ctx.beginPath();
+        const radius=cityRadii[i]*scale,bounds=view.bounds;
+        for(const {lon,lat} of pointGroups[i]){
+          if(!AtlasGeography.visible(view,lon,lon,lat,lat))continue;
+          const [x,y,z]=view.project(lon,lat);
+          if(z<0||bounds&&(x<bounds[0]||x>bounds[1]||y<bounds[2]||y>bounds[3]))continue;
+          ctx.moveTo(x+radius,y);
+          ctx.arc(x,y,radius,0,2*Math.PI);
         }
-        ctx.fill(pointPaths[i]);
+        ctx.fill();
       }
       ctx.restore();
+    }
+
+    function makeUrban(radius,heightAt){
+      const sites=[...city,...rural].map((site,i)=>{
+        const {lon,lat,population}=site;
+        const sections=approaches[i]??roads.village[site.index].flatMap(id=>segments[id]);
+        const headings=AtlasGeography.roadHeadings(radius,lon,lat,sections);
+        return {lon,lat,population,headings,height:heightAt(lon,lat)};
+      });
+      return AtlasGeography.urbanFabric(radius,sites);
     }
 
     const density = {};
     const populationTotals = {};
-    function drawDensity(buf, filter) {
+    function densitySampler(filter) {
       if (!density[filter]) {
         const pop = new Uint32Array(cols * rows);
         const urban = new Uint32Array(pop.length);
@@ -198,24 +191,18 @@ globalThis.BoreaSettlement = (() => {
           pop.fill(value, offset, offset + count);
           offset += count;
         }
+        for(const p of byId.values())if(p.baseCell!=null&&cell(p)!==p.baseCell){pop[p.baseCell]-=p.population;pop[cell(p)]+=p.population}
         for (const point of city) urban[cell(point)] += point.population;
         const grid = filter === 'urban' ? urban : filter === 'rural' ? pop.map((v, k) => v - urban[k]) : pop;
         populationTotals[filter] = grid.reduce((sum, value) => sum + value, 0);
-        density[filter] = grid.map((v, k) => v === 0 ? 0 :
-          bounds.filter(limit => v / data.population.area_km2_by_latitude_row[Math.floor(k / cols)] >= limit).length);
+        density[filter] = AtlasGeography.densityAreas(Float32Array.from(grid,(v,k)=>
+          v/data.population.area_km2_by_latitude_row[Math.floor(k/cols)]),cols,rows);
       }
       const palette = densityColors.map(hex => hex.match(/\w{2}/g).map(pair => parseInt(pair, 16)));
       const grid = density[filter];
-      for (let y = 0; y < H; y++) {
-        const row = Math.floor(y * rows / H) * cols;
-        for (let x = 0; x < W; x++) {
-          const k = y * W + x;
-          const category = grid[row + Math.floor(x * cols / W)];
-          const color = isLand[k] || category ? palette[category] : isNorth[k] ? [222, 237, 247] : [186, 218, 237];
-          buf.set(color, k * 4);
-          buf[k * 4 + 3] = 255;
-        }
-      }
+      return (lon,lat,land,north)=>{
+        return land?palette[grid(lon,lat)]:north?[222,237,247]:[186,218,237];
+      };
     }
 
     function describe(point) {
@@ -225,7 +212,7 @@ globalThis.BoreaSettlement = (() => {
     }
 
     return {
-      byId, accessRoute, drawRoads, drawDensity, drawPoints, describe, populationTotals,
+      city,rural,approaches,landRoads,byId, accessRoute, drawRoads, densitySampler, drawPoints, makeUrban, describe, populationTotals,
       counts: {
         cities: city.length, rural: rural.length, roads: data.cityRoads.length,
         air: links.air.length, sea: links.sea.length, ice: links.ice.length,

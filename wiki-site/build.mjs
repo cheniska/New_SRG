@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import './atlas-planet.js';
 import path from 'node:path';
 import {writeBorea3290} from './borea-atlas-data.mjs';
 import {marked} from './vendor/marked.mjs';
@@ -34,7 +35,7 @@ let md=part.replace(/^<a id="[^"]+"><\/a>\s*/,'').replace(/<!-- section-status: 
 const tech=isTop&&((d.race&&['biology','architecture','homeworld','technology'].includes(id))||['reference_gipersfera.md','reference_spravochnik_sistem.md'].includes(d.file));
 if(d.file==='race_grondary.md'&&id==='homeworld'){body+=boreaAtlas;toc+='<a href="#borea-atlas">Атлас Бореи</a>';}
 if(d.file==='race_sinapty.md'&&id==='homeworld'){
-  body+='<section id="tsremin-atlas" class="article-section"><h2>Атлас Црэмина</h2><p>Рабочий срез 3290 года. Физические карты, макрорегионы и пригодность территорий.</p><p><a href="tsremin-atlas.html" target="_blank" rel="noopener">Открыть атлас отдельно ↗</a> · <a href="tsremin-atlas.html?view=regions">Макрорегионы и демографические бюджеты</a> · <a href="tsremin-atlas.html?view=agglomerations">Крупнейшие агломерации</a> · <a href="tsremin-atlas.html?view=majorCities">Крупные города и связи</a> · <a href="tsremin-atlas.html?view=localAccess">Доступ к городской сети</a> · <a href="tsremin-atlas.html?view=localSupply">Снабжение малых поселений</a> · <a href="tsremin-atlas.html?view=density">Плотность</a> · <a href="tsremin-atlas.html?view=basinWater">Водоспрос</a> · <a href="tsremin-atlas.html?view=history">Исторические очаги</a> · <a href="tsremin-atlas.html?view=temperature">Температура</a> · <a href="tsremin-atlas.html?view=resources">Ресурсы и хозяйство</a> · <a href="tsremin-atlas.html?view=cover">Природный покров</a> · <a href="tsremin-atlas.html?view=food">Производство пищи</a> · <a href="tsremin-atlas.html?view=trunk">Магистрали и морские связи</a> · <a href="tsremin-atlas.html?view=space">Вид из космоса</a></p><iframe title="Интерактивный глобус Црэмина" src="tsremin-atlas.html" loading="lazy" allow="fullscreen" allowfullscreen style="display:block;width:100%;height:clamp(690px,88vh,820px);border:1px solid #526b7c;border-radius:10px;background:#101c2a"></iframe></section>';
+  body+='<section id="tsremin-atlas" class="article-section"><h2>Атлас Црэмина</h2><p>Рабочий срез 3290 года. Физические карты, макрорегионы и пригодность территорий.</p><p><a href="tsremin-atlas.html" target="_blank" rel="noopener">Открыть атлас отдельно ↗</a> · <a href="tsremin-atlas.html?view=regions">Макрорегионы и демографические бюджеты</a> · <a href="tsremin-atlas.html?view=settlements">Население и города</a> · <a href="tsremin-atlas.html?view=hydrology">Гидрография</a> · <a href="tsremin-atlas.html?view=basinWater">Водоспрос</a> · <a href="tsremin-atlas.html?view=history">Исторические очаги</a> · <a href="tsremin-atlas.html?view=temperature">Температура</a> · <a href="tsremin-atlas.html?view=resources">Ресурсы и хозяйство</a> · <a href="tsremin-atlas.html?view=cover">Природный покров</a> · <a href="tsremin-atlas.html?view=food">Производство пищи</a> · <a href="tsremin-atlas.html?view=trunk">Магистрали и морские связи</a> · <a href="tsremin-atlas.html?view=space">Вид из космоса</a></p><iframe title="Интерактивный глобус Црэмина" src="tsremin-atlas.html" loading="lazy" allow="fullscreen" allowfullscreen style="display:block;width:100%;height:clamp(690px,88vh,820px);border:1px solid #526b7c;border-radius:10px;background:#101c2a"></iframe></section>';
   toc+='<a href="#tsremin-atlas">Атлас Црэмина</a>';
 }
 
@@ -59,7 +60,12 @@ fs.writeFileSync(path.join(out,'search.json'),JSON.stringify(docs.map(d=>({title
 for(const n of ['style.css','wiki-theme.css','app.js'])fs.copyFileSync(n,path.join(out,n));
 // Borea atlas: use the authoritative, separately editable working layers.
 // Generated assets are included in the same flat publication as the article.
-const boreaMapDir=path.join(input,'editorial','maps','borea');
+const atlasMaps=path.join(input,'editorial','maps');
+const planetProfiles=JSON.parse(fs.readFileSync(path.join(atlasMaps,'planet_profiles.json'),'utf8'));
+if(planetProfiles.schemaVersion!==1)throw Error('Unsupported atlas profile schema');
+for(const id of Object.keys(planetProfiles.planets))AtlasPlanet.from(planetProfiles,id);
+fs.writeFileSync(path.join(out,'atlas-planet-data.js'),'globalThis.ATLAS_PLANETS = '+JSON.stringify(planetProfiles)+';\n');
+const boreaMapDir=path.join(atlasMaps,'borea');
 const boreaData={
   continents:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'continents_draft.geojson'),'utf8')),
   tectonics:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'tectonics_draft.geojson'),'utf8')),
@@ -70,11 +76,11 @@ const boreaData={
   history:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'history_draft.json'),'utf8')),
   politics:JSON.parse(fs.readFileSync(path.join(boreaMapDir,'regions_3290.json'),'utf8'))
 };
-for(const n of [...atlasPages,'borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
+for(const n of [...atlasPages,'atlas-scales.js','atlas-rivers.js','atlas-planet.js','atlas-geography.js','borea-globe.css','borea-globe.js','borea-natural.js','borea-settlement.js','borea-world.js','scylla-globe.js'])fs.copyFileSync(n,path.join(out,n));
 const tsreminAtlas=fs.readFileSync(path.join(input,'editorial','maps','tsremin','tsremin-atlas.html'),'utf8');
 fs.writeFileSync(path.join(out,'tsremin-atlas.html'),tsreminAtlas
   .replace('href="../../../../wiki-site/borea-globe.css"', 'href="borea-globe.css"')
   .replace('href="../../../../wiki/race_sinapty.html#tsremin-atlas"', 'href="race_sinapty.html#tsremin-atlas"'));
 fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.stringify(boreaData)+';\n');
-writeBorea3290(boreaMapDir, out, boreaData);
+writeBorea3290(boreaMapDir, out, boreaData, AtlasPlanet.from(planetProfiles,'borea'));
 console.log('Built '+docs.length+' articles and index.');

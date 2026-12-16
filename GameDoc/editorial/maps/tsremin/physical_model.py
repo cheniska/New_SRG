@@ -569,7 +569,12 @@ plt.close(fig)
 
 # Compare exchange corridors on the existing bathymetry. Four-neighbor
 # connectivity keeps corner contacts from becoming water passages.
-def exchange_passage(start,end,bounds):
+def exchange_passage(start,end,bounds,grid=None):
+    if grid is None:
+        grid = globals()
+    width, height = grid['width'], grid['height']
+    X, Y, depth, raster_cell = (grid[key] for key in ('X', 'Y', 'depth', 'raster_cell'))
+    sea_mask = ~grid['land']
     xmin,xmax,ymin,ymax = bounds
     sea_corridor = sea_mask & (X>=xmin) & (X<=xmax) & (Y>=ymin) & (Y<=ymax)
     origin,target = raster_cell(start),raster_cell(end)
@@ -608,10 +613,11 @@ def exchange_passage(start,end,bounds):
     return np.array(cells), cells[int(controls.argmin())], bottleneck_depth
 
 
-passages = {
-    'Море A–B': exchange_passage((35,38),(33.75,16),(31,41,15,39)),
-    'Северный проход': exchange_passage((68,41),(65.5,20),(61.5,73,19,42)),
+passage_specs = {
+    'Море A–B': ((35,38),(33.75,16),(31,41,15,39)),
+    'Северный проход': ((68,41),(65.5,20),(61.5,73,19,42)),
 }
+passages = {name:exchange_passage(*spec) for name,spec in passage_specs.items()}
 estuaries = {
     'A-В': (31.375,24.125),
     'B-З': (38.875,24.625),

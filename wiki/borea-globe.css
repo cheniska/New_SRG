@@ -24,3 +24,5 @@
 .swatch-line::before,.swatch-dash::before,.swatch-dotted::before{background:none;width:18px;height:0;border:0;border-top:var(--weight,2px) solid var(--swatch);border-radius:0}
 .swatch-dash::before{border-top-style:dashed}
 .swatch-dotted::before{border-top-style:dotted}
+
+#atmosphere[aria-pressed="true"]{background:#386583;border-color:#94bed5;color:#fff}
