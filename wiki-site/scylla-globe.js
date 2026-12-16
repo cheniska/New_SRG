@@ -186,7 +186,7 @@ function prepareSociety(){
  }
  WATER={labels,main:terrain.water.main};
 // Candidate sites, ranked within each geological region. A shore site requires nearby sea and positive elevation.
-function choose(c,type){let best=-Infinity,p=null;for(let d=-1;d<=1.001;d+=.10)for(let e=-1;e<=1.001;e+=.10){let lo=wrap(c[0]+d*c[2]),la=c[1]+e*c[3],z=at(lo,la),k=index(lo,la);let near=Infinity;for(let dx of [-1,0,1])for(let dy of [-1,0,1]){if(!dx&&!dy)continue;let v=at(lo+dx*1.3/Math.max(.35,Math.cos(la*R)),la+dy*1.3);if((v>=0)!==(z>=0))near=1}
+function choose(c,type){let best=-Infinity,p=null;for(let d=-1;d<=1.001;d+=.10)for(let e=-1;e<=1.001;e+=.10){let lo=wrap(c[0]+d*c[2]),la=c[1]+e*c[3],z=censusHeight(lo,la),k=index(lo,la);let near=Infinity;for(let dx of [-1,0,1])for(let dy of [-1,0,1]){if(!dx&&!dy)continue;let v=censusHeight(lo+dx*1.3/Math.max(.35,Math.cos(la*R)),la+dy*1.3);if((v>=0)!==(z>=0))near=1}
 if(type==='coast'&&!(z>2&&z<280&&near<2))continue;if(type==='inland'&&!(z>80&&z<1000&&near===Infinity))continue;if(type==='under'&&!(z<-12&&z>-170))continue;
 let score=TF[k]*.07-Math.abs(z-(type==='inland'?260:type==='under'?-45:45))/220-Math.hypot(d,e)*.38+NF[k]*.2;if(score>best){best=score;p=[lo,la,c[4],type]}}return p}
 for(const c of centers){for(let type of ['coast','inland','under']){let p=choose(c,type);if(p)cities.push(p)}}
@@ -303,9 +303,9 @@ function settlementNetwork(){
  for(let j=0;j<H;j+=stride){let la=90-(j+.5)*180/H;
  for(let i=0;i<W;i+=stride){let k=j*W+i,z=Z[k],lo=-180+(i+.5)*360/W,r=REG[k],g=RF[k];
  if(z>1600||z< -200&&POP[k]<=0)continue;
- let hy=HY.index(lo,la),slope=Math.max(Math.abs(at(lo+.6,la)-z),Math.abs(at(lo,la+.6)-z));
+ let hy=HY.index(lo,la),slope=Math.max(Math.abs(censusHeight(lo+.6,la)-z),Math.abs(censusHeight(lo,la+.6)-z));
  let shore=0,landAround=0,shallow=0,water=0;
- for(let dy of [-1,0,1])for(let dx of [-1,0,1]){if(!dx&&!dy)continue;let v=at(lo+dx*.9/Math.max(.4,Math.cos(la*R)),la+dy*.9);if(v>=0)landAround++;else{water++;if(v>=-200)shallow++;}}
+ for(let dy of [-1,0,1])for(let dx of [-1,0,1]){if(!dx&&!dy)continue;let v=censusHeight(lo+dx*.9/Math.max(.4,Math.cos(la*R)),la+dy*.9);if(v>=0)landAround++;else{water++;if(v>=-200)shallow++;}}
  shore=water>0&&landAround>0?1:0;
  candidates[r].push({lo,la,k,z,g,r,shore,landAround,shallow,slope,flow:HY.flow[hy],wet:HY.wet[hy],pop:POP[k],u:UF[k],df:DF[k],heat:HF[k]});
  }}
@@ -352,8 +352,6 @@ const plateOmega=plates.map((p,i)=>{
  const north=[-Math.sin(la)*Math.cos(lo),-Math.sin(la)*Math.sin(lo),Math.cos(la)];
  return scaledRotation(r,east,north,m[1],m[2],planet.tectonics.referenceSpinMmPerYear);
 });
-function tectonicModel(){
- const N=W*H,boundary=new Uint8Array(N),seis=new Float32Array(N),crust=new Uint8Array(N),hydro=new Float32Array(N),edges=[],pairs={};
  const centers3=plates.map(p=>sphere(p[0],p[1]));
  function classify(a,b,lo,la){
   const r=sphere(lo,la),axis=subtract(centers3[b],centers3[a]);
@@ -361,6 +359,55 @@ function tectonicModel(){
   const length=Math.max(1e-12,Math.hypot(...tangent));
   return boundaryRates(plateOmega[a],plateOmega[b],r,tangent.map(v=>v/length),planet.tectonics);
  }
+// Same spherical Voronoi boundaries and Euler rotations as G03.
+// Store displacement separately so the census keeps its reference grid.
+let deformation;
+function plateRelief(){
+ const w=1536,h=w/2,land=new Float32Array(w*h),sea=new Float32Array(w*h);
+ const bell=(d,width)=>Math.exp(-d*d/(width*width));
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const lo=(i+.5)*360/w-180,la=90-(j+.5)*180/h,r=sphere(lo,la),k=j*w+i;
+  let a=-1,b=-1,first=-2,second=-2;
+  for(let p=0;p<centers3.length;p++){
+   const score=dot(r,centers3[p]);
+   if(score>first){second=first;b=a;first=score;a=p}
+   else if(score>second){second=score;b=p}
+  }
+  const span=Math.sqrt(2-2*dot(centers3[a],centers3[b]));
+  const d=radiusKm*Math.asin(clamp((first-second)/span,0,1));
+  if(d>520)continue;
+  const q=classify(a,b,lo,la);
+  const amplitude=clamp(q.speed/1.65,0,1)*(.88+.34*noise(r[0]*22,r[1]*22,r[2]*22));
+  if(q.type===2){
+   land[k]=amplitude*(860*bell(d,108)+255*bell(d-198,85)-156*bell(d-137,42));
+   sea[k]=amplitude*(-1390*bell(d,62)+345*bell(d-151,79));
+  }else if(q.type===1){
+   land[k]=amplitude*(275*bell(d-92,63)-365*bell(d,46));
+   sea[k]=amplitude*(735*bell(d,211)+472*bell(d-66,52)-364*bell(d,39));
+  }else if(q.type===3){
+   land[k]=-145*amplitude*bell(d,48);sea[k]=-210*amplitude*bell(d,60);
+  }
+ }
+ // Smooth junctions of three plates and wrap across the date line.
+ function sample(values){
+  const filtered=new Float32Array(w*h);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const k=j*w+i;
+   filtered[k]=(4*values[k]+values[j*w+(i+w-1)%w]+values[j*w+(i+1)%w]
+     +values[j?k-w:k]+values[j<h-1?k+w:k])/8;
+  }
+  return AtlasGeography.gridField(filtered,w,h);
+ }
+ const lift=sample(land),floor=sample(sea);
+ return (lo,la,z)=>{
+  if(z>0)return clamp(z+lift(lo,la)*Math.min(1,z/400),.01,3600);
+  if(z>=-200)return z;
+  return clamp(z+floor(lo,la)*Math.min(1,(-z-200)/1250),-planet.surface.oceanMaximumDepthM,-200.01);
+ };
+}
+function physicalHeight(lo,la){return deformation(lo,la,geography.height(lo,la))}
+function tectonicModel(){
+ const N=W*H,boundary=new Uint8Array(N),seis=new Float32Array(N),crust=new Uint8Array(N),hydro=new Float32Array(N),edges=[],pairs={};
  const areaByType=[0,0,0,0,0];let maxSpeed=0;
  for(let j=0;j<H;j++){let la=90-(j+.5)*180/H;
  for(let i=0;i<W;i++){let k=j*W+i,z=Z[k],lo=-180+(i+.5)*360/W,a=PF[k],b=-1,best=Infinity;
@@ -871,6 +918,7 @@ function startTerrain(){
  $('stats').textContent='Рассчитывается рельеф Сциллы…';
  function ready(model){
   terrain=model;
+  deformation=plateRelief();
   terrain.cell=AtlasGeography.surfaceCell(terrain.z,terrain.w,terrain.h);
   geography=AtlasGeography.create(planet,{heights:terrain.z,width:terrain.w,height:terrain.h});
   paint();
@@ -950,7 +998,9 @@ function drainage(d){
 
 function accessCsv(){let lines=['id;service_centre;trunk_anchor;access_status;local_km;trunk_km;mode'];for(let i=0;i<CENSUS.stats.count;i++){let k=CENSUS.cell[i],o=ACCESS.localOwner[k],g=CENSUS.env[i],hub=o>=0?ACCESS.localHubs[o]:null;lines.push('SC'+String(i+1).padStart(6,'0')+';'+(hub?hub.id:'')+';'+(hub?hub.trunk:'')+';'+['','within','long','unreachable','remote'][ACCESS.rowStatus[i]]+';'+(hub?ACCESS.localLength[k].toFixed(2):'')+';'+(hub?hub.trunkKm.toFixed(2):'')+';'+(g<2?'land_with_possible_shore_transfer':g===2?'marine_with_submerged_transfer':'marine'))}return lines.join('\n')}
 
-function at(lo,la){return geography.localRelief(lo,la,geography.height(lo,la))}function index(lo,la){return clamp(Math.floor((90-la)*H/180),0,H-1)*W+clamp(Math.floor((wrap(lo)+180)*W/360),0,W-1)}
+// Keep the published 3290 site ranking independent of later terrain refinements.
+function censusHeight(lo,la){return geography.localRelief(lo,la,geography.height(lo,la))}
+function at(lo,la){return geography.localRelief(lo,la,physicalHeight(lo,la))}function index(lo,la){return clamp(Math.floor((90-la)*H/180),0,H-1)*W+clamp(Math.floor((wrap(lo)+180)*W/360),0,W-1)}
 function distance(a,b,c,d){return Math.acos(clamp(Math.sin(b*R)*Math.sin(d*R)+Math.cos(b*R)*Math.cos(d*R)*Math.cos((a-c)*R),-1,1))/R}
 const pal={land:[142,153,100],shelf:[76,167,183],deep:[20,44,80],reef:[105,202,174],heat:[245,111,54],tass:[235,176,91],shel:[135,205,118],nir:[182,134,224]};
 function blend(a,b,t){return a.map((v,i)=>mix(v,b[i],clamp(t,0,1)))}
@@ -1218,11 +1268,14 @@ function fieldSampler(m,clouds,phase,globe){
  if(optical){
   opticalMoisture??=AtlasGeography.gridField(terrain.noiseField,terrain.w,terrain.h);
   opticalReef??=AtlasGeography.gridField(Uint8Array.from(terrain.zone,z=>Number(z===2)),terrain.w,terrain.h);
-  opticalElevation??=AtlasGeography.gridField(terrain.z,terrain.w,terrain.h);
+  if(!opticalElevation){
+   const reference=AtlasGeography.gridField(terrain.z,terrain.w,terrain.h);
+   opticalElevation=(x,y)=>deformation(x,y,reference(x,y));
+  }
   opticalTexture??=AtlasGeography.groundTexture(radiusKm);
  }
  return (lo,la,pixel,offset,depth,angularPixel)=>{
-  const ab=Math.abs(la),k=index(lo,la),z=geography.height(lo,la),wk=terrain.cell(lo,la,geography.baseHeight(lo,la));
+  const ab=Math.abs(la),k=index(lo,la),z=physicalHeight(lo,la),wk=terrain.cell(lo,la,geography.baseHeight(lo,la));
   const a=terrain.zone[wk],rawNoise=optical?opticalMoisture(lo,la):terrain.noiseField[wk],n=rawNoise*.24;
   let c=color(z);
   if(m==='development')c=z>=0?blend(color(z),[123,145,108],.5):z<-200?[18,36,58]:[[18,36,58],[198,200,202],[191,148,101],[76,174,147],[120,169,173],[34,72,103]][DF[k]];

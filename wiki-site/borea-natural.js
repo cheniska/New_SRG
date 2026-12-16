@@ -45,6 +45,8 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,r
  }
  const water=Uint8Array.from(isLand,v=>1-v),toLand=distance(isLand),toSea=distance(water),young=distance(raster(['mountain_belt'],true)),old=distance(raster(['old_mountain_belt'],true)),arc=distance(raster(['volcanic_arc'],true)),trench=distance(raster(['convergence'],true)),ridge=distance(raster(['ocean_rift'],true)),rift=distance(raster(['continental_rift'],true)),transform=distance(raster(['transform'],true)),massif=raster(['stable_massif']),low=raster(['lowland']);
  const massEdge=distance(Uint8Array.from(massif,v=>1-v)),lowEdge=distance(Uint8Array.from(low,v=>1-v));
+ // Profile widths in kilometres along the existing distance rasters.
+ const km=2*Math.PI*radiusKm/W, bell=(x,w)=>Math.exp(-(x*x)/(w*w));
  const extrema=tect.filter(f=>f.properties.category==='high_peak').map(f=>{const [lon,lat]=f.geometry.coordinates,i=Math.floor((lon+180)*W/360),j=Math.floor((90-lat)*H/180);return {lon:-180+(i+.5)*360/W,lat:90-(j+.5)*180/H,h:f.properties.height_m,i,j}});
  const oases=tect.filter(f=>f.properties.category==='geothermal'&&f.properties.kind==='oasis').map(f=>({lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
  const delta=(x,y)=>((x-y+540)%360)-180;
@@ -61,6 +63,13 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,r
    if(low[k])height=mix(height,95+260*macro[k]+100*detail[k],.82*smooth(0,10,lowEdge[k]/S));
    height-=210*Math.exp(-Math.pow(rift[k]/(3.2*S),2))*coast;
    height+=coast*(detail[k]-.5)*(160+850*youngInfluence+380*oldInfluence);
+   // Broken axial chains, a longitudinal trough and lower folded foothills.
+   const spine=young[k]*km,basin=rift[k]*km,wear=clamp(.24+1.12*detail[k]+.32*(macro[k]-.5));
+   const folds=bell(spine,79)*(1350*wear-420)-390*bell(spine-126,52)
+     +550*wear*bell(spine-203,63)+240*wear*bell(spine-322,82);
+   const shoulder=345*bell(basin-98,56)-500*bell(basin,51);
+   height+=coast*(low[k]?.23:1)*(folds+shoulder+310*(wear-.46)*bell(old[k]*km,213)
+     +630*(wear-.25)*bell(arc[k]*km,60));
    height=mix(50+110*detail[k],height,smooth(0,3.1,dc));
    // Rare high peaks sit on locally thickened, wide collision massifs; not solitary sea-level columns.
    for(const q of extrema){const dy=lat-q.lat,dx=delta(lon,q.lon)*metric;if(Math.abs(dy)>9||Math.abs(dx)>9)continue;const ds=dx*dx+dy*dy,plateau=Math.exp(-ds/10.9),summit=Math.exp(-ds/.51);height+=plateau*.9*Math.max(0,5200-height);height+=summit*Math.max(0,q.h-height);}
@@ -73,6 +82,11 @@ function create({W,H,isLand,isNorth,scores,lats,tect,surface,xy,phases,weights,r
    if(isNorth[k])depth=mix(depth,-(85+1300*smooth(0,30,dc)+400*macro[k]),.87);
    depth+=1750*Math.exp(-Math.pow(ridge[k]/(9*S),1.6))*shelf;
    depth=mix(depth,-(6800+1450*macro[k]),trenchFactor*smooth(1.5,5.0,dc));
+   const axis=ridge[k]*km,front=trench[k]*km,breaks=bell(transform[k]*km,53);
+   const spreading=790*bell(axis-74,64)-490*bell(axis,38)+235*bell(axis-174,78);
+   const bending=450*bell(front-164,80)-620*bell(front,53);
+   depth+=shelf*(1-.82*breaks)*spreading*(.55+.75*detail[k])
+     +smooth(2,7,dc)*bending*(.69+.51*macro[k]);
    dat[k]=clamp(depth,-8500,-30);
   }
   if(isLand[k]){

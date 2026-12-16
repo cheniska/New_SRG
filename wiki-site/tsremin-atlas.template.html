@@ -1280,6 +1280,54 @@ byId('settlementTier').addEventListener('change',()=>{
   changeLayer('settlements');
 });
 
+// Inherited uplands and incised streams on the equal-area source grid.
+function erodeBelts(dem){
+  const {width:w,height:h}=model, km=planet.radiusKm*Math.PI/180;
+  const belt=new Float32Array(w*h),fault=new Float32Array(w*h),river=new Float32Array(w*h);
+  const latitude=y=>Math.asin(Math.max(-1,Math.min(1,y/25-1)))*180/Math.PI;
+  function trace(out,[x,y],[a,b],width,weight=1){
+    const from=latitude(y),to=latitude(b),pad=3*width/km;
+    const row=lat=>h*(1+Math.sin(Math.max(-90,Math.min(90,lat))*Math.PI/180))/2;
+    for(let j=Math.max(0,Math.floor(row(Math.min(from,to)-pad)));j<Math.min(h,Math.ceil(row(Math.max(from,to)+pad)));j++){
+      const lat=latitude((j+.5)*50/h),sx=3.6*km*Math.max(.01,Math.cos(lat*Math.PI/180));
+      const dx=(a-x)*sx,dy=(to-from)*km,py=(lat-from)*km,p=3*width/sx;
+      for(let i=Math.floor((Math.min(x,a)-p)*w/100);i<Math.ceil((Math.max(x,a)+p)*w/100);i++){
+        const px=((i+.5)*100/w-x)*sx,t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy||1)));
+        const k=j*w+((i%w)+w)%w,r2=(px-dx*t)**2+(py-dy*t)**2;
+        out[k]=Math.max(out[k],weight*Math.exp(-r2/(width*width)));
+      }
+    }
+  }
+  for(const [lines,out,width] of [[model.ridges,belt,213],[model.structures,fault,87]])
+    for(const line of lines)for(let i=1;i<line.length;i++)trace(out,line[i-1],line[i],width);
+  for(const [x,y,a,b,flow,major] of model.streams)
+    trace(river,[x,y],[a,b],major?59:38,Math.min(1,.35+Math.sqrt(flow)/18));
+  for(let k=0;k<w*h;k++){
+    const z=dem.getInt16(2*k,true),f=fault[k],r=belt[k];
+    const uplift=315*r+112*4*r*(1-r)-158*f;
+    const incision=river[k]*Math.min(235,65+.15*z);
+    const next=z>0?Math.max(1,Math.min(2321,z+Math.min(1,z/250)*(uplift-incision)*(1-(z/2321)**4))):
+      Math.min(0,Math.max(-2000,z+Math.min(1,-z/260)*(68*r-42*f)));
+    dem.setInt16(2*k,Math.round(next),true);
+  }
+  // Propagate channel floors downstream, including confluences. Flat reaches
+  // are allowed at metre precision. Never cut through the coastline.
+  const cell=(x,y)=>2*(Math.floor(y*h/50)*w+Math.floor(x*w/100)%w);
+  const links=new Map(),queue=[];
+  for(const [x,y,a,b] of model.streams){
+    const from=cell(x,y),to=cell(a,b);
+    if(!links.has(from))links.set(from,[]);
+    links.get(from).push(to);queue.push(from);
+  }
+  for(let i=0;i<queue.length;i++){
+    const from=queue[i],level=dem.getInt16(from,true);
+    if(level<=0)continue;
+    for(const to of links.get(from)??[]){
+      if(dem.getInt16(to,true)<=level)continue;
+      dem.setInt16(to,level,true);queue.push(to);
+    }
+  }
+}
 async function start() {
   const packed=decodeBytes(byId('atlas-data').textContent.trim());
   const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -1325,6 +1373,7 @@ async function start() {
   for(const mouth of model.mouths)mouth.shore=planPoint(geography.coastPoint(...coastPoint(mouth.shore)));
   const metres=decodeBytes(model.surface);
   const heightData=new DataView(metres.buffer);
+  erodeBelts(heightData);
   elevationAt=AtlasGeography.equalAreaElevation(
     Int16Array.from({length:metres.byteLength/2},(_,i)=>heightData.getInt16(i*2,true)),
     model.width,model.height);
