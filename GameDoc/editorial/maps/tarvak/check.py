@@ -43,6 +43,7 @@ with sync_playwright() as pw:
  d=digest()
  pick('T03');pick('V01')
  assert d==digest()
+ if not p.is_visible('#number'):p.click('.atlas-filters summary')
  p.fill('#number','4640');p.press('#number','Enter');frame()
  assert '3572' in p.inner_text('#selection')
  p.click('#mode');p.check('#grid');frame()
@@ -63,6 +64,7 @@ with sync_playwright() as pw:
  p.wait_for_function("document.querySelector('#selection').innerText.includes('3572')")
  frame()
  assert p.evaluate('document.documentElement.scrollWidth<=390')
+ if not p.is_visible('#focus'):p.click('.atlas-filters summary')
  pick('Z02');p.click('#focus');frame()
  assert p.input_value('#extra')=='Z02'
  p.click('#fullscreen');p.wait_for_function('!!document.fullscreenElement');frame()

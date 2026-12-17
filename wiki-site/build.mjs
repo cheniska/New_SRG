@@ -89,5 +89,9 @@ fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.
 writeBorea3290(boreaMapDir, out, boreaData, AtlasPlanet.from(planetProfiles,'borea'));
 console.log('Built '+docs.length+' articles and index.');
 
-import {buildAtlas} from './atlas-build.mjs';
+import {buildAtlas,attachAtlasInterface} from './atlas-build.mjs';
 buildAtlas(path.join(atlasMaps,'tarvak'),AtlasPlanet.from(planetProfiles,'tarvak'),path.join(out,'tarvak-atlas.html'));
+for(const world of ['borea','scylla','tsremin','tarvak']){
+ const suffix=['borea','scylla'].includes(world)?'-globe.html':'-atlas.html';
+ attachAtlasInterface(path.join(out,world+suffix),world,path.join(input,'editorial','planetary_atlas_registry.md'));
+}

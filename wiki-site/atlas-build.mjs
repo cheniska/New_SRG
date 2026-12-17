@@ -25,3 +25,14 @@ export function buildAtlas(folder, profile, output) {
   });
   fs.writeFileSync(output,html);
 }
+
+// Embed the same interface in all generated pages, including offline copies.
+export function attachAtlasInterface(file,world,registry){
+ const source=fs.readFileSync(new URL('atlas-interface.js',import.meta.url),'utf8');
+ const entries=[...fs.readFileSync(registry,'utf8').matchAll(/^\| ([GCWESTHV]\d{2}) \| ([^|]+) \|/gm)];
+ const names=Object.fromEntries(entries.map(m=>[m[1],m[2].trim()]));
+ const script=source.replace('__WORLD_ID__',JSON.stringify(world)).replace('__COMMON_MAPS__',()=>JSON.stringify(names));
+ const html=fs.readFileSync(file,'utf8');
+ if(html.includes('function mountAtlas('))throw Error('Use original template for '+world);
+ fs.writeFileSync(file,html.replace(/<\/(body|html)>/i,tag=>'<script>\n'+script+'<\/script>\n'+tag));
+}
