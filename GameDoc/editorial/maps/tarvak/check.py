@@ -76,4 +76,29 @@ with sync_playwright() as pw:
  pick('S01');p.select_option('#tier','0');frame()
  assert p.input_value('#tier')=='0' 
  assert not errors,errors
- print('OK')
+ print('25 views and PNG sizes OK')
+ # A high-density viewport must actually render all device pixels.
+ p=b.new_page(viewport=dict(width=390,height=844),device_scale_factor=3)
+ p.on('pageerror',lambda e: errors.append(str(e)))
+ p.goto(url)
+ p.wait_for_function("document.querySelector('main').dataset.interface==='shared'",timeout=45000)
+ frame()
+ size=p.locator('#globe').evaluate('c=>[c.width,c.height,c.clientWidth,c.clientHeight]')
+ assert size[:2]==[3*n for n in size[2:]],size
+ p.click('.atlas-filters summary');p.click('#belt');p.click('#maxZoom');frame()
+ assert '0.50' in p.inner_text('#coords')
+ d=digest()
+ pick('W01');water=digest()
+ assert d!=water
+ pick('W02');pick('W01')
+ assert digest()==water
+ pick('V01')
+ assert d==digest()
+ p.locator('#globe').click(position={'x':size[2]//2,'y':size[3]//2})
+ assert p.inner_text('#coords').split('·')[-1].strip() in p.inner_text('#selection'),p.inner_text('#selection')
+ with p.expect_download() as event:p.click('#downloadView')
+ with Image.open(event.value.path()) as im:
+  assert im.size==tuple(size[:2])
+  im.verify()
+ assert not errors,errors
+ print('DPR 3, repeated terrain and drainage, pointing and PNG OK',size)

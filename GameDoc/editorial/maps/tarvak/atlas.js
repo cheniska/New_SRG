@@ -129,18 +129,102 @@ const paths=edges.map(([a,b,,,mid])=>{
  return path;
 });
 
+// Fixed world coordinates, independent of the camera, tiles and output size.
+// Each octave wraps at ±180°. Its analytic derivative supplies hill shading.
+function hash(x,y){
+ let a=Math.imul(x,0x1f123bb5)^Math.imul(y,0x5f356495)^3290;
+ a=Math.imul(a^(a>>>16),0x7feb352d);
+ a=Math.imul(a^(a>>>15),0x846ca68b);
+ return ((a^(a>>>16))>>>0)/2147483648-1
+}
+function field(u,v,n,derivative=false){
+ const x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
+ const ix=mod(i,n*w),next=(ix+1)%(n*w);
+ const p=hash(ix,j),q=hash(next,j),s=hash(ix,j+1),t=hash(next,j+1);
+ const fx=a*a*(3-2*a),fy=b*b*(3-2*b),cross=p-q-s+t;
+ if(derivative)return .62*6*a*(1-a)*(q-p+fy*cross)+.78*6*b*(1-b)*(s-p+fx*cross);
+ return p+fx*(q-p)+fy*(s-p)+fx*fy*cross
+}
+function microSlope(u,v,pp){
+ // Domain warping breaks up the grid. Suppress unresolved frequencies.
+ const latitude=Math.sin(v*rad);
+ if(pp*latitude<1)return 0;
+ const x=u+.21*field(u,v,1),y=v+.19*field(u+17,v,1);
+ let sum=0;
+ for(let n=1,weight=.16;n<=16&&pp*latitude>n;n*=2,weight*=.78)
+  sum+=weight*clamp(pp*latitude/n-1)*field(x+y*.25,y-x*.25,n,true);
+ return sum*latitude
+}
+// Interpolate membership weights, never the numerical basin IDs.
+// Feather the winning boundary over approximately one output pixel.
+const basinColors=Array.from({length:251},(_,s)=>[(36+s%83),69+s%104,84+s%120]);
+function basinColor(u,v,pp){
+ const x=u-.5+.18*field(u,v,2),y=clamp(v-740.5+.18*field(u+23,v,2),0,55);
+ const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
+ const k=4*(j*w+mod(i,w)),l=k+4*(mod(i,w)==w-1?1-w:1),d=j==55?0:w*4;
+ const A=drain[k],B=drain[l],C=drain[k+d],E=drain[l+d];
+ const score=s=>(s===A?(1-a)*(1-b):0)+(s===B?a*(1-b):0)+(s===C?(1-a)*b:0)+(s===E?a*b:0);
+ let winner=A,runner=A,high=score(A),low=0;
+ for(const id of [B,C,E]){
+  if(id===winner||id===runner)continue;
+  const val=score(id);
+  if(val>high){runner=winner;low=high;winner=id;high=val}
+  else if(val>low){runner=id;low=val}
+ }
+ const f=.5*clamp(1-(high-low)*Math.max(3,pp)*.7);
+ const c=basinColors[winner],e=basinColors[runner];
+ return Math.round(c[0]+f*(e[0]-c[0]))*65536+Math.round(c[1]+f*(e[1]-c[1]))*256+Math.round(c[2]+f*(e[2]-c[2]))
+}
+// Preserve source, junction and outlet positions. Smooth only internal bends.
+function riverPaths(){
+ const down=new Map(D.channels),incoming=new Map();
+ for(const [,b] of D.channels)incoming.set(b,(incoming.get(b)||0)+1);
+ const result=[];
+ for(const [a] of D.channels){
+  if(incoming.get(a)===1)continue;
+  let k=a,x=a%w,y=740+Math.floor(a/w);
+  const pts=[[x,y]];
+  while(down.has(k)){
+   const next=down.get(k),dx=mod(next%w-k%w+w/2,w)-w/2,dy=Math.floor(next/w)-Math.floor(k/w);
+   for(let j=1;j<=6;j++){
+    const f=j/6,bend=.115*Math.sin(pi*f)*hash(k,3290)+.032*Math.sin(2*pi*f);
+    pts.push([x+dx*f+dy*bend,y+dy*f-dx*bend])
+   }
+   x+=dx;y+=dy;k=next;
+   if(incoming.get(k)!==1)break
+  }
+  // Smooth in unwrapped coordinates so a crossing of ±180° stays local.
+  let curve=pts;
+  for(let pass=0;pass<4;pass++){
+   curve=curve.map(([x,y],i)=>i===0||i===curve.length-1?[x,y]:[
+    (2*x+curve[i-1][0]+curve[i+1][0])/4,
+    (2*y+curve[i-1][1]+curve[i+1][1])/4
+   ])
+  }
+  result.push(curve.map(([x,y])=>ang(mod(x,w),y)));
+ }
+ return result
+}
+const rivers=riverPaths();
+let ratio=1;
+
 function draw(c=canvas,all=false,fast=false){
  if(!ready)return;
- const W=c.width,H=c.height,t=c.getContext('2d');
- const {project:P,r,plane,view,copies}=geometry(W,H,all),m=r*rad;
+ const dpr=all?1:ratio,W=c.width/dpr,H=c.height/dpr,t=c.getContext('2d');
+ const {project:P,r,plane,view,copies}=geometry(W,H,all),m=r*rad,pp=m*dpr;
  const scale=all?W/3072:1,op=id[0]==='V',night=id==='V04',infra=night||id==='V03',detail=m>1.8&&!all;
+ const withRelief=!fast&&pp>1&&(op||['G01','G02','G03','C03','W01','W02'].includes(id));
  const pal=colors(layers[id][3]||terrain);
  function pixel(lambda,phi,pix,off,z){
  let red,green,blue;
- const u=(lambda+180)/stepDeg,v=clamp((90-phi)/stepDeg,0,h-.001);
+ const u=mod((lambda+180)/stepDeg,w),v=clamp((90-phi)/stepDeg,0,h-.001);
  let X=u|0,Y=v|0,B=sample(base,u,v,0),alt=B*28-1200,fault=sample(base,u,v,1),cloud=sample(base,u,v,2)/255,wet=sample(water,u,v,0)/255,salt=sample(water,u,v,1)/255,ore=sample(water,u,v,2)/255,d=(h/2-v)*unit,ad=Math.abs(d),T=temp(d,alt),dr=((Y-740)*w+X)*4,food=wet*clamp(1.07-Math.abs(d-35)/430-Math.max(alt,0)/5400),den=id=='S02'?densityAt(u,v):0,j=0,p;
  let dx=sample(base,(u+1)%w,v,0)-B,dy=sample(base,u,v+1,0)-B;
  let shade=clamp(.98+(dy*.65+dx*.38)*.022,.52,1.33);
+ if(withRelief){
+  const slope=microSlope(u,v,pp);
+  shade*=clamp(1+slope*(.61+fault/340+Math.min(.4,Math.abs(dx+dy)*.03))*(1-.38*salt),.48,1.58)
+ }
  switch(id){
  case 'G01':j=d< -850?0:d< -300?1:d<300?2:alt>2100?5:salt>.51?4:3;break;
  case 'G02':p=altLUT[clamp(Math.round(alt+1200),0,7000)];break;
@@ -148,12 +232,12 @@ function draw(c=canvas,all=false,fast=false){
  case 'C01':p=tempLUT[clamp(Math.round(T*10+900),0,1600)];shade=1;break;
  case 'C02':j=Math.min(4,Math.floor(5*sample(fog,u,v,0)/255));break;
  case 'C03':j=d< -300?(alt>1000||cloud>.57?1:0):d>550?(salt>.45?3:2):d>260?4:wet>.5?6:5;break;
- case 'W01':if(dr>=0&&dr<drain.length){let s=drain[dr];p=(36+s%83)*65536+(69+s%104)*256+84+s%120}else j=2;break;
- case 'W02':j=drain[dr+2]?2:salt>.52?1:0;break;
+ case 'W01':shade=1+.38*(shade-1);if(dr>=0&&dr<drain.length){p=basinColor(u,v,pp)}else j=2;break;
+ case 'W02':shade=1+.55*(shade-1);j=salt>.52?1:0;break;
  case 'W03':case 'E02':j=Math.min(4,Math.floor(5*(id=='W03'?wet:food)));break;
  case 'E01':j=ore>.58?4:ore>.31?3:salt>.37?2:ad<310?1:0;break;
  case 'S02':j=AtlasScales.density.index(den);shade=1;break;
- case 'H02':j=region(X,Y);if(j==8)p=0x20323f;break;
+ case 'H02':j=region(u,v-.5);if(j==8)p=0x20323f;break;
  case 'Z01':j=food>.45?2:wet>.25?1:0;break;
  case 'Z02':j=ore>.3?2:d>900?1:0;break;
  default:p=ad<310?0x365353:d<0?0x152636:0x564738;
@@ -161,11 +245,7 @@ function draw(c=canvas,all=false,fast=false){
  if(op){
  let lit=clamp(.38+.65*Math.sin(d/R)+.24*Math.tanh(d/460),.045,1),haze=air?clamp((cloud-.51)*2.1)*(.18+.64*Math.exp(-ad/1550)):0;
  let mineral=clamp(salt+.21-alt/5800),cool=clamp((210-d)/820),oasis=wet*.7;
- let fine=1;
- if(!fast){
-  const pole=Math.sin(v*rad);
-  fine+=pole*(.042*Math.sin(u*rad*1340+Math.sin(v*.68)*3)*Math.sin(v*3.4+u*rad*176)+.025*Math.cos(u*rad*5378+Math.sin(v*5.2)*2)+.016*Math.sin(u*rad*15533+v*14+Math.cos(u*rad*2992+v*4)));
- }
+ const fine=fast||pp<2?1:1+.068*field(u,v,2)*clamp(pp/2-1)*Math.sin(v*rad);
  let k=lit*shade*(.91+.16*cloud)*(night?.58:1)*fine;
  red=(131+119*mineral-69*cool-82*oasis)*k;green=(92+147*mineral+5*cool+12*oasis)*k;blue=(69+145*mineral+76*cool-26*oasis)*k;
  if(air){let rim=(1-z)**3;red+=(255*lit-red)*haze+rim*52;green+=(244*lit-green)*haze+rim*92;blue+=(236*lit-blue)*haze+rim*135}
@@ -195,8 +275,8 @@ function draw(c=canvas,all=false,fast=false){
   stroke(grid,'#ddf5ff52',.8*scale);
   stroke([[[-180,0],[-90,0],[0,0],[90,0],[180,0]]],'#fff4c890',scale);
  }
- if(id=='W01'||detail&&['H02','G01'].includes(id))for(let [a,b] of D.channels)line([a,b].map(k=>[k%w,740+(k/w|0)]),'#69eaff',Math.max(.7,scale));
- if(id=='W02'||detail&&['H02','G01'].includes(id))for(let pt of ponds)dot(P(...pt),Math.max(1,m*.24),'#61e3ef');
+ if(id=='W01'||detail&&['H02','G01'].includes(id))stroke(rivers,'#69eaff',Math.max(.8,scale,Math.min(1.7,m*.09)));
+ if(id=='W02'||detail&&['H02','G01'].includes(id))for(let pt of ponds)dot(P(...pt),Math.max(1,Math.min(3,m*.24)),'#61e3ef');
  if(id=='H01')D.history.forEach((k,i)=>{let [x,y]=sites[k];if(i%3==0)line([[x,y],[x+8,y-28],[x+38,y-65]],'#e38658',2,true);dot(P(x,y),3*scale,'#ffdf8a')});
  if(roads||infra||['C03','T01','T02','T03','Z01','Z02'].includes(id)){
   const batches=new Map(), storm=id==='T03'&&$('storm').checked;
@@ -254,15 +334,28 @@ if(selected>=0&&!all){let p=P(...sites[selected].slice(0,2));if(p){t.setLineDash
  t.restore();
  }
  t.save();
- AtlasGeography.renderFrame(t,view,{sample:pixel,preview:fast,overlay});
+ AtlasGeography.renderFrame(t,view,{ratio:dpr,sample:pixel,preview:fast,overlay});
  // Keep the stage background in screenshots and exported viewpoints.
  t.globalCompositeOperation='destination-over';
- t.fillStyle='#070e16';t.fillRect(0,0,W,H);t.restore();
- if(!all)$('coords').textContent=(plane?'Развёртка':'Глобус')+'   ·   '+(R/r).toFixed(2)+' км/пикс   ·   '+(lon*180/pi).toFixed(1)+'°   ·   '+Math.round(lat*R)+' км';
+ t.fillStyle='#070e16';t.fillRect(0,0,c.width,c.height);t.restore();
+ if(!all)$('coords').textContent=(plane?'Развёртка':'Глобус')+'   ·   '+(R/(r*dpr)).toFixed(2)+' км/пикс   ·   '+(lon*180/pi).toFixed(1)+'°   ·   '+Math.round(lat*R)+' км';
 }
-function request(fast=false){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>draw(canvas,false,fast))}
-function resize(){canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;limit();request()}
-function limit(){lon=mod(lon+pi,2*pi)-pi;lat=clamp(lat,-pi/2,pi/2);zoom=Math.max(1,Math.min(zoom,AtlasGeography.zoomLimit(R,baseRadius(canvas.width,canvas.height),1,D.scale)))}
+let refine;
+function request(fast=false){
+ cancelAnimationFrame(frame);clearTimeout(refine);
+ frame=requestAnimationFrame(()=>draw(canvas,false,fast));
+ if(fast)refine=setTimeout(()=>request(),140)
+}
+function resize(){
+ const W=canvas.clientWidth,H=canvas.clientHeight;
+ if(!W||!H)return;
+ // Limit transient ImageData memory on large fullscreen displays.
+ ratio=Math.min(window.devicePixelRatio||1,Math.sqrt(10000000/(W*H)));
+ const width=Math.round(W*ratio),height=Math.round(H*ratio);
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+ limit();request()
+}
+function limit(){lon=mod(lon+pi,2*pi)-pi;lat=clamp(lat,-pi/2,pi/2);zoom=Math.max(1,Math.min(zoom,AtlasGeography.zoomLimit(R,baseRadius(canvas.width/ratio,canvas.height/ratio),ratio,D.scale)))}
 function go(x,y,k){lon=(x+.5)*rad-pi;lat=pi/2-(y+.5)*rad;zoom=k;limit();request()}
 function show(i,move=false){
  let [x,y,n,g,role,hub]=sites[i],edge=parent.get(i);selected=i;
@@ -302,15 +395,15 @@ $('zoomIn').onclick=()=>magnify(1.7);$('zoomOut').onclick=()=>magnify(1/1.7);
 canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.002))};
 const fingers=new Map(),span=()=>{let [a,b]=fingers.values();return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))};
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.offsetX,e.offsetY]);if(fingers.size>1){drag=null;return}drag=[e.offsetX,e.offsetY,lon,lat]};
-canvas.onpointermove=e=>{if(fingers.size>1){let old=span();fingers.set(e.pointerId,[e.offsetX,e.offsetY]);zoom*=span()/old;limit();request(true);return}if(!drag)return;let r=geometry(canvas.width,canvas.height,false).r;lon=drag[2]-(e.offsetX-drag[0])/r/(flat?1:Math.max(.16,Math.cos(lat)));lat=drag[3]+(e.offsetY-drag[1])/r;limit();request(true)};
+canvas.onpointermove=e=>{if(fingers.size>1){let old=span();fingers.set(e.pointerId,[e.offsetX,e.offsetY]);zoom*=span()/old;limit();request(true);return}if(!drag)return;let r=geometry(canvas.width/ratio,canvas.height/ratio,false).r;lon=drag[2]-(e.offsetX-drag[0])/r/(flat?1:Math.max(.16,Math.cos(lat)));lat=drag[3]+(e.offsetY-drag[1])/r;limit();request(true)};
 canvas.onpointercancel=e=>{fingers.delete(e.pointerId);drag=null;request()};
 canvas.onpointerup=e=>{fingers.delete(e.pointerId);request();
  if(!drag)return;let X=e.offsetX,Y=e.offsetY,click=Math.hypot(X-drag[0],Y-drag[1])<6;drag=null;request();if(!click||!ready)return;
- let {project:P,reverse:Q}=geometry(canvas.width,canvas.height,false),p=Q(X,Y);if(!p)return;
+ let {project:P,reverse:Q}=geometry(canvas.width/ratio,canvas.height/ratio,false),p=Q(X,Y);if(!p)return;
  let best=14,idx=-1;sites.forEach(([a,b],k)=>{let pt=P(a,b);if(pt){let s=Math.hypot(pt[0]-X,pt[1]-Y);if(s<best){best=s;idx=k}}});
  let u=p[0]|0,v=p[1]|0,d=Math.round((h/2-p[1])*unit),A=Math.round(sample(base,...p.slice(0,2),0)*28-1200);
  if(idx>=0&&['S01','E03','T01','T02','T03','Z01','Z02','V03','V04'].includes(id))show(idx);
- else {selected=-1;let j=region(u,v);$('selection').innerHTML='<b>'+(j==8?(d<0?'Ночная сторона':'Дневная сторона'):regions[j][0])+'</b><br>λ '+(p[0]*360/w-180).toFixed(2)+'° · '+d+' км<br>'+A+' м · '+temp(d,A).toFixed(1)+' °C<br>Вода '+(sample(water,p[0],p[1],0)/255).toFixed(2)+' · '+densityAt(...p).toFixed(2)+' жит./км²'}
+ else {selected=-1;let j=region(p[0],p[1]-.5);$('selection').innerHTML='<b>'+(j==8?(d<0?'Ночная сторона':'Дневная сторона'):regions[j][0])+'</b><br>λ '+(p[0]*360/w-180).toFixed(2)+'° · '+d+' км<br>'+A+' м · '+temp(d,A).toFixed(1)+' °C<br>Вода '+(sample(water,p[0],p[1],0)/255).toFixed(2)+' · '+densityAt(...p).toFixed(2)+' жит./км²'}
 };
 regions.forEach(([name,n,count,k],i)=>{let b=document.createElement('button');b.textContent=name+' · '+n+' млн';b.onclick=()=>{choose('S01',false);show(k,true)};$('list').append(b)});
 function supplyNote(){
@@ -323,7 +416,7 @@ $('maxZoom').onclick=()=>magnify(1e6);
 $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
 new ResizeObserver(resize).observe($('stage'));
 canvas.onkeydown=e=>{
- let delta=60/geometry(canvas.width,canvas.height,false).r;
+ let delta=60/geometry(canvas.width/ratio,canvas.height/ratio,false).r;
  switch(e.key){
  case '+':case '=':magnify(1.7);break;
  case '-':magnify(1/1.7);break;
