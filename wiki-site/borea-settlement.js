@@ -122,11 +122,12 @@ globalThis.BoreaSettlement = (() => {
       function stroke(paths,color,width,dash=[]){
         AtlasGeography.strokeBatch(ctx,paths,view,{color,width:width*scale,dash:dash.map(d=>d*scale)},ratio);
       }
-      if (!map || filter === 'all' || filter === 'land') {
+      if (!map || filter === 'all' || filter === 'land' || filter === 'local') {
         for (const [kind, path] of Object.entries(landRoads)) {
+          if(map&&filter==='local'&&kind!=='local'&&kind!=='rural')continue;
           const [color, width, opacity] = roadStyles[kind];
           if (map) {
-            ctx.globalAlpha = opacity;
+            ctx.globalAlpha = filter==='local'?.9:opacity;
             stroke(path, color, width);
             ctx.globalAlpha = 1;
           }

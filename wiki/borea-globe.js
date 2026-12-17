@@ -6,6 +6,8 @@ const planet=AtlasPlanet.from(ATLAS_PLANETS,'borea');
 const stage=$('stage'), canvas=$('globe'), overlay=$('overlay'), ctxO=overlay.getContext('2d',{willReadFrequently:true});
 const layer=$('layer'), season=$('season'), grid=$('grid');
 const transportMode=$('transportMode'), densityMode=$('densityMode');
+transportMode.add(new Option('Местные дороги и сельские подъезды','local'),2);
+transportMode.addEventListener('change',()=>{const menu=$('atlasIndex');if(menu)menu.value=''});
 const riverContext=mode=>['geography','transport','cities'].includes(mode)||isPolitical(mode)||isHistorical(mode);
 let urbanFabric;
 const isSettlementMode=mode=>isOptical(mode)||['transport','cities','population','cover','agriculture','regions3290','economy'].includes(mode);
@@ -299,15 +301,18 @@ function getWorld(){
  return world;
 }
 
-let hubs,closed=false,queuedSupply=false;
+let returnCamera,hubs,closed=false,queuedSupply=false;
 const supplyNote=AtlasTools.panel({
  'Подвоз в северную деревню':()=>startSupply(false),
  'Ограничить подвоз':btn=>{btn.textContent=closed?'Ограничить подвоз':'Снять ограничение';startSupply(!closed)}
 });
 atlasIndex('geography relief tectonics climate precipitation cover catchments hydrology waterResources mineralResources agriculture economy cities population transport transport transport refugia regions3290 day day day night',(m,i)=>{
- if(i===16)return startSupply(false);
+ if(i===16){returnCamera??=[yaw,pitch,zoom];return startSupply(false)}
+ if(returnCamera){[yaw,pitch,zoom]=returnCamera;returnCamera=null}
+ closed=globalThis.supplyClosed=false;
+ supplyNote.previousElementSibling.textContent='Ограничить подвоз';
  layer.value=m;selectedSettlement=null;queuedSupply=false;
- if(i===14)transportMode.value='all';if(i===15)transportMode.value='land';
+ if(i===14)transportMode.value='all';if(i===15)transportMode.value='local';
  if(i===13)densityMode.value='total';
  textureFor()
 },()=>setZoom(1e6));
@@ -444,7 +449,7 @@ function textureFor(){
  const hydroStatus=hydro?getNatural().cryosphereStats(phase):null;
  const openWeight=optical||mode==='ice'?getNatural().cryosphereStats(optical&&overview?'summer':phase).open:0;
  frameSample=makeFrameSample(mode,phase);
- const routes={land:['trunkRoad','regionalRoad','localRoad','ruralRoad'],air:['airRoad'],sea:['seaRoad'],ice:['iceRoad']};
+ const routes={local:['localRoad','ruralRoad'],land:['trunkRoad','regionalRoad','localRoad','ruralRoad'],air:['airRoad'],sea:['seaRoad'],ice:['iceRoad']};
  const items=(optical&&atmosphere.enabled()&&mode!=='night'?[...legends[mode],['cloud','Облака']]:legends[mode]).filter(([key])=>(key!=='cloud'||atmosphere.enabled())&&!(overview&&(key==='seasonal'||key==='seaSeason'))&&
   (key!=='selectedRoad'||selectedSettlement?.city)&&
   (!transport||transportMode.value==='all'||['land','sea','north','small','selectedRoad'].includes(key)||routes[transportMode.value].includes(key)));
@@ -471,6 +476,7 @@ function textureFor(){
   cities:fmt(cities+rural)+' поселений · '+fmt(cities)+' городов · '+fmt(rural)+' посёлков и деревень',
   transport:({
    all:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
+   local:fmt(rural)+' сельских пунктов · местные дороги и подъезды',
    land:fmt(roads)+' межгородских связей · '+fmt(rural)+' поселений с сельскими подъездами',
    air:fmt(air)+' воздушных связей-кандидатов',
    sea:(overview?fmt(sea)+' сезонных записей одного межматерикового направления':

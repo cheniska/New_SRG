@@ -1094,7 +1094,7 @@ globalThis.AtlasGeography=(()=>{
       url.searchParams.set('atmosphere',override?'on':'off');
       if(location.protocol==='https:'||location.protocol==='http:')history.replaceState(null,'',url);
       sync();
-      changed();
+      if(!button.dataset.switching)changed();
     });
     sync();
     return {enabled,sync};
@@ -1163,12 +1163,19 @@ function atlasIndex(list,select,zoom){
  btn.type='button';btn.textContent='500 м/пикс.';btn.onclick=zoom;
  const options=list.split(' '),layer=document.getElementById('layer');
  layer.addEventListener('change',()=>{naturalView=false;menu.value=''},true);
+ document.getElementById('variant')?.addEventListener('change',()=>{menu.value=''},true);
+ document.getElementById('atmosphere')?.addEventListener('click',event=>{
+  if(!event.currentTarget.dataset.switching&&menu.value.startsWith('V'))menu.value='';
+ });
  menu.onchange=()=>{
   const i=menu.selectedIndex-1;if(i<0)return;
   naturalView=i===19||i===20;
   if(i>=19){
    const atm=document.getElementById('atmosphere');
-   if((atm.getAttribute('aria-pressed')==='true')!==(i===19))atm.click()
+   if((atm.getAttribute('aria-pressed')==='true')!==(i===19)){
+    atm.dataset.switching='1';
+    try{atm.click()}finally{delete atm.dataset.switching}
+   }
    document.getElementById('grid').checked=false;
   }
   select(options[i],i);menu.selectedIndex=i+1;

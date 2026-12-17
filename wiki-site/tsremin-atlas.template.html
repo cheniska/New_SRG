@@ -131,7 +131,7 @@ const waterColors={land:'#eee9da',ocean:'#d4e6ed',lake:'#8dbacb',major:'#2b7291'
   basin:'#877443',passage:'#555076',mouth:'#216988',depth:'#285d83'};
 const referenceRiverLayers=new Set(['geography','regions','history','trunk','settlements']);
 const opticalKeys = new Set(['day','night']);
-const vectorBaseKeys = new Set(['geography','history','trunk']);
+const vectorBaseKeys = new Set(['geography','history','trunk','economy']);
 
 const opticalLegend = {
   land:['#826084','Природная суша'],
@@ -158,7 +158,8 @@ const layers = {
   basinWater: ['Бытовой водоспрос по бассейнам', 'Бытовая подача, мм в пересчёте на площадь водосбора за местный год. Расчёт при 120 л на жителя за 24 часа. Нажмите на бассейн, чтобы увидеть население, межень и сценарий 72 часов без подачи.', [...censusScales.basinWater,[unmappedLand,'Суша без назначенного водосбора'],['#223c4a','Море']]],
   history: ['Исторические очаги', '', []],
   food: ['Пригодность для производства пищи', 'Основное сырьё рациона дают гидрофиты мелководий. На суше показаны возможные площадки выращивания культур и районы раннего одомашнивания у горячих полей. Метки обозначают рабочие центры переработки. Урожайность и границы действующих хозяйств открыты.', [...foodClasses,coverUse.urban,resourceSymbols.food]],
-  resources: ['Ресурсы и хозяйственные узлы', 'Рабочая схема. Низины отмечают районы, подходящие для проверки осадочных пород. Геотермальные выходы и центры переработки показаны как кандидаты.', [['#ddc69b','Осадочные низины-кандидаты'],['#e7dfc9','Прочая суша'],...Object.values(resourceSymbols),['#223c4a','Море']]],
+  resources: ['Ресурсные районы','Осадочные низины и геотермальные выходы обозначают районы поиска сырья. Запасы и добыча не оценены.',[['#ddc69b','Осадочные низины-кандидаты'],['#e7dfc9','Прочая суша'],resourceSymbols.heat,['#223c4a','Море']]],
+  economy: ['Хозяйственные узлы · 3290','Модель размещения предприятий и перевалочных центров. Линии показывают доступные магистрали. Выберите узел для описания его специализации.',[resourceSymbols.materials,resourceSymbols.food,resourceSymbols.exchange,['#92704d','Сухопутная магистраль','line'],['#257b9b','Морское плечо','line']]],
 };
 
 const palettes = {
@@ -183,7 +184,7 @@ const format = new Intl.NumberFormat('ru-RU');
 const layerGroups = {
   'Физическая география': ['geography', 'relief', 'tectonic'],
   'Климат и гидрография': ['temperature', 'rain', 'cover', 'hydrology'],
-  'Ресурсы и хозяйство': ['resources', 'food', 'basinWater'],
+  'Ресурсы и хозяйство': ['resources', 'food', 'economy', 'basinWater'],
   'Расселение': ['settlements'],
   'Транспорт': ['trunk'],
   'История и регионы': ['history', 'regions'],
@@ -322,7 +323,7 @@ function mapSampler(key){
     const land=rgb(geographyColors.land),ocean=rgb(geographyColors.ocean);
     return (lon,lat,pixel,offset)=>{
       const dry=isLandGeo(lon,lat),color=dry?land:ocean;
-      const urbanTint=dry&&key==='trunk'&&!data.lakeClasses[sourceIndex(lon,lat)]
+      const urbanTint=dry&&(key==='trunk'||key==='economy')&&!data.lakeClasses[sourceIndex(lon,lat)]
         ?urban(lon,lat,elevationAt)*.63:0;
       const material=[119,98,84];
       for(let i=0;i<3;i++)pixel[offset+i]=color[i]+(material[i]-color[i])*urbanTint;
@@ -742,6 +743,13 @@ function drawLayer(ctx, project, showSelection, coast, camera, ratio) {
   }
   if (view.layer==='resources') {
     for (const field of model.fields) mark(field.x,field.y,resourceSymbols.heat[0],'diamond',4.5);
+  }
+  if(view.layer==='economy'){
+    for(const route of model.trunkRoutes.roads)road(route,'#92704d',1.25);
+    for(const route of model.trunkRoutes.crossings){
+      for(const leg of route.approaches)road(leg,'#92704d',1.25);
+      line(route.points,'#257b9b',1.4,[5,3]);
+    }
     for (const site of model.resources.anchors) {
       mark(site.x,site.y,resourceSymbols[site.kind][0],'circle',4);
       tag(site.id,site.x,site.y);
@@ -925,7 +933,7 @@ function setPoint(x,y) {
     view.layer==='settlements'?visibleSettlements():
     view.layer==='trunk'?trunkSites:
     view.layer==='history'?historicalSlice().sites:
-    view.layer==='resources'?[...model.fields,...model.resources.anchors]:
+    view.layer==='resources'?model.fields:view.layer==='economy'?model.resources.anchors:
     view.layer==='food'?model.resources.anchors.filter(site=>site.kind==='food'):
     [];
   const [px,py]=projected(x,y);
@@ -973,7 +981,7 @@ function setPoint(x,y) {
     note+=sea.map(route=>route.passage+' до '+other(route)+' · '+km(route.km)+
       ' по морю и '+km(route.approaches.reduce((sum,leg)=>sum+leg.km,0))+
       ' по суше. Минимальная глубина ячейки на морском плече '+route.minCellDepth+' м.').join(' ');
-  } else if (p && view.layer==='resources') {
+  } else if (p && ['resources','economy'].includes(view.layer)) {
     title=p.id?p.id+' · '+p.name:p.name;
     note=p.description||'Предполагаемый геотермальный выход. Район-кандидат для проверки биогенного металлического сырья.';
   } else if (view.layer==='temperature') {
@@ -1062,7 +1070,7 @@ function setPoint(x,y) {
   byId('selection').hidden=false;
   draw();
 }
-let supplyFocus=false,outage=false;
+let supplyFocus=false,outage=false,returnCamera;
 const supplyNote=AtlasTools.panel({
  'Подвоз через C5':()=>exampleFocus(false),
  'Закрыть перегрузку':btn=>{btn.textContent=outage?'Закрыть перегрузку':'Открыть перегрузку';exampleFocus(!outage)}
@@ -1102,6 +1110,7 @@ function changeLayer(key) {
   byId('stats').textContent=shown
     ? format.format(shown.length)+' поселений · '+format.format(byId('settlementTier').value==='all'
       ?totalPopulation:shown.reduce((sum,site)=>sum+site.population,0))+' жителей'
+    : key==='economy'?name+' · '+model.resources.anchors.length+' узлов'
     : key==='trunk'?trunkSites.length+' узлов · '+model.trunkRoutes.roads.length+
       ' сухопутные связи · '+model.trunkRoutes.crossings.length+' морских плеча'
     : key==='basinWater'?'Водосборов в модели: '+format.format(model.basinWater.basins.length-1)
@@ -1462,8 +1471,14 @@ async function start() {
     const site=model.smallSettlements.find(item=>item.id===model.supplyExample.site);
     setPoint(site.x,site.y);
   }
-  atlasIndex('geography relief tectonic temperature rain cover hydrology hydrology basinWater resources food resources settlements settlements trunk settlements settlements history regions day day day night',(m,i)=>{
-   if(i===16)return exampleFocus(false);
+  atlasIndex('geography relief tectonic temperature rain cover hydrology hydrology basinWater resources food economy settlements settlements trunk settlements settlements history regions day day day night',(m,i)=>{
+   if(i===16){
+    returnCamera??=[view.longitude,view.latitude,view.zoom];
+    showDensity.checked=false;
+    return exampleFocus(false);
+   }
+   if(returnCamera){[view.longitude,view.latitude,view.zoom]=returnCamera;returnCamera=null}
+   outage=false;supplyNote.previousElementSibling.textContent='Закрыть перегрузку';
    view.selection=null;byId('selection').hidden=true;supplyFocus=false;supplyNote.textContent='';
    showBasins.checked=i===6;showRoads.checked=i===15;showDensity.checked=i===13;
    byId('settlementTier').value='all';rings.checked=i===19;
