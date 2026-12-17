@@ -89,10 +89,5 @@ fs.writeFileSync(path.join(out,'borea-data.js'),'globalThis.BOREA_DATA = '+JSON.
 writeBorea3290(boreaMapDir, out, boreaData, AtlasPlanet.from(planetProfiles,'borea'));
 console.log('Built '+docs.length+' articles and index.');
 
-import {gunzipSync} from 'node:zlib';
-const tarvakFile=name=>fs.readFileSync(path.join(atlasMaps,'tarvak',name));
-const tarvakModel=gunzipSync(tarvakFile('model.json.gz')).toString();
-if(JSON.parse(tarvakModel).R!==AtlasPlanet.from(planetProfiles,'tarvak').radiusKm)throw Error('Rebuild Tarvak');
-fs.writeFileSync(path.join(out,'tarvak-atlas.html'),tarvakFile('atlas.html').toString()
-  .replace('__SCALES__',()=>fs.readFileSync('atlas-scales.js','utf8'))
-  .replace('__MODEL__',()=>tarvakModel));
+import {buildAtlas} from './atlas-build.mjs';
+buildAtlas(path.join(atlasMaps,'tarvak'),AtlasPlanet.from(planetProfiles,'tarvak'),path.join(out,'tarvak-atlas.html'));

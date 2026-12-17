@@ -1,0 +1,40 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Атлас __WORLD__ · New SRG</title>
+<style>__CSS__
+[hidden]{display:none!important}.controls label{min-width:0}.controls label:first-child{flex-grow:2}
+#globe{touch-action:none;cursor:grab}summary{color:#eec991;cursor:pointer;margin:8px 0}
+details{line-height:1.55;color:#bbcfdb}#list button{margin:3px}button{padding:5px 10px}
+#coords{pointer-events:none}.map-tools button{padding:0}.controls button{font-size:12px}
+@media(max-width:600px){.controls label:first-child{flex-basis:100%}.controls label.grid-toggle{flex:0 1 auto}.hint{display:none}.texture-action button{padding:5px}}
+</style>
+<main class="atlas">
+<header class="heading"><div><span class="eyebrow">NEW SRG / ПЛАНЕТОЛОГИЯ / __YEAR__</span><h1>__NAME__</h1></div><span class="badge">Рабочий атлас</span></header>
+<p class="intro">__INTRO__</p>
+<div class="controls">
+<label>Общие карты<select id="layer" disabled></select></label>
+<label>__PEOPLE__<select id="extra" disabled></select></label>
+<label class="grid-toggle"><input id="grid" type="checkbox">Сетка</label>
+<label class="grid-toggle" id="air"><input id="atmosphere" type="checkbox">Атмосфера</label>
+<button id="roads">Связи</button><button id="mode">Развёртка</button>
+</div>
+<div class="settlement-search">
+<button id="prev" aria-label="Предыдущая карта">←</button><button id="next" aria-label="Следующая карта">→</button>
+<button id="focus">К месту</button><button id="maxZoom">500 м/пикс</button>
+__SPECIFIC__
+</div>
+<div class="stage" id="stage">
+<canvas id="globe" tabindex="0" aria-label="Глобус. Стрелки вращают, плюс и минус меняют масштаб."></canvas>
+<div class="map-tools"><button id="zoomIn" title="Приблизить">+</button><button id="zoomOut" title="Отдалить">−</button><button id="reset" title="Обзор">◎</button><button id="fullscreen" title="На весь экран">⛶</button></div>
+<span id="coords" class="coord">Загрузка…</span><span class="hint">Перетащите для вращения · щипок / колёсико для масштаба</span>
+<div id="error" role="alert" hidden>Не удалось открыть данные атласа</div></div>
+<div class="readout"><div id="legend"></div><div class="map-note"><p id="stats" role="status"></p><p id="note"></p><p id="selection" role="status"></p></div></div>
+<div class="texture-action">
+<button id="downloadView">Скачать видимый участок PNG</button>
+<select style="width:auto" id="resolution" aria-label="Размер карты"><option>1536 × 768</option><option selected>3072 × 1536</option><option>6144 × 3072</option></select>
+<button id="downloadTexture">Скачать плоскую карту (PNG, 2:1)</button></div>
+__DETAILS__
+</main>
+<script>
+const commonMaps=__INDEX__;
+__SCRIPT__
+</script></html>
