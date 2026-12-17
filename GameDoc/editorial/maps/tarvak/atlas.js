@@ -1,5 +1,15 @@
 __SCALES__
-const D=__MODEL__, $=s=>document.getElementById(s),{R,w,sites,edges,regions}=D,h=w/2,unit=Math.PI*R/h,pi=Math.PI,rad=pi/h;
+async function openAtlas(){
+ const embedded=__MODEL__;
+ const modelUrl=document.querySelector('[data-model]').dataset.model;
+ async function readModel(){
+  const response=await fetch(modelUrl);
+  if(!response.ok||!response.body)throw Error('Atlas model HTTP '+response.status);
+  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ }
+const D=embedded??await readModel(), $=s=>document.getElementById(s),{R,w,sites,edges,regions}=D,h=w/2,unit=Math.PI*R/h,pi=Math.PI,rad=pi/h;
+const degrees=180/pi, stepDeg=360/w;
+const ang=(x,y)=>[(x+.5)*stepDeg-180,90-(y+.5)*stepDeg];
 const groups=['Физическая география','Климат и гидрография','Ресурсы и хозяйство','Расселение','Транспорт','История и регионы','Оптические виды'];
 const regionColors='57b4a1 d99c66 849ccc bf829b 9fbc67 d9c26e ee784a b18cda f2b872';
 const terrain='17283d 7096a5 748f69 ccbc96 f4e7ce 946f58', grade='273342 526486 3a9c9b 8bcc8c f5da84',heat='243361 4b92be 9cd5d5 f5df9e eb904d b64331',city='d2e7dc 66d8cf ffc075 ff795d',tr='ffc16c 89d2da f58e65';
@@ -78,41 +88,57 @@ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b)),mod=(x,n)=>(x%n+n)%n,colors=s
 const parent=new Map(edges.filter(e=>!e[2]).map(e=>[e[0],e])),ponds=[];
 function region(X,Y){let d=(h/2-Y-.5)*unit;if(Math.abs(d)<310)return Math.floor(X/512);for(let k=0;k<2;k++)if(((X-[710,2210][k])/69)**2+((d-880)/455)**2<1)return k+6;return 8}
 function temp(d,H){return (d>0?28+9*Math.min(1,d/300)+21*(1-Math.exp(-d/1800)):28-8*Math.min(1,-d/270)-92*clamp((-d-270)/1200))-Math.max(0,H-450)*.002}
-function geometry(W,H,all){
- let plane=all||flat,l=all?0:lon,b=all?0:lat,cb=Math.cos(b),sb=Math.sin(b),r=all?W/(2*pi):(plane?Math.min(W/(2*pi),H/pi):Math.min(W,H)*.419)*zoom;
- function project(X,Y){
-  const u=(X+.5)*rad-pi-l,v=pi/2-(Y+.5)*rad;
-  if(plane)return [W/2+r*(mod(u+pi,2*pi)-pi),H/2-r*(v-b)];
-  let a=Math.cos(v),f=a*Math.cos(u),g=Math.sin(v);
-  return f*cb+g*sb<0?null:[W/2+r*a*Math.sin(u),H/2-r*(g*cb-f*sb)]
- }
- function reverse(X,Y){
-  let x=(X-W/2)/r,y=(H/2-Y)/r,q=1-x*x-y*y;
-  if(plane?(Math.abs(x)>pi||Math.abs(y+b)>pi/2):q<0)return null;
-  let z=plane?1:Math.sqrt(q),u=plane?x:Math.atan2(x,z*cb-y*sb),v=plane?y+b:Math.asin(clamp(y*cb+z*sb,-1,1));
-  return [mod((u+l+pi)/rad,w),clamp(h/2-v/rad,0,h-.001),z]
- }
- return {project,reverse,r,plane}
+function baseRadius(W,H,plane=flat){
+ return plane?Math.min(W/(2*pi),H/pi):Math.min(W,H)*.419;
 }
-const paths=edges.map(([a,b,k,len,mid])=>{
- let pts=[sites[a].slice(0,2),...mid,sites[b].slice(0,2)];
- let smooth=[pts[0]];
- for(let j=1;j<pts.length;j++){
-  let [x,y]=pts[j-1],[a,b]=pts[j];a=x+mod(a-x+w/2,w)-w/2;
-  for(let n=1;n<5;n++){let f=n/5,factor=.043*Math.sin(pi*f)*Math.cos(x*.85+y);smooth.push([x+(a-x)*f+(b-y)*factor,y+(b-y)*f-(a-x)*factor])}
-  smooth.push([a,b])
+function geometry(W,H,all){
+ const plane=all||flat, r=all?W/(2*pi):baseRadius(W,H,plane)*zoom;
+ let view, copies;
+ if(plane){
+  const span=2*pi*r, left=W/2-r*(pi+(all?0:lon)), top=H/2-r*(pi/2-(all?0:lat));
+  view=AtlasGeography.flat(left,top,span,span/2);
+  if(!all){
+   const lookup=view.lookup;
+   view.lookup=(x,y,out)=>Math.abs(x-W/2)>=span/2?null:lookup(left+mod(x-left,span),y,out);
+   copies=[-span,0,span].map(shift=>AtlasGeography.flat(left+shift,top,span,span/2));
+  }
+ }else view=AtlasGeography.globe(W/2,H/2,r,lon*degrees,lat*degrees);
+ function project(x,y){
+  const [px,py,depth]=view.project(...ang(x,y));
+  if(depth<0)return null;
+  return [plane&&!all?W/2+mod(px-W/2+pi*r,2*pi*r)-pi*r:px,py];
  }
- return smooth;
+ function reverse(x,y){
+  const p=view.lookup(x,y);
+  return p?[mod((p[0]+180)/stepDeg,w),clamp((90-p[1])/stepDeg,0,h-.001),p[2]]:null;
+ }
+ return {project,reverse,r,plane,view,copies:copies??[view]};
+}
+
+const paths=edges.map(([a,b,,,mid])=>{
+ const points=[sites[a].slice(0,2),...mid,sites[b].slice(0,2)];
+ const path=[ang(...points[0])];
+ for(let i=1;i<points.length;i++){
+  const [x,y]=points[i-1],[u,v]=points[i],dx=mod(u-x+w/2,w)-w/2,dy=v-y;
+  for(let n=1;n<5;n++){
+   const f=n/5,bend=.043*Math.sin(pi*f)*Math.cos(x*.85+y);
+   path.push(ang(x+dx*f+dy*bend,y+dy*f-dx*bend));
+  }
+  path.push(ang(u,v));
+ }
+ return path;
 });
+
 function draw(c=canvas,all=false,fast=false){
  if(!ready)return;
- const W=c.width,H=c.height,t=c.getContext('2d'),{project:P,reverse:Q,r,plane}=geometry(W,H,all),m=r*rad,scale=all?W/3072:1,op=id[0]=='V',night=id=='V04',infra=night||id=='V03',detail=m>1.8&&!all;
- const pal=colors(layers[id][3]||terrain),img=t.createImageData(W,H),pix=img.data,step=fast?3:1;
- const rgb=(p,f)=>[(p>>16)*f,(p>>8&255)*f,(p&255)*f];
- for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step){
- let pos=Q(x+.5,y+.5),red=7,green=14,blue=22;
- if(pos){
- let [u,v,z]=pos,X=u|0,Y=v|0,q=(Y*w+X)*4,B=sample(base,u,v,0),alt=B*28-1200,fault=sample(base,u,v,1),cloud=sample(base,u,v,2)/255,wet=sample(water,u,v,0)/255,salt=sample(water,u,v,1)/255,ore=sample(water,u,v,2)/255,d=(h/2-v)*unit,ad=Math.abs(d),T=temp(d,alt),dr=((Y-740)*w+X)*4,food=wet*clamp(1.07-Math.abs(d-35)/430-Math.max(alt,0)/5400),den=id=='S02'?densityAt(u,v):0,j=0,p;
+ const W=c.width,H=c.height,t=c.getContext('2d');
+ const {project:P,r,plane,view,copies}=geometry(W,H,all),m=r*rad;
+ const scale=all?W/3072:1,op=id[0]==='V',night=id==='V04',infra=night||id==='V03',detail=m>1.8&&!all;
+ const pal=colors(layers[id][3]||terrain);
+ function pixel(lambda,phi,pix,off,z){
+ let red,green,blue;
+ const u=(lambda+180)/stepDeg,v=clamp((90-phi)/stepDeg,0,h-.001);
+ let X=u|0,Y=v|0,B=sample(base,u,v,0),alt=B*28-1200,fault=sample(base,u,v,1),cloud=sample(base,u,v,2)/255,wet=sample(water,u,v,0)/255,salt=sample(water,u,v,1)/255,ore=sample(water,u,v,2)/255,d=(h/2-v)*unit,ad=Math.abs(d),T=temp(d,alt),dr=((Y-740)*w+X)*4,food=wet*clamp(1.07-Math.abs(d-35)/430-Math.max(alt,0)/5400),den=id=='S02'?densityAt(u,v):0,j=0,p;
  let dx=sample(base,(u+1)%w,v,0)-B,dy=sample(base,u,v+1,0)-B;
  let shade=clamp(.98+(dy*.65+dx*.38)*.022,.52,1.33);
  switch(id){
@@ -143,41 +169,60 @@ function draw(c=canvas,all=false,fast=false){
  let k=lit*shade*(.91+.16*cloud)*(night?.58:1)*fine;
  red=(131+119*mineral-69*cool-82*oasis)*k;green=(92+147*mineral+5*cool+12*oasis)*k;blue=(69+145*mineral+76*cool-26*oasis)*k;
  if(air){let rim=(1-z)**3;red+=(255*lit-red)*haze+rim*52;green+=(244*lit-green)*haze+rim*92;blue+=(236*lit-blue)*haze+rim*135}
- }else [red,green,blue]=rgb(p??pal[j],shade);
- }else if(op&&!plane&&air){let a=Math.exp(-Math.abs(Math.hypot(x-W/2,y-H/2)-r)/Math.max(2,r*.018));red+=a*36;green+=a*83;blue+=a*137}
- for(let a=y;a<Math.min(y+step,H);a++)for(let b=x;b<Math.min(x+step,W);b++){let off=(a*W+b)*4;pix[off]=red;pix[off+1]=green;pix[off+2]=blue;pix[off+3]=255}
+ }else{
+  const color=p??pal[j];
+  red=(color>>16)*shade;green=(color>>8&255)*shade;blue=(color&255)*shade;
  }
- t.putImageData(img,0,0);
- t.save();t.lineCap='round';t.lineJoin='round';
- if(!plane){t.beginPath();t.arc(W/2,H/2,r,0,2*pi);t.clip()}
+ pix[off]=red;pix[off+1]=green;pix[off+2]=blue;
+ }
+ function overlay(t){
+ if(op&&air&&!plane)AtlasGeography.air(t,view);
+ function stroke(lines,color,width,dash=[]){
+  for(const projection of copies)
+   AtlasGeography.strokeBatch(t,lines,projection,{color,width,dash});
+ }
  function line(points,color,width,dash=false){
- let prev;t.beginPath();for(let point of points){let q=P(...point);if(q&&prev&&Math.abs(q[0]-prev[0])<pi*r)t.lineTo(...q);else if(q)t.moveTo(...q);prev=q}
- t.strokeStyle=color;t.lineWidth=width;t.setLineDash(dash?[4*scale,5*scale]:[]);t.stroke()
+  stroke([points.map(p=>ang(...p))],color,width,dash?[4*scale,5*scale]:[]);
  }
+ t.save();t.lineCap='round';t.lineJoin='round';
+ if(!plane){t.beginPath();t.arc(W/2,H/2,r,0,2*pi);t.clip();}
+ else if(!all){t.beginPath();t.rect(W/2-pi*r,0,2*pi*r,H);t.clip();}
  function dot(pt,size,col){if(!pt)return;t.beginPath();t.arc(...pt,size,0,pi*2);t.fillStyle=col;t.fill()}
  if($('grid').checked){
- const step=r>5000?1:r>1400?5:15;
- const str=(start,end,f)=>Array.from({length:Math.ceil((end-start)/Math.min(step,2))+1},(_,i)=>f(start+i*Math.min(step,2)));
- for(let l=-180;l<180;l+=step)line(str(-90,90,b=>[(l+180)*w/360-.5,(90-b)*h/180-.5]),'#ddf5ff52',.8);
- for(let b=-90+step;b<90;b+=step)line(str(-180,180,l=>[(l+180)*w/360-.5,(90-b)*h/180-.5]),b?'#ddf5ff52':'#fff4c890',1);
+  const step=r>5000?1:r>1400?5:15,grid=[];
+  for(let l=-180;l<180;l+=step)grid.push([[l,-90],[l,90]]);
+  for(let b=-90+step;b<90;b+=step)if(b)grid.push([[-180,b],[-90,b],[0,b],[90,b],[180,b]]);
+  stroke(grid,'#ddf5ff52',.8*scale);
+  stroke([[[-180,0],[-90,0],[0,0],[90,0],[180,0]]],'#fff4c890',scale);
  }
  if(id=='W01'||detail&&['H02','G01'].includes(id))for(let [a,b] of D.channels)line([a,b].map(k=>[k%w,740+(k/w|0)]),'#69eaff',Math.max(.7,scale));
  if(id=='W02'||detail&&['H02','G01'].includes(id))for(let pt of ponds)dot(P(...pt),Math.max(1,m*.24),'#61e3ef');
  if(id=='H01')D.history.forEach((k,i)=>{let [x,y]=sites[k];if(i%3==0)line([[x,y],[x+8,y-28],[x+38,y-65]],'#e38658',2,true);dot(P(x,y),3*scale,'#ffdf8a')});
  if(roads||infra||['C03','T01','T02','T03','Z01','Z02'].includes(id)){
- for(let edgeIndex=0;edgeIndex<edges.length;edgeIndex++){
- let e=edges[edgeIndex];
- let [a,b,k,len,mid]=e,chosen=id=='T03'&&a==to&&b==from||a==selected&&k==0;
- if(id=='Z02'&&k!=2)continue;
- if(!k&&!chosen&&id!='T02'&&!roads&&!detail)continue;
- if(id=='T03'&&!chosen&&!k)continue;
- if(id=='T02'&&!k&&sites[a][3]==8)k=2;
- if((infra||id=='C03')&&(k==2||sites[a][3]==8))continue;
- let color=chosen?(id=='T03'&&$('storm').checked?'#ff7553':'#ffb75a'):night?k?'#f8ae6899':'#ffb97049':infra||id=='C03'?'#775644ac':id=='T03'?'#63747f77':k==1?'#ffc16c':k==2?'#f58e65':'#89d2daaa';
- let width=chosen?3:k?1.35:.65;
- if(night){if(k)line(paths[edgeIndex],'#ff942c28',3.3*scale);width=k?.86:.5}
- line(paths[edgeIndex],color,width*scale,k==2||id=='T03'&&chosen&&$('storm').checked)
- }}
+  const batches=new Map(), storm=id==='T03'&&$('storm').checked;
+  function addRoute(path,color,width,dash=false){
+   const key=[color,width,dash].join('|');
+   if(!batches.has(key))batches.set(key,{lines:[],color,width,dash});
+   batches.get(key).lines.push(path);
+  }
+  edges.forEach(([a,b,kind],index)=>{
+   let k=kind;
+   const disrupted=id==='T03'&&a===to&&b===from,chosen=disrupted||a===selected&&k===0;
+   if(id==='Z02'&&k!==2)return;
+   if(!k&&!chosen&&id!=='T02'&&!roads&&!detail)return;
+   if(id==='T03'&&!chosen&&!k)return;
+   if(id==='T02'&&!k&&sites[a][3]===8)k=2;
+   if((infra||id==='C03')&&(k===2||sites[a][3]===8))return;
+   const color=chosen?(storm?'#ff7553':'#ffb75a'):night?k?'#f8ae6899':'#ffb97049':
+    infra||id==='C03'?'#775644ac':id==='T03'?'#63747f77':k===1?'#ffc16c':k===2?'#f58e65':'#89d2daaa';
+   const width=night?(k?.86:.5):chosen?3:k?1.35:.65;
+   if(night&&k)addRoute(paths[index],'#ff942c28',3.3);
+   addRoute(paths[index],color,width,k===2||disrupted&&storm);
+  });
+  const ordered=[...batches.values()].sort((a,b)=>
+   +(b.color==='#ff942c28')-+(a.color==='#ff942c28')||a.width-b.width);
+  for(const {lines,color,width,dash} of ordered)stroke(lines,color,width*scale,dash?[4*scale,5*scale]:[]);
+ }
  for(let i=0;i<sites.length;i++){
  let [x,y,n,g,role,hub]=sites[i],cls=n<1e4?0:n<1e5?1:n<1e6?2:3,pt=P(x,y);
  if(id=='S01'&&$('tier').value!='all'&&cls!=+$('tier').value)continue;
@@ -207,11 +252,17 @@ function draw(c=canvas,all=false,fast=false){
 }
 if(selected>=0&&!all){let p=P(...sites[selected].slice(0,2));if(p){t.setLineDash([]);t.strokeStyle='white';t.lineWidth=1.5;t.beginPath();t.arc(...p,9,0,2*pi);t.stroke()}}
  t.restore();
+ }
+ t.save();
+ AtlasGeography.renderFrame(t,view,{sample:pixel,preview:fast,overlay});
+ // Keep the stage background in screenshots and exported viewpoints.
+ t.globalCompositeOperation='destination-over';
+ t.fillStyle='#070e16';t.fillRect(0,0,W,H);t.restore();
  if(!all)$('coords').textContent=(plane?'Развёртка':'Глобус')+'   ·   '+(R/r).toFixed(2)+' км/пикс   ·   '+(lon*180/pi).toFixed(1)+'°   ·   '+Math.round(lat*R)+' км';
 }
 function request(fast=false){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>draw(canvas,false,fast))}
 function resize(){canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;limit();request()}
-function limit(){lon=mod(lon+pi,2*pi)-pi;lat=clamp(lat,-pi/2,pi/2);zoom=Math.max(1,Math.min(zoom,zoom*R/D.scale/geometry(canvas.width,canvas.height,false).r))}
+function limit(){lon=mod(lon+pi,2*pi)-pi;lat=clamp(lat,-pi/2,pi/2);zoom=Math.max(1,Math.min(zoom,AtlasGeography.zoomLimit(R,baseRadius(canvas.width,canvas.height),1,D.scale)))}
 function go(x,y,k){lon=(x+.5)*rad-pi;lat=pi/2-(y+.5)*rad;zoom=k;limit();request()}
 function show(i,move=false){
  let [x,y,n,g,role,hub]=sites[i],edge=parent.get(i);selected=i;
@@ -296,4 +347,10 @@ $('downloadTexture').onclick=()=>save(true);
 $('downloadView').onclick=()=>save(false);
 $('lookup').onsubmit=e=>{e.preventDefault();choose('T02',false);show(+$('number').value,true)};
 window.onresize=resize;resize();go(766,720,1);
-Promise.all([D.base,D.water,D.drain,D.fog].map(decode)).then(res=>{[base,water,drain,fog]=res;for(let i=2;i<drain.length;i+=4)if(drain[i])ponds.push([(i>>2)%w,740+Math.floor((i>>2)/w)]);ready=true;sel.disabled=$('extra').disabled=false;let params=new URLSearchParams(location.search),v=params.get('view');choose(keys.includes(v)?v:'V01');if(/^\d+$/.test(params.get('site'))&&sites[+params.get('site')])show(+params.get('site'),true)}).catch(e=>{$('error').hidden=false;throw e});
+await Promise.all([D.base,D.water,D.drain,D.fog].map(decode)).then(res=>{[base,water,drain,fog]=res;for(let i=2;i<drain.length;i+=4)if(drain[i])ponds.push([(i>>2)%w,740+Math.floor((i>>2)/w)]);ready=true;sel.disabled=$('extra').disabled=false;let params=new URLSearchParams(location.search),v=params.get('view');choose(keys.includes(v)?v:'V01');if(/^\d+$/.test(params.get('site'))&&sites[+params.get('site')])show(+params.get('site'),true)});
+}
+const atlasReady=openAtlas().catch(error=>{
+ document.getElementById('error').hidden=false;
+ console.error(error);
+ return false;
+});

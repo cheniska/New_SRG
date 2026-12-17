@@ -2,13 +2,16 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import sys,hashlib,os
 from PIL import Image
+target = sys.argv[1]
+url = target if target.startswith(('http://', 'https://')) else Path(target).resolve().as_uri()
+
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--disable-gpu','--no-sandbox','--disable-dev-shm-usage'])
  p=b.new_page(viewport=dict(width=1100,height=800))
  errors=[]
  p.on('pageerror',lambda e: (errors.append(str(e)),print(str(e)[:160])))
- p.goto(Path(sys.argv[1]).resolve().as_uri())
- p.wait_for_function("document.querySelector('#layer')?.disabled===false",timeout=6000)
+ p.goto(url)
+ p.wait_for_function("document.querySelector('main').dataset.interface==='shared'",timeout=45000)
  def frame():
   p.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
  frame()
@@ -57,10 +60,10 @@ with sync_playwright() as pw:
    event.value.save_as(dest)
    with Image.open(dest) as im:
     print('PNG',im.size,flush=True)
-    assert im.size==((size,size//2) if size else tuple(p.evaluate('[canvas.width,canvas.height]')))
+    assert im.size==((size,size//2) if size else tuple(p.locator('#globe').evaluate('c=>[c.width,c.height]')))
     im.verify()
  p.set_viewport_size(dict(width=390,height=844))
- p.goto(Path(sys.argv[1]).resolve().as_uri()+'?view=T02&site=4640')
+ p.goto(url+'?view=T02&site=4640')
  p.wait_for_function("document.querySelector('#selection').innerText.includes('3572')")
  frame()
  assert p.evaluate('document.documentElement.scrollWidth<=390')

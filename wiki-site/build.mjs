@@ -90,8 +90,14 @@ writeBorea3290(boreaMapDir, out, boreaData, AtlasPlanet.from(planetProfiles,'bor
 console.log('Built '+docs.length+' articles and index.');
 
 import {buildAtlas,attachAtlasInterface} from './atlas-build.mjs';
-buildAtlas(path.join(atlasMaps,'tarvak'),AtlasPlanet.from(planetProfiles,'tarvak'),path.join(out,'tarvak-atlas.html'));
+const tarvakProfile=AtlasPlanet.from(planetProfiles,'tarvak');
+const tarvakModel='tarvak-model.json.gz';
+const standalone=process.env.ATLAS_STANDALONE==='1';
+if(standalone)fs.rmSync(path.join(out,tarvakModel),{force:true});
+buildAtlas(path.join(atlasMaps,'tarvak'),tarvakProfile,path.join(out,'tarvak-atlas.html'),{
+ modelFile:standalone?undefined:tarvakModel,
+});
 for(const world of ['borea','scylla','tsremin','tarvak']){
  const suffix=['borea','scylla'].includes(world)?'-globe.html':'-atlas.html';
- attachAtlasInterface(path.join(out,world+suffix),world,path.join(input,'editorial','planetary_atlas_registry.md'));
+ attachAtlasInterface(path.join(out,world+suffix),world,path.join(input,'editorial','planetary_atlas_registry.md'),{waitForModel:world==='tarvak'});
 }

@@ -1,6 +1,9 @@
 """Run from the repo root after node export-github.mjs. Requires Playwright Chromium."""
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 import os
+import sys
 from playwright.sync_api import sync_playwright
 
 pages = {
@@ -9,7 +12,19 @@ pages = {
     'tsremin-atlas': ('TS', 4, 'cover'),
     'tarvak-atlas': ('Z0', 2, ''),
 }
-with sync_playwright() as pw:
+class WikiHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=Path(__file__).resolve().parents[1], **kwargs)
+
+    def log_message(self, fmt, *args):
+        if len(args) > 1 and args[1] not in ("200", "304"):
+            super().log_message(fmt, *args)
+
+
+with ThreadingHTTPServer(("127.0.0.1", 0), WikiHandler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    base = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else f"http://127.0.0.1:{server.server_port}/wiki"
+
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
     standard = None
     for slug, (prefix, count, native) in pages.items():
@@ -17,7 +32,7 @@ with sync_playwright() as pw:
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.set_default_timeout(120000)
-        page.goto(Path('wiki', slug + '.html').resolve().as_uri())
+        page.goto(f'{base}/{slug}.html')
         menu = page.locator('[data-maps=common]')
         menu.wait_for()
         page.wait_for_function("document.querySelector('#layer').disabled===false")
