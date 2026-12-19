@@ -7,14 +7,14 @@
 <link rel="stylesheet" href="borea-globe.css?v=cartography-2">
 <script src="atlas-planet-data.js" defer></script>
 <script src="atlas-planet.js" defer></script>
-<script src="atlas-geography.js?v=atlas-3290-2" defer></script>
+<script src="atlas-geography.js?v=atlas-3290-3" defer></script>
 <script src="atlas-scales.js" defer></script>
-<script src="atlas-rivers.js?v=atlas-3290-2" defer></script>
+<script src="atlas-rivers.js?v=atlas-3290-3" defer></script>
 <script src="borea-data.js" defer></script>
-<script src="borea-natural.js?v=atlas-3290-2" defer></script>
-<script src="borea-settlement.js?v=atlas-3290-2" defer></script>
-<script src="borea-world.js?v=atlas-3290-2" defer></script>
-<script src="borea-globe.js?v=atlas-3290-2" defer></script>
+<script src="borea-natural.js?v=atlas-3290-3" defer></script>
+<script src="borea-settlement.js?v=atlas-3290-3" defer></script>
+<script src="borea-world.js?v=atlas-3290-3" defer></script>
+<script src="borea-globe.js?v=atlas-3290-3" defer></script>
 </head>
 <body>
 <main class="atlas">
@@ -22,7 +22,7 @@
 <p class="intro">Вращайте планету и исследуйте природные, хозяйственные и исторические слои. Очертания материков согласованы; тектоника, региональные ресурсы, климат и расселение и транспорт — рабочие модели.</p>
 <div class="controls">
 <label>Карта<select id="layer">
-<optgroup label="Природа и физическая география"><option value="geography">География</option><option value="relief">Физическая карта высот и глубин</option><option value="tectonics">Тектоника · плиты, пояса и массивы</option><option value="climate">Климатические пояса суши</option><option value="cover">Природный покров</option><option value="ice">Морской лёд</option><option value="catchments">Реки и площади водосборов</option><option value="hydrology">Гидрография · моря, лёд, воды</option><option value="precipitation">Осадки · годовой потенциал</option><option value="waterResources">Поверхностная водообеспеченность</option><option value="heat">Геотермальные поля и естественные оазисы</option></optgroup>
+<optgroup label="Природа и физическая география"><option value="geography">География</option><option value="relief">Физическая карта высот и глубин</option><option value="tectonics">Тектоника · плиты, пояса и массивы</option><option value="seismic">Сейсмическая активность</option><option value="climate">Климатические пояса суши</option><option value="cover">Природный покров</option><option value="ice">Морской лёд</option><option value="catchments">Реки и площади водосборов</option><option value="hydrology">Гидрография · моря, лёд, воды</option><option value="precipitation">Осадки · годовой потенциал</option><option value="waterResources">Поверхностная водообеспеченность</option><option value="heat">Геотермальные поля и естественные оазисы</option></optgroup>
 <optgroup label="Хозяйство и население"><option value="mineralResources">Геологические и минеральные ресурсы</option><option value="economy">Хозяйственные узлы и обмен</option><option value="agriculture">Сельское хозяйство · пригодность</option><option value="cities">Расселение</option><option value="population">Плотность населения · жителей на км²</option><option value="transport">Схема всех дорог и связей</option></optgroup>
 <optgroup label="История и регионы"><option value="ancestry">История · ареалы формирования рас</option><option value="refugia">История · очаги выживания</option><option value="historyRegions">История · региональные ядра и Дерадан</option><option value="states2100">2100 · послевоенные государства</option><option value="regions3290">3290 · регионы и автономии</option><option value="modernHeritage">3290 · историческое наследие и смешение</option></optgroup>
 <optgroup label="Виды поверхности"><option value="day">Дневной вид из космоса</option><option value="night">Ночной вид из космоса</option></optgroup>
@@ -61,7 +61,7 @@
  const $=id=>document.getElementById(id);
  const custom=!!$('extra'), main=document.querySelector('main.atlas');
  const options={
-  borea:['Грондары',{BO1:['Лёд','ice'],BO2:['Геотермальные поля','heat'],BO3:['Тектонические пояса','tectonics'],BO4:['Послевоенные государства','states2100'],BO5:['Регионы и автономии','regions3290']}],
+  borea:['Грондары',{BO1:['Лёд','ice'],BO2:['Геотермальные поля','heat'],BO3:['Сейсмическая активность','seismic'],BO4:['Послевоенные государства','states2100'],BO5:['Регионы и автономии','regions3290']}],
   scylla:['Ксеноподы',{SC1:['Шельф и морское дно','seafloor'],SC2:['Приливы и побережье','coastalExposure','tidalLoad'],SC3:['Солёность','salinity'],SC4:['Плотность по средам','censusDensity'],SC5:['Подводные связи','transport','underTransport'],SC6:['Аквакультура','agriculture','aquaculture'],SC7:['Кланы','clanRoots']}],
   tsremin:['Ндзераки',{TS1:['Микосферные равнины','C03'],TS2:['Древние структуры','G03'],TS3:['Морские проходы','W02'],TS4:['Агломерации и подвоз','T03']}],
  };

@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id);
  const custom=!!$('extra'), main=document.querySelector('main.atlas');
  const options={
-  borea:['Грондары',{BO1:['Лёд','ice'],BO2:['Геотермальные поля','heat'],BO3:['Тектонические пояса','tectonics'],BO4:['Послевоенные государства','states2100'],BO5:['Регионы и автономии','regions3290']}],
+  borea:['Грондары',{BO1:['Лёд','ice'],BO2:['Геотермальные поля','heat'],BO3:['Сейсмическая активность','seismic'],BO4:['Послевоенные государства','states2100'],BO5:['Регионы и автономии','regions3290']}],
   scylla:['Ксеноподы',{SC1:['Шельф и морское дно','seafloor'],SC2:['Приливы и побережье','coastalExposure','tidalLoad'],SC3:['Солёность','salinity'],SC4:['Плотность по средам','censusDensity'],SC5:['Подводные связи','transport','underTransport'],SC6:['Аквакультура','agriculture','aquaculture'],SC7:['Кланы','clanRoots']}],
   tsremin:['Ндзераки',{TS1:['Микосферные равнины','C03'],TS2:['Древние структуры','G03'],TS3:['Морские проходы','W02'],TS4:['Агломерации и подвоз','T03']}],
  };

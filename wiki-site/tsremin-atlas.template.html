@@ -779,7 +779,7 @@ function formatCoordinates(longitude, lat) {
 }
 function draw() {
   if (!data) return;
-  const w=canvas.clientWidth,h=canvas.clientHeight, ratio=Math.min(window.devicePixelRatio||1,1.7);
+  const w=canvas.clientWidth,h=canvas.clientHeight, ratio=AtlasGeography.screenRatio(w,h);
   if (w<2||h<2) return;
   for (const surface of [canvas,globeCanvas]) {
     const width=Math.round(w*ratio),height=Math.round(h*ratio);
@@ -845,10 +845,10 @@ async function mapPng(blob, description) {
 }
 function downloadMap(viewport){
   if(!model||!frame)return;
-  const {width,viewportRatio}=AtlasGeography.exportSize(byId('resolution').value);
-  const out=document.createElement('canvas'),ratio=viewport?viewportRatio:1;
-  out.width=viewport?canvas.clientWidth*ratio:width;
-  out.height=viewport?canvas.clientHeight*ratio:width/2;
+  const {width}=AtlasGeography.exportSize(byId('resolution').value);
+  const out=document.createElement('canvas'),ratio=viewport?AtlasGeography.screenRatio(canvas.clientWidth,canvas.clientHeight):1;
+  out.width=viewport?Math.round(canvas.clientWidth*ratio):width;
+  out.height=viewport?Math.round(canvas.clientHeight*ratio):width/2;
   const painter=out.getContext('2d'),layer=view.layer;
   const scale=viewport?ratio:width/1536;
   const exportFrame=viewport?frame:{left:0,top:0,scale:1536/100};
@@ -1150,7 +1150,7 @@ function maxZoom(w,h,ratio){
 function zoomBy(multiplier,px=canvas.clientWidth/2,py=canvas.clientHeight/2) {
   if(!frame)return;
   const width=canvas.clientWidth,height=canvas.clientHeight,previous=view.zoom;
-  const maximum=maxZoom(width,height,Math.min(devicePixelRatio||1,1.7));
+  const maximum=maxZoom(width,height,AtlasGeography.screenRatio(width,height));
   view.zoom=Math.min(maximum,Math.max(view.projection==='globe'?.65:1,previous*multiplier));
   if(view.projection==='flat'){
     const factor=view.zoom/previous;

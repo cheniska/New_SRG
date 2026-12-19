@@ -350,7 +350,7 @@ function resize(){
  const W=canvas.clientWidth,H=canvas.clientHeight;
  if(!W||!H)return;
  // Limit transient ImageData memory on large fullscreen displays.
- ratio=Math.min(window.devicePixelRatio||1,Math.sqrt(10000000/(W*H)));
+ ratio=AtlasGeography.screenRatio(W,H);
  const width=Math.round(W*ratio),height=Math.round(H*ratio);
  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
  limit();request()

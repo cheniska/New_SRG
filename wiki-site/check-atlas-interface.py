@@ -3,6 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 import os
+import struct
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -28,7 +29,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), WikiHandler) as server, sync_playwrig
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
     standard = None
     for slug, (prefix, count, native) in pages.items():
-        page = browser.new_page(viewport={'width': 1100, 'height': 800})
+        page = browser.new_page(viewport={'width': 1100, 'height': 800}, device_scale_factor=3)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.set_default_timeout(120000)
@@ -52,6 +53,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), WikiHandler) as server, sync_playwrig
         assert page.evaluate('document.documentElement.scrollWidth <= 390')
         page.select_option('#extra', prefix+'1')
         assert page.input_value('#layer') == native
+        surface = '#overlay' if slug in ('tsremin-atlas','borea-globe') else '#globe'
+        page.wait_for_function("""selector => {
+            const c=document.querySelector(selector);
+            return c.width===3*c.clientWidth && c.height===3*c.clientHeight
+        }""",arg=surface)
+        if slug=='borea-globe':
+            page.select_option('#extra','BO3')
+            assert page.input_value('#layer')=='seismic'
+            assert 'индекс' in page.inner_text('#stats')
+            page.locator(surface).click()
+            assert 'индекс' in page.inner_text('#selection')
+        page.click('#maxZoom')
+        page.wait_for_function("""() => /500 м|0[.,]50 км/.test(document.querySelector('#coords').innerText)""")
+        dims=page.locator(surface).evaluate('c=>[c.width,c.height]')
+        with page.expect_download() as download:
+            page.click('#downloadView')
+        with open(download.value.path(),'rb') as png:
+            header=png.read(24)
+            assert header[:4]==b'\x89PNG' and list(struct.unpack('>II',header[16:24]))==dims
+        print(slug, dims, page.inner_text('#coords'),flush=True)
         assert not errors, errors
         print(slug, 'OK')
         page.close()

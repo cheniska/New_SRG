@@ -57,7 +57,7 @@ for(let j=0;j<H;j++){let lat=90-(j+.5)*180/H;lats[j]=lat;weights[j]=Math.cos(lat
  scores[k]=best;if(best<=1)potentialWeight+=weights[j];
  }}
 const surfaceUse=AtlasGeography.surfaceUse;
-const C={extraction:'#963f2d',foodHub:'#317338',thermal:'#b44074',trade:'#3c559d',processing:'#855820',
+const C={quiet:'#22394e',weak:'#376783',moderate:'#409a99',active:'#e1bc60',strong:'#ef7749',core:'#bd3546',extraction:'#963f2d',foodHub:'#317338',thermal:'#b44074',trade:'#3c559d',processing:'#855820',
  land:'#f1ebd7', earth:'#f5f2e9', sea:'#badaed', north:'#deedf7',
  mild:'#f0bd73', cold:'#e4dfaa', tundra:'#bbced5', polar:'#e9eef4',
  ice:'#d5e7f4', seasonal:'#a7cfee', open:'#6fb1d6',
@@ -107,6 +107,7 @@ const coverTypes=[['sea','Море'],['coverOasis','Окрестность те�
 const coverUseKeys=[['coverUrban',surfaceUse.urban[1]],['coverManaged',surfaceUse.managed[1]]];
 const naturalLegend=[['rock','Грунт, скалы и тундра'],['snow','Снег и ледники'],['floe','Морской лёд'],['water','Открытая вода'],['oasisNatural','Естественные оазисы']];
 const legends={
+ seismic:[['quiet','Фон < 0,10'],['weak','Низкая · 0,10–0,30'],['moderate','Умеренная · 0,30–0,50'],['active','Повышенная · 0,50–0,70'],['strong','Высокая · 0,70–0,90'],['core','Максимальная ≥ 0,90'],['plate','Ось пояса','line']],
  catchments:[ocean,ground,['riverOpen','Русло и притоки','line'],['trade','Граница водосбора','line']],
  economy:[ground,ocean,['thermal','Геотермальная энергетика','dot'],['foodHub','Пища и переработка','dot'],['extraction','Добыча и обогащение','dot'],['processing','Промышленная переработка','dot'],['trade','Межрайонный обмен','dot'],['trunkRoad','Магистрали','line']],
  cover:[...coverTypes,...coverUseKeys,['coverCorridor',surfaceUse.corridor[1],'line']],
@@ -411,16 +412,75 @@ function textureFor(){
  };
  $('stats').textContent=hist?historyStats[mode]:region?regionalStats[mode]:hydro?(overview?'Годовая область возможного открытия моря: ':'Открытая морская вода: ')+(100*hydroStatus.open/hydroStatus.sea).toFixed(1).replace('.',',')+'% · наземный ледник '+(100*hydroStatus.glacier/hydroStatus.land).toFixed(1).replace('.',',')+'% суши':(detail||mode==='catchments')?modernStats[mode]:mode==='climate'?'4 широтных пояса суши · условная климатическая схема':mode==='heat'?fields.filter(f=>f.properties.kind==='oasis').length+' кандидатов естественных оазисов · '+fields.length+' тепловых районов':relief?'Черновой диапазон: '+(getNatural().range[0]/1000).toFixed(2).replace('.',',')+'…+'+(getNatural().range[1]/1000).toFixed(2).replace('.',',')+' км':optical?(mode==='space'?'Орбитальный вид · облака и атмосферная дымка':'Поверхность · без облаков и атмосферы')+(overview?' · лето на севере':''):seasonal?(overview?'Возможное сезонное открытие: ':'Условная открытая вода: ')+rate.toFixed(1).replace('.',',')+'% площади океана':mode==='tectonics'?'6 основных тектонических поясов · 4 рабочие макроплиты':'8 основных материков · 40% суши / 60% океана';
  $('note').textContent=mode==='catchments'?'Выберите реку для просмотра площади. Модель по высотам и руслам на сетке 768 × 384. Разные цвета разделяют бассейны. Бежевым показан прямой сток к берегу и участки вне основных бассейнов.':mode==='economy'?'Модель специализации по числу подходов дорог, тепловым полям, минеральным районам и пригодности сельхозземель. Размер знака зависит от населения. Приблизьте карту для малых центров.':hist?historyNotes[mode]:region?regionalNotes[mode]:hydro?((getWorld().counts.rivers+' речных систем, '+getWorld().counts.tributaries+' притоков и '+getWorld().counts.lakes+' кандидатов озёрных бассейнов. Лёд рек обозначает замерзающую поверхность, а не прекращение стока. ')+(overview?'Годовой ареал возможного открытия, не один момент.':'Сезоны указаны для северного полушария.')):detail?modernNotes[mode]:mode==='climate'?'Пояса заданы широтой в обоих полушариях. Подробности местного увлажнения показаны на карте осадков.':mode==='heat'?'Зелёный фон показывает приближённую окрестность естественного оазиса на модели поверхности. Нажмите на ромб или квадрат, чтобы открыть карточку.':relief?'Цвета — высоты и глубины. Шесть редких вершин >8,85 км в поясах A, B и D; абсолютные отметки предварительные. Нажмите на маркер.':optical?'Незамерзающие оазисы видны как контрастные тёмно-зеленовато-пурпурные участки. В облачном режиме часть может быть скрыта.':seasonal?(overview?'Показан объединённый годовой ареал возможного открытия, а не одновременная свободная ото льда площадь.':'Приблизительная сезонная иллюстрация. Сезон обозначен для северного полушария; на юге он противоположный. Площади не утверждены.'):mode==='tectonics'?planet.tectonicLabel+' · '+planet.tectonics.summary+' Штриховые соединения условно замыкают четыре макроплиты; режимы и скорости этих участков неизвестны. F — внутриплитный рифт.':'Материки 1–5 соединены постоянным морским льдом, но лёд не считается сушей.';
+ if(mode==='seismic'){
+  $('stats').textContent='BO3 · Относительная сейсмическая активность · 3290 · индекс 0–1';
+  $('note').textContent='Сценарная оценка по расстоянию до шести поясов. Наибольший вес у зон сближения плит. Частоты и магнитуды землетрясений неизвестны. Нажмите на карту, чтобы узнать индекс.';
+ }
  $('downloadTexture').hidden=false;$('downloadView').hidden=false;if(selectedSettlement&&canSelectSettlement(mode))showSettlement(selectedSettlement);else $('selection').hidden=true;
  requestDraw()
 }
 canvas.style.visibility='hidden';
-function size(){return stage.getBoundingClientRect()}
+function size(){return overlay.getBoundingClientRect()}
 function radius(w,h){return Math.min(w,h)*.445*zoom}
 function syncSize(c,w,h){if(c.width!==w)c.width=w;if(c.height!==h)c.height=h}
+// BO3 is a relative scenario for the authored fronts A–F. No measured rates.
+const activityBelts={
+ convergence:[1,320],transform:[.85,170],
+ continental_rift:[.70,230],ocean_rift:[.55,160]
+};
+const fronts=tect.filter(f=>Object.hasOwn(activityBelts,f.properties.category));
+const seismicStops=['quiet','weak','moderate','active','strong','core'];
+let seismicAt;
+function buildActivity(){
+ const nx=1440,ny=720,step=360/nx,values=new Float32Array(nx*ny);
+ const units=([x,y])=>[Math.cos(y*RAD)*Math.cos(x*RAD),Math.cos(y*RAD)*Math.sin(x*RAD),Math.sin(y*RAD)];
+ const sin=Float64Array.from({length:ny},(_,i)=>Math.sin((90-(i+.5)*step)*RAD));
+ const cos=Float64Array.from(sin,s=>Math.sqrt(1-s*s));
+ for(const f of fronts){
+  const [amplitude,width]=activityBelts[f.properties.category];
+  const points=f.geometry.coordinates.map(units);
+  const sigma=width/planet.radiusKm,reach=4*sigma,span=reach/RAD;
+  for(let n=1;n<points.length;n++){
+   const a=points[n-1],b=points[n];
+   const angle=Math.acos(clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1));
+   const count=Math.max(1,Math.ceil(angle*planet.radiusKm/15));
+   for(let j=0;j<=count;j++){
+    const t=j/count,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]),z=a[2]+t*(b[2]-a[2]);
+    const lon=Math.atan2(y,x)/RAD,lat=Math.atan2(z,Math.hypot(x,y));
+    const s=Math.sin(lat),c=Math.cos(lat),row=(90-lat/RAD)/step;
+    const center=Math.floor((180+lon)/step);
+    const half=Math.abs(lat)+reach>=PI/2?nx/2:Math.ceil(Math.asin(Math.sin(reach)/c)/RAD/step)+1;
+    const lo=Math.max(0,Math.floor(row-span/step)),hi=Math.min(ny-1,Math.ceil(row+span/step));
+    for(let i=center-half;i<=center+half;i++){
+     const dx=c*Math.cos(((i+.5)*step-180-lon)*RAD),col=(i+nx)%nx;
+     for(let r=lo;r<=hi;r++){
+      const dot=s*sin[r]+dx*cos[r];
+      if(dot<Math.cos(reach))continue;
+      const d=Math.acos(Math.min(1,dot))/sigma;
+      const k=r*nx+col;
+      values[k]=Math.max(values[k],amplitude*Math.exp(-.5*d*d))
+     }
+    }
+   }
+  }
+ }
+ return AtlasGeography.gridField(values,nx,ny);
+}
+function seismicBand(value){return Math.min(5,Math.floor(value*5+.5))}
+function inspectActivity(x,y,w,h){
+ const point=AtlasGeography.globe(w/2,h/2,radius(w,h),yaw,pitch).lookup(x,y);
+ const el=$('selection');
+ el.hidden=!point;
+ if(!point)return;
+ const [lon,lat]=point,value=seismicAt(lon,lat);
+ el.textContent=lon.toFixed(2)+'° λ · '+lat.toFixed(2)+'° φ · '+(onLand(lon,lat)?'суша':'океан')+
+  ' · индекс '+value.toFixed(3).replace('.',',')+' · '+legends.seismic[seismicBand(value)][1]
+}
+
 function makeFrameSample(mode,phase){
  const optical=isOptical(mode),clouds=atmosphere.enabled()&&mode!=='night',overview=phase==='overview';
  const regional=isRegional(mode)?regionalSampler(mode):null;
+ if(mode==='seismic')seismicAt??=buildActivity();
  const population=mode==='population'?settlement.densitySampler(densityMode.value):null;
  const terrain=optical||['relief','hydrology','cover','heat'].includes(mode)?getNatural():null;
  const night=mode==='night',coverMap=mode==='cover';
@@ -436,6 +496,8 @@ function makeFrameSample(mode,phase){
    const use=land&&(!naturalView||night)?(night?urbanFabric(lon,lat,heightAt):urbanFabric.landUse(lon,lat,heightAt)):0;
    color=terrain.optical(k,lon,lat,clouds,phase,land,night?0:use);
    if(night)color=AtlasGeography.urbanNight(color,use);
+  }else if(mode==='seismic'){
+   color=rgba[seismicStops[seismicBand(seismicAt(lon,lat))]];
   }else if(mode==='catchments'){
    const id=watersheds.owner[watersheds.index(lon,lat)],pick=basinChoice.selectedIndex;
    color=!land?rgba.sea:id<=0?rgba.land:pick&&id!==pick?[214,215,203]:[[151,195,170],[187,177,212],[220,188,128],[139,182,203],[198,165,155],[177,197,126]][id%6];
@@ -520,6 +582,9 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
   ctx.fill(AtlasGeography.polygonFill([points],view,ratio));
   if(mode==='hydrology')line(points,'#36566c',.7,[],true);
  }});
+ if(mode==='seismic'){
+  for(const f of fronts)line(f.geometry.coordinates,C.plate,1.1)
+ }
  if(mode==='tectonics'){
   const activity={convergence:'converge',ocean_rift:'rift',continental_rift:'riftLand',transform:'transform'};
   for(const f of tect){
@@ -581,7 +646,7 @@ function naturalVectors(ctx,view,mode,ratio,scale=1,screen=false){
 function draw(){
  pending=false;
  if(!frameSample)return;
- const rect=size(),w=rect.width,h=rect.height,dpr=Math.min(devicePixelRatio||1,1.7);
+ const rect=size(),w=rect.width,h=rect.height,dpr=AtlasGeography.screenRatio(w,h);
  if(w<2||h<2)return;
  zoom=Math.min(zoom,maxZoom(w,h,dpr));
  syncSize(overlay,Math.round(w*dpr),Math.round(h*dpr));
@@ -629,7 +694,7 @@ function draw(){
 const motion=AtlasGeography.motion(requestDraw);
 function requestDraw(){if(!pending){pending=true;requestAnimationFrame(draw)}}
 function maxZoom(w,h,ratio){return AtlasGeography.zoomLimit(planet.radiusKm,Math.min(w,h)*.445,ratio,planet.minKmPerPixel)}
-function setZoom(z){const {width,height}=size();zoom=clamp(z,.65,maxZoom(width,height,Math.min(devicePixelRatio||1,1.7)));requestDraw()}
+function setZoom(z){const {width,height}=size();zoom=clamp(z,.65,maxZoom(width,height,AtlasGeography.screenRatio(width,height)));requestDraw()}
 function reset(){yaw=-112;pitch=10;zoom=1;requestDraw()}
 function showSettlement(point){
  $('selection').textContent=settlement.describe(point);
@@ -684,7 +749,7 @@ function selectRegion(mode,x,y,w,h){
  selection.textContent=name+'. '+note+population;
  selection.hidden=false;
 }
-function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;if(isPolitical(layer.value)){selectRegion(layer.value,x,y,b.width,b.height);return}if(canSelectSettlement(layer.value)&&settlement){pickSettlement(x,y,b.width,b.height);return}const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
+function selectMarker(e){if(!$('selection'))return;const b=size(),x=e.clientX-b.left,y=e.clientY-b.top;if(layer.value==="seismic"){inspectActivity(x,y,b.width,b.height);return}if(isPolitical(layer.value)){selectRegion(layer.value,x,y,b.width,b.height);return}if(canSelectSettlement(layer.value)&&settlement){pickSettlement(x,y,b.width,b.height);return}const hits=visibleMarkers.map(m=>({m,d:Math.hypot(x-m.x,y-m.y)})).filter(m=>m.d<15).sort((a,b)=>a.d-b.d);if(!hits.length){$('selection').hidden=true;return}const p=hits[0].m.f.properties;let t;if(isHistorical(layer.value)){t=p.id+' · '+p.name+'. '+p.description+(p.view_notes?.[layer.value]?' '+p.view_notes[layer.value]:'');$('selection').textContent=t;$('selection').hidden=false;return}if(p.category==='high_peak')t=p.id+': '+p.height_m.toLocaleString('ru-RU')+' м, пояс '+p.zone+'; редкая вершина над утолщённой корой.';else if(p.category==='geothermal')t=p.id+' · '+p.name+' — '+(p.kind==='oasis'?'кандидат естественного оазиса':'тепловой ресурс, не естественный оазис')+'. '+p.heat_source+'.';else if(p.category==='lake_candidate')t=p.id+' · Кандидат озёрной котловины; условная высота '+p.height_m+' м. Точное зеркало воды и объём не установлены.';else t=p.id+' · '+p.role+(p.thermal_field?' (связь с '+p.thermal_field+')':'')+'. Рабочий узел, точная площадка и название не утверждены.';if(layer.value==='waterResources'&&p.category==='geothermal'){const a=regionalSummary.thermal_fields?.find(x=>x.id===p.id);if(a)t+=' Потенциальная подпитка: '+a.class+' (индекс '+a.screen_index+'/100); оценка в окрестности 400 км, не дебит.'}if(layer.value==='agriculture'&&p.category==='settlement_node'){const a=regionalSummary.settlement_nodes?.find(x=>x.id===p.id);if(a)t+=' Доля природно благоприятных и условных сельхозкандидатов в рабочей окрестности узла: '+a.near_open_candidate_pct.toLocaleString('ru-RU')+'%; это не фактическая пашня.'}$('selection').textContent=t;$('selection').hidden=false}
 const pointers=new Map();function gap(){const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 overlay.addEventListener('pointerdown',e=>{e.preventDefault();overlay.focus({preventScroll:true});overlay.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});});
 overlay.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId),before=pointers.size===2?gap():0;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:old.sx,sy:old.sy});if(pointers.size===2&&before>0){setZoom(zoom*gap()/before);motion.update();return}if(pointers.size!==1)return;const b=size(),r=radius(b.width,b.height);yaw=wrap(yaw-(e.clientX-old.x)*55/r);pitch=clamp(pitch+(e.clientY-old.y)*55/r,-89,89);motion.update()});
@@ -702,8 +767,8 @@ function exportMap(viewport){
  const phase=season.value;
  const variation=mode==='population'?densityMode.value:mode==='transport'?transportMode.value+'-'+phase:
   isHistorical(mode)?'working':isRegional(mode)||season.disabled?'annual':phase==='overview'&&isOptical(mode)?'summer':phase;
- const out=document.createElement('canvas'),{width,viewportRatio}=AtlasGeography.exportSize($('resolution').value);
- const ratio=viewport?viewportRatio:1,scale=viewport?1:width/1536;
+ const out=document.createElement('canvas'),{width}=AtlasGeography.exportSize($('resolution').value);
+ const ratio=viewport?AtlasGeography.screenRatio(canvas.clientWidth,canvas.clientHeight):1,scale=viewport?1:width/1536;
  const {width:w,height:h}=size();
  out.width=viewport?Math.round(w*ratio):width;
  out.height=viewport?Math.round(h*ratio):width/2;

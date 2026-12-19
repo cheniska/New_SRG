@@ -321,6 +321,10 @@ globalThis.AtlasGeography=(()=>{
     };
   }
 
+  // Same buffer budget on every globe. The projection stays in CSS pixels.
+  function screenRatio(w,h){
+    return Math.min(globalThis.devicePixelRatio||1,Math.sqrt(10000000/Math.max(1,w*h)));
+  }
   function zoomLimit(radiusKm,baseRadius,ratio,minKmPerPixel){
     return radiusKm/(baseRadius*ratio*minKmPerPixel);
   }
@@ -916,7 +920,7 @@ globalThis.AtlasGeography=(()=>{
     ctx.fillRect(cx-radius*1.065,cy-radius*1.065,radius*2.13,radius*2.13);
   }
 
-  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
+  return {create,globe,flat,viewport,visible,stroke,strokeBatch,polygonClassifier,polygonFill,elevationField,equalAreaElevation,gridField,densityAreas,surfaceCell,roadHeadings,roadClearance,groundTexture,urbanFabric,urbanNight,surfaceUse,landUseClass,urbanOpacity,opticalRoad,coverRoad,screenRatio,zoomLimit,scaleLabel,raster,renderFrame,motion,exportSize,opticalView,atmosphere,air};
 })();
 
 const AtlasTools=(()=>{

@@ -1490,7 +1490,7 @@ function renderMap(context,view,{ratio=1,scale=1,screen=false,preview=false}={})
  });
 }
 function frameSize(){
- const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(devicePixelRatio||1,2);
+ const w=canvas.clientWidth,h=canvas.clientHeight,ratio=AtlasGeography.screenRatio(w,h);
  return {w,h,ratio,base:Math.min(w,h)*.46};
 }
 function draw(){
@@ -1586,13 +1586,13 @@ function download(data,name){
 function exportMap(viewport){
  if(!geom)return;
  const out=document.createElement('canvas'),painter=out.getContext('2d');
- const {width,viewportRatio}=AtlasGeography.exportSize($('resolution').value);
+ const {width}=AtlasGeography.exportSize($('resolution').value);
  const view=viewport
   ? AtlasGeography.globe(geom.cx,geom.cy,geom.r,lon,lat)
   : AtlasGeography.flat(0,0,width,width/2);
- const ratio=viewport?viewportRatio:1;
- out.width=viewport?canvas.clientWidth*ratio:view.width;
- out.height=viewport?canvas.clientHeight*ratio:view.width/2;
+ const ratio=viewport?AtlasGeography.screenRatio(canvas.clientWidth,canvas.clientHeight):1;
+ out.width=viewport?Math.round(canvas.clientWidth*ratio):view.width;
+ out.height=viewport?Math.round(canvas.clientHeight*ratio):view.width/2;
  renderMap(painter,view,{ratio,scale:viewport?1:view.width/1536});
  const suffix=viewport?'view-'+out.width:String(out.width);
  out.toBlob(blob=>{if(blob)download(blob,'scylla-'+activeMode()+'-3290-'+suffix+'.png');},'image/png');
